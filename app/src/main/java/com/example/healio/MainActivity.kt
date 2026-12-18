@@ -1,0 +1,54 @@
+package com.example.healio
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.healio.ui.HealioApp
+import com.example.healio.ui.theme.HealioTheme
+
+class MainActivity : ComponentActivity() {
+    private var openSessionId by mutableStateOf<Long?>(null)
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* pengingat bersifat opsional */ }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        openSessionId = intent.getLongExtra(EXTRA_SESSION_ID, 0L).takeIf { it > 0 }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        val container = (application as HealioApplication).container
+        setContent {
+            HealioTheme {
+                HealioApp(container, openSessionId)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSessionId = intent.getLongExtra(EXTRA_SESSION_ID, 0L).takeIf { it > 0 }
+    }
+
+    companion object {
+        const val EXTRA_SESSION_ID = "healio.session_id"
+    }
+}

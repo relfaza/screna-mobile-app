@@ -1,0 +1,147 @@
+package com.example.healio.domain.model
+
+/*
+ * Model basis pengetahuan & hasil skrining — cermin dari healio-web/shared/types.ts.
+ * Field opsional dibuat nullable karena Gson tidak menjalankan nilai default Kotlin.
+ */
+
+data class KnowledgeBase(
+    val version: Int,
+    val updatedAt: String?,
+    val status: String?,
+    val disclaimer: String?,
+    val contextFacts: List<ContextFact>?,
+    val triageLevels: List<TriageInfo>,
+    val diseases: List<DiseaseInfo>,
+    val symptoms: List<SymptomInfo>,
+    val rules: List<RuleDefinition>,
+)
+
+data class ContextFact(
+    val code: String,
+    val label: String,
+    val type: String?,
+    val min: Int?,
+    val max: Int?,
+    val description: String?,
+    val quickChips: List<QuickChip>?,
+)
+
+data class QuickChip(val label: String, val value: Int)
+
+data class TriageInfo(
+    val code: String,
+    val name: String,
+    val colorHex: String,
+    val bgHex: String,
+    val timeframe: String,
+    val recommendation: String,
+    val reminderHours: Int?,
+    val dontList: List<String>?,
+)
+
+data class DiseaseInfo(
+    val code: String,
+    val name: String,
+    val shortDescription: String?,
+    val triageRange: String?,
+    val relatedSymptoms: List<String>?,
+    val educationDo: List<String>?,
+    val educationAvoid: List<String>?,
+    val educationSeeDoctor: List<String>?,
+)
+
+data class SymptomInfo(
+    val code: String,
+    val question: String,
+    val label: String,
+    val explanation: String?,
+    val isRedFlag: Boolean,
+    val painRegion: String?,
+    val complaintCategories: List<String>?,
+)
+
+data class RulePremise(
+    val clauseGroup: Int,
+    val factCode: String,
+    val operator: String?,
+    val value: String,
+)
+
+data class RuleDefinition(
+    val code: String,
+    val type: String,
+    val priority: Int,
+    val expression: String?,
+    val conclusion: String,
+    val conclusionLabel: String?,
+    val explanation: String?,
+    val premises: List<RulePremise>?,
+)
+
+data class ScreeningInput(
+    val answers: Map<String, Boolean>,
+    val durationDays: Int,
+    val isVulnerable: Boolean,
+    val hasAlarmSigns: Boolean,
+)
+
+data class CodeLabel(val code: String, val label: String)
+
+data class FiredRuleTrace(
+    val step: Int,
+    val code: String,
+    val type: String,
+    val priority: Int,
+    val expression: String,
+    val conclusion: String,
+    val conclusionLabel: String,
+    val explanation: String,
+    val matchedFacts: List<String>,
+)
+
+data class Education(
+    val doList: List<String>,
+    val avoidList: List<String>,
+    val seeDoctorList: List<String>,
+)
+
+data class SuspectedDiseaseMatch(
+    val code: String,
+    val name: String,
+    val shortDescription: String,
+    val matchedCount: Int,
+    val totalSymptoms: Int,
+    val matchPercentage: Int,
+    val matchedSymptoms: List<CodeLabel>,
+    val education: Education?,
+)
+
+data class RedFlagReason(
+    val ruleCode: String,
+    val label: String,
+    val explanation: String,
+    val triggeredSymptoms: List<String>,
+)
+
+data class ContextSummary(
+    val durationDays: Int,
+    val isVulnerable: Boolean,
+    val hasAlarmSigns: Boolean,
+)
+
+data class ScreeningResult(
+    val kbVersion: Int,
+    val triageCode: String,
+    val triage: TriageInfo,
+    val allTriageFacts: List<String>,
+    val hasRedFlag: Boolean,
+    val redFlagReasons: List<RedFlagReason>,
+    val triggeredRedFlagSymptoms: List<CodeLabel>,
+    val unidentified: Boolean,
+    val primarySuspected: SuspectedDiseaseMatch?,
+    val suspectedDiseases: List<SuspectedDiseaseMatch>,
+    val firedRules: List<FiredRuleTrace>,
+    val contextSummary: ContextSummary,
+    val notADiagnosisLabel: String = "Ini bukan diagnosis medis",
+)
