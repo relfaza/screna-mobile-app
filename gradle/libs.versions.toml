@@ -1,5 +1,7 @@
 [versions]
-agp = "9.5.3"
+# AGP harus <= versi yang dikenal Android Studio yang dipakai. Android Studio 2026.2.1
+# mengenal hingga 9.5.0-dev (stabil terakhir 9.4.x); AGP 9.5.3 ditolak saat sync.
+agp = "9.4.1"
 kotlin = "2.3.20"
 ksp = "2.3.16"
 coreKtx = "1.17.0"
