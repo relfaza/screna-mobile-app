@@ -3,6 +3,7 @@ package com.example.healio.ui.screening
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healio.AppContainer
+import com.example.healio.data.remote.ApiException
 import com.example.healio.domain.isVulnerableByAge
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningInput
@@ -13,7 +14,6 @@ import com.example.healio.domain.symptomQuestionsFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,6 +33,8 @@ data class ScreeningUiState(
     val savedId: Long? = null,
     val saving: Boolean = false,
     val error: String? = null,
+    /** Penjelasan bila hasil yang tersimpan di server berbeda dari hasil perangkat (versi KB berbeda). */
+    val savedNotice: String? = null,
 ) {
     val redFlags: List<SymptomInfo> get() = kb?.let(::redFlagQuestions).orEmpty()
     val symptoms: List<SymptomInfo> get() = if (kb != null && category != null) symptomQuestionsFor(kb, category) else emptyList()
@@ -60,8 +62,9 @@ class ScreeningViewModel(private val container: AppContainer) : ViewModel() {
     init {
         viewModelScope.launch {
             val kb = container.knowledgeBase.current()
-            val s = container.settings.settings.first()
-            _state.update { it.copy(kb = kb, isVulnerable = s.vulnerableManual || isVulnerableByAge(s.birthYear)) }
+            val user = container.auth.current()?.user
+            val vulnerable = user != null && (user.kelompokRentanManual || isVulnerableByAge(user.tahunLahir))
+            _state.update { it.copy(kb = kb, isVulnerable = vulnerable) }
         }
     }
 
@@ -69,7 +72,7 @@ class ScreeningViewModel(private val container: AppContainer) : ViewModel() {
         startedAt = System.currentTimeMillis()
         _state.update {
             it.copy(category = code, answers = emptyMap(), redFlagIndex = 0, symptomIndex = 0, step = Step.RED_FLAG,
-                result = null, savedId = null, error = null)
+                result = null, savedId = null, error = null, savedNotice = null)
         }
     }
 
@@ -135,16 +138,41 @@ class ScreeningViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             try {
-                val reminders = container.settings.settings.first().remindersEnabled
-                val id = container.screenings.save(category, s.answers, result, durationSeconds, reminders)
-                _state.update { it.copy(savedId = id, saving = false) }
-            } catch (e: Exception) {
-                _state.update { it.copy(saving = false, error = "Gagal menyimpan riwayat: ${e.message}") }
+                val saved = container.screenings.save(
+                    category = category,
+                    answers = s.answers,
+                    durationDays = s.durationDays ?: 0,
+                    isVulnerable = s.isVulnerable,
+                    hasAlarmSigns = s.hasAlarmSigns,
+                    durationSeconds = durationSeconds,
+                )
+                val server = saved.result
+                // Server menilai ulang dengan basis pengetahuan terbit; bila berbeda, hasil server yang berlaku.
+                val changed = server.triageCode != result.triageCode ||
+                    server.primarySuspected?.code != result.primarySuspected?.code
+                val notice = when {
+                    changed -> "Basis pengetahuan di server lebih baru (v${server.kbVersion}) dan memberi hasil yang berbeda. " +
+                        "Hasil di atas sudah diperbarui sesuai versi server — ikuti hasil ini."
+                    server.kbVersion != result.kbVersion -> "Tersimpan dengan basis pengetahuan server v${server.kbVersion}; hasilnya sama."
+                    else -> null
+                }
+                _state.update { it.copy(savedId = saved.id, saving = false, result = server, savedNotice = notice) }
+                if (server.kbVersion > result.kbVersion) {
+                    container.syncKnowledgeBase()
+                    _state.update { it.copy(kb = container.knowledgeBase.current()) }
+                }
+            } catch (e: ApiException) {
+                _state.update { it.copy(saving = false, error = e.message) }
             }
         }
     }
 
-    fun restart() = _state.update {
-        ScreeningUiState(kb = it.kb, isVulnerable = it.isVulnerable)
+    fun restart() {
+        _state.update { ScreeningUiState(kb = it.kb, isVulnerable = it.isVulnerable) }
+        // Pakai basis pengetahuan terbaru bila tersinkron di latar belakang.
+        viewModelScope.launch {
+            val kb = container.knowledgeBase.current()
+            _state.update { it.copy(kb = kb) }
+        }
     }
 }

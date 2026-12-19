@@ -255,15 +255,22 @@ private fun SaveCard(state: ScreeningUiState, vm: ScreeningViewModel, onOpenSave
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.savedId != null) {
-                Text("Hasil tersimpan di riwayat perangkat ini.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text("Hasil tersimpan di riwayat akun Anda.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                state.savedNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    "Dari riwayat, Anda dapat membagikan hasil ini ke dokter.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(onClick = { onOpenSaved(state.savedId) }, modifier = Modifier.fillMaxWidth()) { Text("Buka di riwayat") }
             } else {
                 Text("Simpan ke riwayat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 CheckRow(
                     checked = consent,
                     onChange = { consent = it },
-                    title = "Saya setuju hasil ini disimpan di perangkat",
-                    desc = "Jawaban, hasil, dan jejak penalaran disimpan hanya di ponsel ini untuk riwayat dan pengingat cek ulang. Dapat dihapus kapan saja.",
+                    title = "Saya setuju hasil ini disimpan di akun Healio saya",
+                    desc = "Jawaban, hasil, dan jejak penalaran disimpan di server Healio untuk riwayat dan pengingat cek ulang. " +
+                        "Tidak dibagikan ke siapa pun tanpa izin Anda, dan dapat dihapus kapan saja. Memerlukan koneksi internet.",
                 )
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(onClick = vm::save, enabled = consent && !state.saving, modifier = Modifier.fillMaxWidth()) {

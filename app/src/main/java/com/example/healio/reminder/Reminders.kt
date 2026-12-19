@@ -22,6 +22,7 @@ import com.example.healio.R
 import java.util.concurrent.TimeUnit
 
 const val REMINDER_CHANNEL_ID = "healio_reminder"
+private const val REMINDER_TAG = "healio-reminder"
 private const val KEY_SESSION_ID = "session_id"
 private const val KEY_COMPLAINT = "complaint"
 
@@ -33,12 +34,18 @@ class ReminderScheduler(private val context: Context) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(hours, TimeUnit.HOURS)
             .setInputData(workDataOf(KEY_SESSION_ID to sessionId, KEY_COMPLAINT to complaint))
+            .addTag(REMINDER_TAG)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(workName(sessionId), ExistingWorkPolicy.REPLACE, request)
     }
 
     fun cancel(sessionId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork(workName(sessionId))
+    }
+
+    /** Dipakai saat keluar akun agar pengingat milik akun sebelumnya tidak muncul. */
+    fun cancelAll() {
+        WorkManager.getInstance(context).cancelAllWorkByTag(REMINDER_TAG)
     }
 
     companion object {
