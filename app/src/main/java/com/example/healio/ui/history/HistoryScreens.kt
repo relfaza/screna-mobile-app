@@ -63,9 +63,11 @@ import com.example.healio.ui.result.ResultContent
 import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.ui.theme.DangerBg
 import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 import com.example.healio.ui.theme.HealioTealLight
 import com.example.healio.ui.theme.WarnBg
 import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.triageSurfaceColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,11 +81,8 @@ fun parseIso(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it
 
 fun formatIso(iso: String?): String = parseIso(iso)?.let { formatTime(it.toEpochMilli()) } ?: "-"
 
-fun triageChipColors(code: String): Pair<Color, Color> = when (code) {
-    "T1" -> Color(0xFFFDECEA) to Color(0xFFC62828)
-    "T2" -> Color(0xFFFFF4E0) to Color(0xFFB26A00)
-    else -> Color(0xFFE8F5E9) to Color(0xFF2E7D32)
-}
+@Composable
+fun triageChipColors(code: String): Pair<Color, Color> = triageSurfaceColors(code)
 
 /**
  * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings):
@@ -276,7 +275,7 @@ private fun HistoryItemCard(
                 formatIso(item.createdAtIso) + " · " +
                     if (item.isRedFlag) "Tanda bahaya" else (item.primarySuspectedName ?: "Tidak teridentifikasi spesifik"),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (item.isRedFlag) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (item.isRedFlag) DangerText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (item.isPendingSync) {
                 Text(
@@ -342,8 +341,8 @@ fun HistoryDetailScreen(
                 if (state.isForbidden) {
                     Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerRed)
-                            Text(state.error!!, color = DangerRed)
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerText)
+                            Text(state.error!!, color = DangerText)
                         }
                     }
                 } else {

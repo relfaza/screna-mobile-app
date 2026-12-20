@@ -73,7 +73,7 @@ import com.example.healio.data.remote.ApiException
 import com.example.healio.ui.screening.CheckRow
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
 import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 import com.example.healio.ui.theme.HealioTealLight
 import com.example.healio.ui.theme.WarnBg
 import com.example.healio.ui.theme.WarnText
@@ -691,7 +691,7 @@ private fun Alert(message: String) {
     Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Text(
             message,
-            color = DangerRed,
+            color = DangerText,
             modifier = Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
         )

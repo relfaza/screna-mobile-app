@@ -54,8 +54,10 @@ import androidx.compose.ui.unit.dp
 import com.example.healio.AppContainer
 import com.example.healio.data.BootResult
 import com.example.healio.ui.screening.CheckRow
+import androidx.compose.ui.res.stringResource
+import com.example.healio.R
 import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 import com.example.healio.ui.theme.HealioTealLight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -202,11 +204,10 @@ fun InitialDisclaimerScreen(container: AppContainer, onAccept: () -> Unit) {
         Text(disclaimer ?: FALLBACK_DISCLAIMER)
         Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Keadaan darurat?", color = DangerRed, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.label_emergency_question), color = DangerText, fontWeight = FontWeight.Bold)
                 Text(
-                    "Muntah darah, BAB hitam, nyeri perut hebat, atau sesak napas: jangan menunggu hasil aplikasi. " +
-                        "Segera ke IGD terdekat atau hubungi 119.",
-                    color = DangerRed,
+                    stringResource(R.string.msg_emergency_short),
+                    color = DangerText,
                 )
             }
         }
