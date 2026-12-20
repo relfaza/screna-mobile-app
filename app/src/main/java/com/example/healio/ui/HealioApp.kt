@@ -1,10 +1,15 @@
 package com.example.healio.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.res.stringResource
+import com.example.healio.R
+import com.example.healio.ui.theme.responsiveContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.History
@@ -77,14 +82,14 @@ import com.example.healio.ui.start.SplashScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, @param:StringRes val labelRes: Int, val icon: ImageVector)
 
 /** 4 tab utama sesuai diagram S3 Beranda & PRD: Beranda, Riwayat, Edukasi, Profil. */
 private val TABS = listOf(
-    Tab("home", "Beranda", Icons.Filled.Home),
-    Tab("history", "Riwayat", Icons.Filled.History),
-    Tab("education", "Edukasi", Icons.AutoMirrored.Filled.MenuBook),
-    Tab("profile", "Profil", Icons.Filled.Person),
+    Tab("home", R.string.nav_home, Icons.Filled.Home),
+    Tab("history", R.string.nav_history, Icons.Filled.History),
+    Tab("education", R.string.nav_education, Icons.AutoMirrored.Filled.MenuBook),
+    Tab("profile", R.string.nav_profile, Icons.Filled.Person),
 )
 
 private val ROOT_TAB_ROUTES = setOf("home", "history", "education", "profile")
@@ -104,7 +109,10 @@ fun HealioApp(container: AppContainer, openSessionId: Long?) {
     val ready = booted && state is AuthState.SignedIn && state.session.user.disclaimerDisetujui
     val insets = if (ready) Modifier else Modifier.safeDrawingPadding()
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(insets)) {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(insets),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val prefs = settings
         when {
             !booted -> SplashScreen(container) { _, online ->
@@ -114,12 +122,22 @@ fun HealioApp(container: AppContainer, openSessionId: Long?) {
             state == null || prefs == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             state is AuthState.SignedIn ->
-                if (!state.session.user.disclaimerDisetujui) ConsentScreen(container, state.session.user.nama)
-                else MainScaffold(container, state.session.user.nama, openSessionId)
-            !prefs.onboardingDone -> OnboardingScreen(onFinish = { scope.launch { container.settings.completeOnboarding() } })
-            prefs.initialDisclaimerAt == null ->
+                if (!state.session.user.disclaimerDisetujui) {
+                    Box(Modifier.responsiveContentWidth().fillMaxHeight()) {
+                        ConsentScreen(container, state.session.user.nama)
+                    }
+                } else {
+                    MainScaffold(container, state.session.user.nama, openSessionId)
+                }
+            !prefs.onboardingDone -> Box(Modifier.responsiveContentWidth().fillMaxHeight()) {
+                OnboardingScreen(onFinish = { scope.launch { container.settings.completeOnboarding() } })
+            }
+            prefs.initialDisclaimerAt == null -> Box(Modifier.responsiveContentWidth().fillMaxHeight()) {
                 InitialDisclaimerScreen(container, onAccept = { scope.launch { container.settings.acceptInitialDisclaimer() } })
-            else -> AuthFlow(container, (state as AuthState.SignedOut).message, offline = !bootOnline)
+            }
+            else -> Box(Modifier.responsiveContentWidth().fillMaxHeight()) {
+                AuthFlow(container, (state as AuthState.SignedOut).message, offline = !bootOnline)
+            }
         }
     }
 }
@@ -163,18 +181,24 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             if (showBottomBar) {
                 NavigationBar {
                     TABS.forEach { tab ->
+                        val label = stringResource(tab.labelRes)
                         NavigationBarItem(
                             selected = route == tab.route,
                             onClick = { nav.navigateTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(label) },
                         )
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+        // UX-04: batasi lebar konten utama maksimal 640dp terpusat pada layar tablet/landscape.
+        Box(
+            Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            NavHost(nav, startDestination = "home", modifier = Modifier.responsiveContentWidth().fillMaxHeight()) {
             composable("home") {
                 val vm: HomeViewModel = viewModel(
                     factory = viewModelFactory {
@@ -461,6 +485,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             composable("privacy/delete_account") {
                 DeleteAccountScreen(vm = profileVm, onBack = { nav.popBackStack() })
             }
+        }
         }
     }
 }
