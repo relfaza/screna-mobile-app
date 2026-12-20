@@ -1,22 +1,24 @@
 package com.example.healio.ui.screening
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,18 +27,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.healio.R
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaCheckRow
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerText
+import com.example.healio.ui.theme.ScrenaTheme
 
 /**
  * S4 — Informed Consent Skrining (UU PDP No. 27/2022) sebelum pertanyaan skrining dimulai.
  * Bila pasien menolak, kembali ke Beranda (sesuai diagram Beranda → S4 & PRD F-4).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreeningConsentScreen(
     disclaimer: String?,
@@ -45,58 +54,83 @@ fun ScreeningConsentScreen(
 ) {
     var agreed by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDecline) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali ke Beranda")
-            }
-            Text(
-                "Persetujuan Skrining",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-
-        Text(
-            disclaimer?.replace("Healio", "Screna") ?: FALLBACK_DISCLAIMER,
-            style = MaterialTheme.typography.bodyMedium,
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScrenaTopBar(
+            title = stringResource(R.string.screening_consent_title),
+            onBack = onDecline,
         )
 
-        Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Tanda bahaya?", color = DangerText, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = ScrenaTheme.spacing.screenHorizontal,
+                    vertical = ScrenaTheme.spacing.md,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            ScrenaCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
+                            .background(ScrenaTheme.colors.cyanTint),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.VerifiedUser,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.label_not_diagnosis),
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Text(
-                    "Bila mengalami muntah darah, BAB hitam, nyeri perut hebat, atau sesak napas, jangan menunda — segera ke IGD atau hubungi 119.",
-                    color = DangerText,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = disclaimer?.replace("Healio", "Screna") ?: FALLBACK_DISCLAIMER,
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
 
-        CheckRow(
-            checked = agreed,
-            onChange = { agreed = it },
-            title = "Saya menyetujui pemrosesan jawaban skrining ini",
-            desc = "Saya memahami Screna hanya memberi skrining awal & edukasi (bukan diagnosis), dan tidak merekomendasikan obat.",
-        )
+            ScrenaBanner(
+                title = stringResource(R.string.screening_consent_danger_title),
+                message = stringResource(R.string.screening_consent_danger_body),
+                tone = ScrenaBannerTone.DANGER,
+            )
 
-        Button(
-            onClick = onAgree,
-            enabled = agreed,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text("Setuju dan Lanjutkan")
-        }
+            ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
+                ScrenaCheckRow(
+                    checked = agreed,
+                    onCheckedChange = { agreed = it },
+                    title = stringResource(R.string.screening_consent_check_title),
+                    subtitle = stringResource(R.string.screening_consent_check_desc),
+                )
+            }
 
-        OutlinedButton(
-            onClick = onDecline,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text("Kembali ke Beranda")
+            Spacer(Modifier.height(ScrenaTheme.spacing.xs))
+
+            ScrenaPrimaryButton(
+                text = stringResource(R.string.screening_consent_agree),
+                enabled = agreed,
+                onClick = onAgree,
+            )
+
+            ScrenaTertiaryButton(
+                text = stringResource(R.string.screening_consent_decline),
+                onClick = onDecline,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

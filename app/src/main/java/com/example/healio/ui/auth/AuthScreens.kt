@@ -1,6 +1,12 @@
 package com.example.healio.ui.auth
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,34 +17,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,16 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,14 +66,22 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.healio.AppContainer
 import com.example.healio.BuildConfig
+import com.example.healio.R
 import com.example.healio.data.remote.ApiException
-import com.example.healio.ui.screening.CheckRow
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaCheckRow
+import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaPasswordField
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaTextField
+import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerText
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.ScrenaTheme
+import com.example.healio.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -88,8 +93,7 @@ import java.util.Locale
 private val ID_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
 
 /**
- * S2 — Halaman masuk/daftar pasien berbasis [AuthViewModel] (MVVM, ARCH-01):
- * Masuk (email/HP + sandi, lupa sandi), Daftar (formulir → OTP email → langsung masuk).
+ * S2 — Halaman masuk/daftar pasien berbasis [AuthViewModel] (MVVM, ARCH-01).
  */
 @Composable
 fun AuthFlow(container: AppContainer, signedOutMessage: String?, offline: Boolean) {
@@ -97,41 +101,57 @@ fun AuthFlow(container: AppContainer, signedOutMessage: String?, offline: Boolea
         factory = viewModelFactory { initializer { AuthViewModel(container.authGateway) } }
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val reducedMotion = rememberReducedMotion()
+    val motion = ScrenaTheme.motion
 
     BackHandler(enabled = state.page != AuthPage.LANDING) {
         vm.onEvent(AuthEvent.Back)
     }
 
-    when (state.page) {
-        AuthPage.LANDING -> LandingScreen(
-            container = container,
-            signedOutMessage = signedOutMessage,
-            offline = offline,
-            onLogin = { vm.onEvent(AuthEvent.OpenPage(AuthPage.LOGIN)) },
-            onRegister = { vm.onEvent(AuthEvent.OpenPage(AuthPage.REGISTER)) },
-        )
-        AuthPage.LOGIN -> LoginScreen(
-            state = state,
-            signedOutMessage = signedOutMessage,
-            onEvent = vm::onEvent,
-        )
-        AuthPage.REGISTER -> RegisterScreen(
-            container = container,
-            state = state,
-            onEvent = vm::onEvent,
-        )
-        AuthPage.REGISTER_OTP -> {
-            if (state.registerChallenge != null) {
-                RegisterOtpScreen(state = state, onEvent = vm::onEvent)
+    AnimatedContent(
+        targetState = state.page,
+        transitionSpec = {
+            if (reducedMotion) {
+                fadeIn(motion.standardTween(true)) togetherWith fadeOut(motion.exitTween(true))
             } else {
-                LaunchedEffect(Unit) { vm.onEvent(AuthEvent.OpenPage(AuthPage.REGISTER)) }
+                (fadeIn(motion.standardTween(false)) +
+                    slideInHorizontally(motion.standardTween(false)) { it / 18 })
+                    .togetherWith(fadeOut(motion.fastTween(false)))
             }
+        },
+        label = "auth_page_transition",
+    ) { page ->
+        when (page) {
+            AuthPage.LANDING -> LandingScreen(
+                container = container,
+                signedOutMessage = signedOutMessage,
+                offline = offline,
+                onLogin = { vm.onEvent(AuthEvent.OpenPage(AuthPage.LOGIN)) },
+                onRegister = { vm.onEvent(AuthEvent.OpenPage(AuthPage.REGISTER)) },
+            )
+            AuthPage.LOGIN -> LoginScreen(
+                state = state,
+                signedOutMessage = signedOutMessage,
+                onEvent = vm::onEvent,
+            )
+            AuthPage.REGISTER -> RegisterScreen(
+                container = container,
+                state = state,
+                onEvent = vm::onEvent,
+            )
+            AuthPage.REGISTER_OTP -> {
+                if (state.registerChallenge != null) {
+                    RegisterOtpScreen(state = state, onEvent = vm::onEvent)
+                } else {
+                    LaunchedEffect(Unit) { vm.onEvent(AuthEvent.OpenPage(AuthPage.REGISTER)) }
+                }
+            }
+            AuthPage.FORGOT -> ForgotPasswordScreen(state = state, onEvent = vm::onEvent)
         }
-        AuthPage.FORGOT -> ForgotPasswordScreen(state = state, onEvent = vm::onEvent)
     }
 }
 
-// -------------------------------------------------------------------- S2
+// -------------------------------------------------------------------- S2 Landing
 
 @Composable
 private fun LandingScreen(
@@ -141,39 +161,60 @@ private fun LandingScreen(
     onLogin: () -> Unit,
     onRegister: () -> Unit,
 ) {
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(ScrenaTheme.colors.heroGradientStart, ScrenaTheme.colors.heroGradientEnd)
+    )
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = ScrenaTheme.spacing.xl, vertical = ScrenaTheme.spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
     ) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(ScrenaTheme.spacing.xxl))
         Box(
-            Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .size(68.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(heroBrush),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.MedicalServices, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp))
+            Icon(
+                imageVector = Icons.Outlined.MedicalServices,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(ScrenaTheme.iconSize.xl),
+            )
         }
         Text(
-            "Selamat datang di Screna",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            text = stringResource(R.string.auth_landing_title),
+            style = ScrenaTheme.textScale.largeTitle,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            "Masuk untuk menyimpan riwayat skrining di akun Anda dan membagikannya ke dokter bila Anda mengizinkan.",
+            text = stringResource(R.string.auth_landing_subtitle),
+            style = ScrenaTheme.textScale.callout,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        signedOutMessage?.let { Notice(it) }
-        if (offline) Notice("Tidak ada koneksi internet. Masuk dan daftar memerlukan koneksi ke server Screna.")
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = onLogin, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Masuk") }
-        OutlinedButton(onClick = onRegister, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Daftar akun baru") }
+        signedOutMessage?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
+        if (offline) {
+            ScrenaBanner(
+                message = stringResource(R.string.auth_landing_offline),
+                tone = ScrenaBannerTone.WARNING,
+            )
+        }
+        Spacer(Modifier.height(ScrenaTheme.spacing.sm))
+        ScrenaPrimaryButton(text = stringResource(R.string.auth_landing_login), onClick = onLogin)
+        ScrenaSecondaryButton(text = stringResource(R.string.auth_landing_register), onClick = onRegister)
         Text(
-            "Untuk dokter dan admin: gunakan portal web Screna.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(R.string.auth_landing_staff_note),
+            style = ScrenaTheme.textScale.caption1,
+            color = ScrenaTheme.colors.textTertiary,
         )
         if (BuildConfig.DEBUG) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(ScrenaTheme.spacing.lg))
             ServerAddress(container)
         }
     }
@@ -191,47 +232,63 @@ private fun LoginScreen(
     val canSubmit = !state.busy && lockLeft == 0 && state.loginIdentitas.isNotBlank() && state.loginPassword.isNotEmpty()
     val notice = state.loginNotice ?: signedOutMessage
 
-    AuthColumn(title = "Masuk", onBack = { onEvent(AuthEvent.Back) }) {
-        notice?.let { Notice(it) }
-        OutlinedTextField(
-            value = state.loginIdentitas,
-            onValueChange = { onEvent(AuthEvent.LoginIdentitasChanged(it)) },
-            label = { Text("Email atau nomor HP") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        PasswordField(
-            value = state.loginPassword,
-            onChange = { onEvent(AuthEvent.LoginPasswordChanged(it)) },
-            label = "Kata sandi",
-            onDone = { onEvent(AuthEvent.SubmitLogin) },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { onEvent(AuthEvent.OpenPage(AuthPage.FORGOT)) }) { Text("Lupa kata sandi?") }
+    AuthColumn(title = stringResource(R.string.auth_login_title), onBack = { onEvent(AuthEvent.Back) }) {
+        notice?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
+
+        ScrenaCard {
+            ScrenaTextField(
+                value = state.loginIdentitas,
+                onValueChange = { onEvent(AuthEvent.LoginIdentitasChanged(it)) },
+                label = stringResource(R.string.auth_identity_label),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            )
+            ScrenaPasswordField(
+                value = state.loginPassword,
+                onValueChange = { onEvent(AuthEvent.LoginPasswordChanged(it)) },
+                label = stringResource(R.string.auth_password_label),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onEvent(AuthEvent.SubmitLogin) }),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.auth_forgot_link),
+                    onClick = { onEvent(AuthEvent.OpenPage(AuthPage.FORGOT)) },
+                )
+            }
         }
+
         if (lockLeft > 0) {
-            Alert("Terlalu banyak percobaan masuk yang gagal. Demi keamanan akun, coba lagi dalam ${formatClock(lockLeft)}.")
-        }
-        state.staffBlockedMessage?.let { Alert(it) }
-        state.error?.let { ErrorText(it) }
-        Button(
-            onClick = { onEvent(AuthEvent.SubmitLogin) },
-            enabled = canSubmit,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                when {
-                    state.busy -> "Memproses…"
-                    lockLeft > 0 -> "Coba lagi dalam ${formatClock(lockLeft)}"
-                    else -> "Masuk"
-                }
+            ScrenaBanner(
+                message = stringResource(R.string.auth_lockout_msg, formatClock(lockLeft)),
+                tone = ScrenaBannerTone.DANGER,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        TextButton(
+        state.staffBlockedMessage?.let {
+            ScrenaBanner(
+                message = it,
+                tone = ScrenaBannerTone.DANGER,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        state.error?.let { ErrorText(it) }
+
+        ScrenaPrimaryButton(
+            text = when {
+                state.busy -> stringResource(R.string.history_detail_processing)
+                lockLeft > 0 -> stringResource(R.string.auth_lockout_btn, formatClock(lockLeft))
+                else -> stringResource(R.string.auth_landing_login)
+            },
+            loading = state.busy,
+            enabled = canSubmit,
+            onClick = { onEvent(AuthEvent.SubmitLogin) },
+        )
+
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.auth_no_account_cta),
             onClick = { onEvent(AuthEvent.OpenPage(AuthPage.REGISTER)) },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Belum punya akun? Daftar") }
+        )
     }
 }
 
@@ -247,72 +304,91 @@ private fun RegisterScreen(
     val fieldErrors = state.fieldErrors
     var showPolicy by remember { mutableStateOf(false) }
 
-    AuthColumn(title = "Daftar akun pasien", onBack = { onEvent(AuthEvent.Back) }) {
-        Text("Semua kolom wajib diisi, kecuali nomor HP.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FormField(
-            value = form.nama,
-            onChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(nama = v.take(100)) }, "nama")) },
-            label = "Nama lengkap",
-            error = fieldErrors["nama"],
+    AuthColumn(title = stringResource(R.string.auth_register_title), onBack = { onEvent(AuthEvent.Back) }) {
+        Text(
+            text = stringResource(R.string.auth_register_subtitle),
+            style = ScrenaTheme.textScale.footnote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        FormField(
-            value = form.email,
-            onChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(email = v) }, "email")) },
-            label = "Email",
-            error = fieldErrors["email"],
-            keyboard = KeyboardType.Email,
-            supporting = "Kode verifikasi dikirim ke email ini.",
-        )
-        FormField(
-            value = form.noHp,
-            onChange = { v ->
-                val clean = v.filter { c -> c.isDigit() || c in "+ -" }.take(20)
-                onEvent(AuthEvent.UpdateRegisterForm({ it.copy(noHp = clean) }, "noHp"))
-            },
-            label = "Nomor HP (opsional)",
-            error = fieldErrors["noHp"],
-            keyboard = KeyboardType.Phone,
-            supporting = "Bisa dipakai untuk masuk selain email.",
-        )
-        BirthDateField(form.tanggalLahir, fieldErrors["tanggalLahir"]) { v ->
-            onEvent(AuthEvent.UpdateRegisterForm({ it.copy(tanggalLahir = v) }, "tanggalLahir"))
+
+        ScrenaCard {
+            ScrenaTextField(
+                value = form.nama,
+                onValueChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(nama = v.take(100)) }, "nama")) },
+                label = stringResource(R.string.auth_name_label),
+                errorText = fieldErrors["nama"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+            ScrenaTextField(
+                value = form.email,
+                onValueChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(email = v) }, "email")) },
+                label = stringResource(R.string.auth_email_label),
+                supportingText = stringResource(R.string.auth_email_supporting),
+                errorText = fieldErrors["email"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            )
+            ScrenaTextField(
+                value = form.noHp,
+                onValueChange = { v ->
+                    val clean = v.filter { c -> c.isDigit() || c in "+ -" }.take(20)
+                    onEvent(AuthEvent.UpdateRegisterForm({ it.copy(noHp = clean) }, "noHp"))
+                },
+                label = stringResource(R.string.auth_phone_label),
+                supportingText = stringResource(R.string.auth_phone_supporting),
+                errorText = fieldErrors["noHp"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+            )
+            BirthDateField(form.tanggalLahir, fieldErrors["tanggalLahir"]) { v ->
+                onEvent(AuthEvent.UpdateRegisterForm({ it.copy(tanggalLahir = v) }, "tanggalLahir"))
+            }
+            GenderField(form.jenisKelamin, fieldErrors["jenisKelamin"]) { v ->
+                onEvent(AuthEvent.UpdateRegisterForm({ it.copy(jenisKelamin = v) }, "jenisKelamin"))
+            }
+            ScrenaPasswordField(
+                value = form.password,
+                onValueChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(password = v) }, "password")) },
+                label = stringResource(R.string.auth_password_label),
+                supportingText = AuthViewModel.PASSWORD_RULE_TEXT,
+                errorText = fieldErrors["password"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+            )
+            ScrenaPasswordField(
+                value = form.konfirmasi,
+                onValueChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(konfirmasi = v) }, "konfirmasiPassword")) },
+                label = stringResource(R.string.auth_confirm_password_label),
+                errorText = fieldErrors["konfirmasiPassword"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onEvent(AuthEvent.SubmitRegisterStart) }),
+            )
         }
-        GenderField(form.jenisKelamin, fieldErrors["jenisKelamin"]) { v ->
-            onEvent(AuthEvent.UpdateRegisterForm({ it.copy(jenisKelamin = v) }, "jenisKelamin"))
+
+        ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
+            ScrenaCheckRow(
+                checked = form.agreed,
+                onCheckedChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(agreed = v) }, "persetujuan")) },
+                title = stringResource(R.string.auth_register_agree_title),
+                subtitle = stringResource(R.string.auth_register_agree_desc),
+            )
         }
-        PasswordField(
-            value = form.password,
-            onChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(password = v) }, "password")) },
-            label = "Kata sandi",
-            supporting = fieldErrors["password"] ?: AuthViewModel.PASSWORD_RULE_TEXT,
-            isError = "password" in fieldErrors,
-        )
-        PasswordField(
-            value = form.konfirmasi,
-            onChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(konfirmasi = v) }, "konfirmasiPassword")) },
-            label = "Ulangi kata sandi",
-            supporting = fieldErrors["konfirmasiPassword"],
-            isError = "konfirmasiPassword" in fieldErrors,
-            onDone = { onEvent(AuthEvent.SubmitRegisterStart) },
-        )
-        CheckRow(
-            checked = form.agreed,
-            onChange = { v -> onEvent(AuthEvent.UpdateRegisterForm({ it.copy(agreed = v) }, "persetujuan")) },
-            title = "Saya menyetujui Kebijakan Privasi dan memahami Screna bukan alat diagnosis",
-            desc = "Waktu persetujuan dicatat di akun Anda sesuai UU Pelindungan Data Pribadi.",
-        )
+
         fieldErrors["persetujuan"]?.let { ErrorText(it) }
-        TextButton(onClick = { showPolicy = true }) { Text("Baca kebijakan privasi dan disclaimer") }
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.auth_read_policy),
+            onClick = { showPolicy = true },
+        )
         state.error?.let { ErrorText(it) }
-        Button(
+
+        ScrenaPrimaryButton(
+            text = stringResource(if (state.busy) R.string.auth_sending_code else R.string.auth_register_submit),
+            loading = state.busy,
             onClick = { onEvent(AuthEvent.SubmitRegisterStart) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (state.busy) "Mengirim kode…" else "Daftar") }
-        TextButton(
+        )
+
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.auth_have_account_cta),
             onClick = { onEvent(AuthEvent.OpenPage(AuthPage.LOGIN)) },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Sudah punya akun? Masuk") }
+        )
     }
 
     if (showPolicy) PolicyDialog(container) { showPolicy = false }
@@ -323,24 +399,32 @@ private fun RegisterScreen(
 private fun BirthDateField(value: String?, error: String?, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val label = value?.let { runCatching { LocalDate.parse(it).format(ID_DATE) }.getOrNull() } ?: ""
+    val pickLabel = stringResource(R.string.auth_birthdate_cd_pick)
+
     Box {
-        OutlinedTextField(
+        ScrenaTextField(
             value = label,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Tanggal lahir") },
-            isError = error != null,
-            supportingText = { Text(error ?: "Dipakai untuk menilai kelompok usia rentan.") },
-            trailingIcon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(R.string.auth_birthdate_label),
+            supportingText = stringResource(R.string.auth_birthdate_supporting),
+            errorText = error,
+            trailingContent = {
+                Icon(
+                    imageVector = Icons.Outlined.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
+            },
         )
         Box(
-            Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Pilih tanggal lahir") { open = true }
+            Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = pickLabel) { open = true }
         )
     }
     if (open) {
         val today = LocalDate.now(ZoneOffset.UTC)
-        val state = rememberDatePickerState(
+        val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = value?.let {
                 runCatching { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull()
             },
@@ -354,36 +438,47 @@ private fun BirthDateField(value: String?, error: String?, onPick: (String) -> U
         DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {
-                TextButton(
-                    enabled = state.selectedDateMillis != null,
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.auth_birthdate_pick),
+                    enabled = pickerState.selectedDateMillis != null,
                     onClick = {
-                        state.selectedDateMillis?.let {
+                        pickerState.selectedDateMillis?.let {
                             onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
                         }
                         open = false
                     },
-                ) { Text("Pilih") }
+                )
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } },
-        ) { DatePicker(state = state) }
+            dismissButton = {
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.action_cancel),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = { open = false },
+                )
+            },
+        ) { DatePicker(state = pickerState) }
     }
 }
 
 @Composable
 private fun GenderField(value: String?, error: String?, onPick: (String) -> Unit) {
-    Column {
-        Text("Jenis kelamin", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Row(Modifier.selectableGroup()) {
-            listOf("L" to "Laki-laki", "P" to "Perempuan").forEach { (code, text) ->
-                Row(
-                    Modifier.selectable(selected = value == code, role = Role.RadioButton, onClick = { onPick(code) })
-                        .padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = value == code, onClick = null)
-                    Text(text, modifier = Modifier.padding(start = 8.dp))
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+        Text(
+            text = stringResource(R.string.auth_gender_label),
+            style = ScrenaTheme.textScale.subheadline,
+            color = if (error != null) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurface,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+            ScrenaFilterChip(
+                label = stringResource(R.string.screening_subject_gender_m),
+                selected = value == "L",
+                onClick = { onPick("L") },
+            )
+            ScrenaFilterChip(
+                label = stringResource(R.string.screening_subject_gender_f),
+                selected = value == "P",
+                onClick = { onPick("P") },
+            )
         }
         error?.let { ErrorText(it) }
     }
@@ -397,29 +492,27 @@ private fun PolicyDialog(container: AppContainer, onClose: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Kebijakan privasi & disclaimer") },
+        shape = RoundedCornerShape(ScrenaTheme.radius.dialog),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(stringResource(R.string.auth_policy_dialog_title), style = ScrenaTheme.textScale.title3) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Data yang kami simpan", fontWeight = FontWeight.Bold)
-                Text(
-                    "Nama, email, nomor HP (bila diisi), tanggal lahir, jenis kelamin, dan hasil skrining yang Anda pilih " +
-                        "untuk disimpan. Kata sandi disimpan dalam bentuk hash, tidak pernah dalam teks asli."
-                )
-                Text("Untuk apa", fontWeight = FontWeight.Bold)
-                Text(
-                    "Menampilkan riwayat skrining Anda, menilai kelompok usia rentan, dan mengirim pengingat kontrol. " +
-                        "Data tidak dijual dan tidak dibagikan ke pihak lain."
-                )
-                Text("Hak Anda", fontWeight = FontWeight.Bold)
-                Text(
-                    "Anda dapat menghapus hasil skrining kapan saja, dan hasil hanya dibagikan ke dokter yang Anda pilih " +
-                        "selama waktu yang Anda tentukan. Akses dapat Anda cabut sebelum waktunya habis."
-                )
-                Text("Disclaimer", fontWeight = FontWeight.Bold)
-                Text(disclaimer ?: FALLBACK_DISCLAIMER)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                Text(stringResource(R.string.auth_policy_sec1_title), style = ScrenaTheme.textScale.subheadline)
+                Text(stringResource(R.string.auth_policy_sec1_body), style = ScrenaTheme.textScale.footnote)
+                Text(stringResource(R.string.auth_policy_sec2_title), style = ScrenaTheme.textScale.subheadline)
+                Text(stringResource(R.string.auth_policy_sec2_body), style = ScrenaTheme.textScale.footnote)
+                Text(stringResource(R.string.auth_policy_sec3_title), style = ScrenaTheme.textScale.subheadline)
+                Text(stringResource(R.string.auth_policy_sec3_body), style = ScrenaTheme.textScale.footnote)
+                Text(stringResource(R.string.auth_policy_sec4_title), style = ScrenaTheme.textScale.subheadline)
+                Text(disclaimer ?: FALLBACK_DISCLAIMER, style = ScrenaTheme.textScale.footnote)
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Tutup") } },
+        confirmButton = {
+            ScrenaTertiaryButton(text = stringResource(R.string.cd_close), onClick = onClose)
+        },
     )
 }
 
@@ -430,32 +523,44 @@ private fun RegisterOtpScreen(state: AuthUiState, onEvent: (AuthEvent) -> Unit) 
     val challenge = state.registerChallenge ?: return
     val resendLeft = rememberSecondsUntilEpoch(state.resendAvailableAtEpochMs)
 
-    AuthColumn(title = "Verifikasi email", onBack = { onEvent(AuthEvent.Back) }) {
+    AuthColumn(title = stringResource(R.string.auth_otp_title), onBack = { onEvent(AuthEvent.Back) }) {
         Text(
-            "Masukkan 6 digit kode yang kami kirim ke ${challenge.dikirimKe}. Kode berlaku 10 menit dan hanya bisa dipakai sekali.",
+            text = stringResource(R.string.auth_otp_desc, challenge.dikirimKe),
+            style = ScrenaTheme.textScale.callout,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         DevCode(challenge.kodeUji)
-        OtpField(
-            value = state.registerOtpCode,
-            onChange = { onEvent(AuthEvent.RegisterOtpChanged(it)) },
-            onDone = { onEvent(AuthEvent.SubmitRegisterVerify) },
-        )
-        state.info?.let { Notice(it) }
-        state.error?.let { ErrorText(it) }
-        Button(
-            onClick = { onEvent(AuthEvent.SubmitRegisterVerify) },
-            enabled = !state.busy && state.registerOtpCode.length == 6,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (state.busy) "Memeriksa…" else "Verifikasi dan buat akun") }
-        TextButton(
-            onClick = { onEvent(AuthEvent.ResendRegisterOtp) },
-            enabled = !state.busy && resendLeft == 0,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (resendLeft > 0) "Kirim ulang kode dalam ${formatClock(resendLeft)}" else "Kirim ulang kode") }
-        TextButton(onClick = { onEvent(AuthEvent.Back) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Ubah data pendaftaran")
+        ScrenaCard {
+            OtpField(
+                value = state.registerOtpCode,
+                onChange = { onEvent(AuthEvent.RegisterOtpChanged(it)) },
+                onDone = { onEvent(AuthEvent.SubmitRegisterVerify) },
+            )
         }
+        state.info?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.INFO) }
+        state.error?.let { ErrorText(it) }
+        ScrenaPrimaryButton(
+            text = stringResource(if (state.busy) R.string.auth_otp_verifying else R.string.auth_otp_verify_btn),
+            loading = state.busy,
+            enabled = state.registerOtpCode.length == 6,
+            onClick = { onEvent(AuthEvent.SubmitRegisterVerify) },
+        )
+        ScrenaTertiaryButton(
+            text = if (resendLeft > 0) {
+                stringResource(R.string.auth_otp_resend_wait, formatClock(resendLeft))
+            } else {
+                stringResource(R.string.auth_otp_resend_btn)
+            },
+            enabled = !state.busy && resendLeft == 0,
+            onClick = { onEvent(AuthEvent.ResendRegisterOtp) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.auth_otp_edit_data),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            onClick = { onEvent(AuthEvent.Back) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -466,63 +571,79 @@ private fun ForgotPasswordScreen(state: AuthUiState, onEvent: (AuthEvent) -> Uni
     val challenge = state.forgotChallenge
     val resendLeft = rememberSecondsUntilEpoch(state.resendAvailableAtEpochMs)
 
-    AuthColumn(title = "Atur ulang kata sandi", onBack = { onEvent(AuthEvent.Back) }) {
+    AuthColumn(title = stringResource(R.string.auth_forgot_title), onBack = { onEvent(AuthEvent.Back) }) {
         if (challenge == null) {
             Text(
-                "Masukkan email atau nomor HP akun Anda. Kami akan mengirim kode verifikasi ke email akun tersebut.",
+                text = stringResource(R.string.auth_forgot_desc),
+                style = ScrenaTheme.textScale.callout,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FormField(
-                value = state.forgotIdentitas,
-                onChange = { onEvent(AuthEvent.ForgotIdentitasChanged(it)) },
-                label = "Email atau nomor HP",
-                error = null,
-                keyboard = KeyboardType.Email,
-                onDone = { onEvent(AuthEvent.SubmitForgotSend) },
-            )
+            ScrenaCard {
+                ScrenaTextField(
+                    value = state.forgotIdentitas,
+                    onValueChange = { onEvent(AuthEvent.ForgotIdentitasChanged(it)) },
+                    label = stringResource(R.string.auth_identity_label),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onEvent(AuthEvent.SubmitForgotSend) }),
+                )
+            }
             state.error?.let { ErrorText(it) }
-            Button(
+            ScrenaPrimaryButton(
+                text = stringResource(if (state.busy) R.string.auth_forgot_sending else R.string.auth_forgot_send_btn),
+                loading = state.busy,
+                enabled = state.forgotIdentitas.isNotBlank(),
                 onClick = { onEvent(AuthEvent.SubmitForgotSend) },
-                enabled = !state.busy && state.forgotIdentitas.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (state.busy) "Mengirim…" else "Kirim kode") }
+            )
         } else {
             Text(
-                "Jika akun terdaftar, kode 6 digit sudah dikirim ke ${challenge.dikirimKe}. Kode berlaku 10 menit dan hanya bisa dipakai sekali.",
+                text = stringResource(R.string.auth_forgot_sent_desc, challenge.dikirimKe),
+                style = ScrenaTheme.textScale.callout,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             DevCode(challenge.kodeUji)
-            OtpField(state.forgotOtpCode, { onEvent(AuthEvent.ForgotOtpChanged(it)) })
-            PasswordField(
-                value = state.forgotNewPassword,
-                onChange = { onEvent(AuthEvent.ForgotNewPasswordChanged(it)) },
-                label = "Kata sandi baru",
-                supporting = state.fieldErrors["passwordBaru"] ?: AuthViewModel.PASSWORD_RULE_TEXT,
-                isError = "passwordBaru" in state.fieldErrors,
-            )
-            PasswordField(
-                value = state.forgotConfirmPassword,
-                onChange = { onEvent(AuthEvent.ForgotConfirmPasswordChanged(it)) },
-                label = "Ulangi kata sandi baru",
-                supporting = state.fieldErrors["konfirmasiPassword"],
-                isError = "konfirmasiPassword" in state.fieldErrors,
-                onDone = { onEvent(AuthEvent.SubmitForgotReset) },
-            )
-            state.info?.let { Notice(it) }
-            state.error?.let { ErrorText(it) }
-            Button(
-                onClick = { onEvent(AuthEvent.SubmitForgotReset) },
-                enabled = !state.busy && state.forgotOtpCode.length == 6 && state.forgotNewPassword.isNotEmpty() && state.forgotConfirmPassword.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (state.busy) "Menyimpan…" else "Simpan kata sandi baru") }
-            TextButton(
-                onClick = { onEvent(AuthEvent.ResendForgotOtp) },
-                enabled = !state.busy && resendLeft == 0,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (resendLeft > 0) "Kirim ulang kode dalam ${formatClock(resendLeft)}" else "Kirim ulang kode") }
-            TextButton(onClick = { onEvent(AuthEvent.ResetForgotChallenge) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Ganti email atau nomor HP")
+            ScrenaCard {
+                OtpField(state.forgotOtpCode, { onEvent(AuthEvent.ForgotOtpChanged(it)) })
+                ScrenaPasswordField(
+                    value = state.forgotNewPassword,
+                    onValueChange = { onEvent(AuthEvent.ForgotNewPasswordChanged(it)) },
+                    label = stringResource(R.string.auth_new_password_label),
+                    supportingText = AuthViewModel.PASSWORD_RULE_TEXT,
+                    errorText = state.fieldErrors["passwordBaru"],
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                )
+                ScrenaPasswordField(
+                    value = state.forgotConfirmPassword,
+                    onValueChange = { onEvent(AuthEvent.ForgotConfirmPasswordChanged(it)) },
+                    label = stringResource(R.string.auth_confirm_new_password_label),
+                    errorText = state.fieldErrors["konfirmasiPassword"],
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onEvent(AuthEvent.SubmitForgotReset) }),
+                )
             }
+            state.info?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.INFO) }
+            state.error?.let { ErrorText(it) }
+            ScrenaPrimaryButton(
+                text = stringResource(if (state.busy) R.string.auth_saving else R.string.auth_forgot_save_btn),
+                loading = state.busy,
+                enabled = state.forgotOtpCode.length == 6 && state.forgotNewPassword.isNotEmpty() && state.forgotConfirmPassword.isNotEmpty(),
+                onClick = { onEvent(AuthEvent.SubmitForgotReset) },
+            )
+            ScrenaTertiaryButton(
+                text = if (resendLeft > 0) {
+                    stringResource(R.string.auth_otp_resend_wait, formatClock(resendLeft))
+                } else {
+                    stringResource(R.string.auth_otp_resend_btn)
+                },
+                enabled = !state.busy && resendLeft == 0,
+                onClick = { onEvent(AuthEvent.ResendForgotOtp) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ScrenaTertiaryButton(
+                text = stringResource(R.string.auth_forgot_change_identity),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = { onEvent(AuthEvent.ResetForgotChallenge) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -540,18 +661,28 @@ fun ConsentScreen(container: AppContainer, userName: String) {
         disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull()
     }
 
-    AuthColumn(title = "Halo, $userName") {
-        Text("Sebelum mulai, baca dan setujui pernyataan berikut.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(disclaimer ?: FALLBACK_DISCLAIMER)
-        CheckRow(
-            checked = agreed,
-            onChange = { agreed = it },
-            title = "Saya memahami bahwa Screna bukan alat diagnosis",
-            desc = "Dalam keadaan darurat saya akan segera ke IGD atau menghubungi 119.",
+    AuthColumn(title = stringResource(R.string.home_greeting, userName)) {
+        Text(
+            text = stringResource(R.string.auth_consent_subtitle),
+            style = ScrenaTheme.textScale.callout,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ScrenaCard {
+            Text(text = disclaimer ?: FALLBACK_DISCLAIMER, style = ScrenaTheme.textScale.callout)
+        }
+        ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
+            ScrenaCheckRow(
+                checked = agreed,
+                onCheckedChange = { agreed = it },
+                title = stringResource(R.string.auth_consent_check_title),
+                subtitle = stringResource(R.string.auth_consent_check_desc),
+            )
+        }
         error?.let { ErrorText(it) }
-        Button(
-            enabled = agreed && !busy,
+        ScrenaPrimaryButton(
+            text = stringResource(if (busy) R.string.auth_saving else R.string.screening_consent_agree),
+            loading = busy,
+            enabled = agreed,
             onClick = {
                 busy = true
                 error = null
@@ -565,106 +696,68 @@ fun ConsentScreen(container: AppContainer, userName: String) {
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (busy) "Menyimpan…" else "Setuju dan lanjutkan") }
-        TextButton(onClick = { scope.launch { container.signOut() } }, modifier = Modifier.fillMaxWidth()) { Text("Keluar") }
+        )
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.auth_consent_signout),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            onClick = { scope.launch { container.signOut() } },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
-// -------------------------------------------------------------------- komponen
+// -------------------------------------------------------------------- komponen lokal
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AuthColumn(title: String, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    Column(Modifier.fillMaxSize()) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.padding(start = 0.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-            }
-        } else {
-            Spacer(Modifier.height(24.dp))
+            ScrenaTopBar(title = "", onBack = onBack)
         }
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        content()
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = ScrenaTheme.spacing.xl,
+                    vertical = ScrenaTheme.spacing.md,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            Text(
+                text = title,
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            content()
+        }
     }
-}
-
-@Composable
-private fun FormField(
-    value: String,
-    onChange: (String) -> Unit,
-    label: String,
-    error: String?,
-    keyboard: KeyboardType = KeyboardType.Text,
-    supporting: String? = null,
-    onDone: (() -> Unit)? = null,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        isError = error != null,
-        supportingText = (error ?: supporting)?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
-        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun PasswordField(
-    value: String,
-    onChange: (String) -> Unit,
-    label: String,
-    supporting: String? = null,
-    isError: Boolean = false,
-    onDone: (() -> Unit)? = null,
-) {
-    var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        isError = isError,
-        supportingText = supporting?.let { { Text(it) } },
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
-        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Sembunyikan" else "Lihat") } },
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
 
 @Composable
 private fun OtpField(value: String, onChange: (String) -> Unit, onDone: (() -> Unit)? = null) {
-    OutlinedTextField(
+    ScrenaTextField(
         value = value,
         onValueChange = { onChange(it.filter(Char::isDigit).take(6)) },
-        label = { Text("Kode verifikasi (6 digit)") },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.headlineSmall,
+        label = stringResource(R.string.auth_otp_label),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @Composable
 private fun DevCode(kode: String?) {
     if (kode == null) return
-    Surface(color = HealioTealLight, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("Mode pengembangan", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Server belum terhubung ke layanan email. Kode Anda: $kode", style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+    ScrenaBanner(
+        title = stringResource(R.string.auth_dev_mode_title),
+        message = stringResource(R.string.auth_dev_mode_body, kode),
+        tone = ScrenaBannerTone.INFO,
+    )
 }
 
-/** Detik tersisa sampai [untilEpochMs] (System.currentTimeMillis), bertahan lintas navigasi & rotasi. */
 @Composable
 private fun rememberSecondsUntilEpoch(untilEpochMs: Long): Int {
     fun left() = ((untilEpochMs - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
@@ -683,26 +776,11 @@ private fun formatClock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds %
 
 @Composable
 private fun ErrorText(message: String) {
-    Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-}
-
-@Composable
-private fun Alert(message: String) {
-    Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            message,
-            color = DangerText,
-            modifier = Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
-private fun Notice(message: String) {
-    Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Text(message, color = WarnText, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-    }
+    ScrenaBanner(
+        message = message,
+        tone = ScrenaBannerTone.DANGER,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable
@@ -714,29 +792,32 @@ private fun ServerAddress(container: AppContainer) {
     val current = settings?.serverUrl ?: return
     val value = url ?: current
 
-    TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (open) "Tutup pengaturan server" else "Server: $current", style = MaterialTheme.typography.bodySmall)
-    }
+    ScrenaTertiaryButton(
+        text = if (open) stringResource(R.string.auth_server_close) else stringResource(R.string.auth_server_current, current),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        onClick = { open = !open },
+        modifier = Modifier.fillMaxWidth(),
+    )
     if (open) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { url = it },
-            label = { Text("Alamat server Screna") },
-            supportingText = { Text("Emulator: http://10.0.2.2:3000/ · Perangkat fisik: http://<IP-komputer>:3000/") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            enabled = value.isNotBlank() && value.trim() != current,
-            onClick = {
-                scope.launch {
-                    container.settings.setServerUrl(value)
-                    url = null
-                    open = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Simpan alamat server") }
+        ScrenaCard {
+            ScrenaTextField(
+                value = value,
+                onValueChange = { url = it },
+                label = stringResource(R.string.auth_server_label),
+                supportingText = stringResource(R.string.auth_server_hint),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            ScrenaSecondaryButton(
+                text = stringResource(R.string.auth_server_save),
+                enabled = value.isNotBlank() && value.trim() != current,
+                onClick = {
+                    scope.launch {
+                        container.settings.setServerUrl(value)
+                        url = null
+                        open = false
+                    }
+                },
+            )
+        }
     }
 }

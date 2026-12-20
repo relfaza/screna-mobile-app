@@ -1,27 +1,30 @@
 package com.example.healio.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.ui.res.stringResource
-import com.example.healio.R
-import com.example.healio.ui.theme.responsiveContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,10 +50,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.healio.AppContainer
+import com.example.healio.R
 import com.example.healio.data.AuthState
 import com.example.healio.data.KB_AUTO_SYNC_INTERVAL_MS
 import com.example.healio.ui.auth.AuthFlow
 import com.example.healio.ui.auth.ConsentScreen
+import com.example.healio.ui.components.ScrenaBottomBar
+import com.example.healio.ui.components.ScrenaNavTab
+import com.example.healio.ui.theme.ScrenaTheme
+import com.example.healio.ui.theme.rememberReducedMotion
+import com.example.healio.ui.theme.responsiveContentWidth
 import com.example.healio.ui.education.EducationDetailScreen
 import com.example.healio.ui.education.EducationListScreen
 import com.example.healio.ui.education.EducationViewModel
@@ -82,14 +92,19 @@ import com.example.healio.ui.start.SplashScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private data class Tab(val route: String, @param:StringRes val labelRes: Int, val icon: ImageVector)
+private data class TabSpec(
+    val route: String,
+    @param:StringRes val labelRes: Int,
+    val iconOutlined: ImageVector,
+    val iconActive: ImageVector,
+)
 
 /** 4 tab utama sesuai diagram S3 Beranda & PRD: Beranda, Riwayat, Edukasi, Profil. */
 private val TABS = listOf(
-    Tab("home", R.string.nav_home, Icons.Filled.Home),
-    Tab("history", R.string.nav_history, Icons.Filled.History),
-    Tab("education", R.string.nav_education, Icons.AutoMirrored.Filled.MenuBook),
-    Tab("profile", R.string.nav_profile, Icons.Filled.Person),
+    TabSpec("home", R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
+    TabSpec("history", R.string.nav_history, Icons.Outlined.History, Icons.Filled.History),
+    TabSpec("education", R.string.nav_education, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
+    TabSpec("profile", R.string.nav_profile, Icons.Outlined.Person, Icons.Filled.Person),
 )
 
 private val ROOT_TAB_ROUTES = setOf("home", "history", "education", "profile")
@@ -176,20 +191,26 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
         if (openSessionId != null && openSessionId > 0) nav.navigate("history/$openSessionId")
     }
 
+    val reducedMotion = rememberReducedMotion()
+    val motion = ScrenaTheme.motion
+    val navTabs = TABS.map { spec ->
+        ScrenaNavTab(
+            route = spec.route,
+            label = stringResource(spec.labelRes),
+            iconOutlined = spec.iconOutlined,
+            iconActive = spec.iconActive,
+        )
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    TABS.forEach { tab ->
-                        val label = stringResource(tab.labelRes)
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = { nav.navigateTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(label) },
-                        )
-                    }
-                }
+                ScrenaBottomBar(
+                    tabs = navTabs,
+                    currentRoute = route ?: "home",
+                    onSelect = { target -> nav.navigateTab(target) },
+                )
             }
         },
     ) { padding ->
@@ -198,7 +219,30 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             Modifier.fillMaxSize().padding(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            NavHost(nav, startDestination = "home", modifier = Modifier.responsiveContentWidth().fillMaxHeight()) {
+            NavHost(
+                navController = nav,
+                startDestination = "home",
+                enterTransition = {
+                    if (reducedMotion) EnterTransition.None
+                    else fadeIn(motion.standardTween(false)) +
+                        slideInHorizontally(motion.standardTween(false)) { it / 16 }
+                },
+                exitTransition = {
+                    if (reducedMotion) ExitTransition.None
+                    else fadeOut(motion.fastTween(false))
+                },
+                popEnterTransition = {
+                    if (reducedMotion) EnterTransition.None
+                    else fadeIn(motion.standardTween(false)) +
+                        slideInHorizontally(motion.standardTween(false)) { -it / 18 }
+                },
+                popExitTransition = {
+                    if (reducedMotion) ExitTransition.None
+                    else fadeOut(motion.fastTween(false)) +
+                        slideOutHorizontally(motion.fastTween(false)) { it / 16 }
+                },
+                modifier = Modifier.responsiveContentWidth().fillMaxHeight(),
+            ) {
             composable("home") {
                 val vm: HomeViewModel = viewModel(
                     factory = viewModelFactory {
@@ -246,7 +290,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             popUpTo("screening/consent") { inclusive = true }
                         }
                     },
-                    onDecline = { nav.popBackStack() },
+                    onDecline = { nav.returnToHome() },
                 )
             }
 
@@ -277,7 +321,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             popUpTo("home") { saveState = false }
                         }
                     },
-                    onExit = { nav.navigateTab("home") },
+                    onExit = { nav.returnToHome() },
                 )
             }
 
@@ -312,7 +356,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             popUpTo("home") { saveState = false }
                         }
                     },
-                    onExit = { nav.navigateTab("home") },
+                    onExit = { nav.returnToHome() },
                 )
             }
 
@@ -494,4 +538,22 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     popUpTo("home") { saveState = true }
     launchSingleTop = true
     restoreState = true
+}
+
+/**
+ * Keluar bersih dari alur skrining/consent menuju Beranda tanpa saveState/restoreState
+ * agar backstack skrining dibersihkan tuntas dan tidak memicu bug Navigation Compose.
+ */
+private fun NavHostController.returnToHome() {
+    val popped = popBackStack("home", inclusive = false)
+    if (!popped) {
+        navigate("home") {
+            popUpTo(graph.startDestinationId) {
+                inclusive = false
+                saveState = false
+            }
+            launchSingleTop = true
+            restoreState = false
+        }
+    }
 }

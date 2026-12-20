@@ -12,9 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.healio.R
 import com.example.healio.ui.theme.LocalScrenaColors
 
 /**
@@ -36,10 +38,12 @@ fun BristolStoolIllustration(
     val detailColor = if (isDark) Color(0xFF1F2C2C) else Color(0xFF4A3226)
     val surfaceBg = MaterialTheme.colorScheme.surfaceVariant
 
+    val description = stringResource(R.string.bristol_cd_illustration, typeNumber)
+
     Canvas(
         modifier = modifier
             .size(width = 64.dp, height = 40.dp)
-            .semantics { contentDescription = "Ilustrasi Bristol Tipe $typeNumber" },
+            .semantics { contentDescription = description },
     ) {
         val w = size.width
         val h = size.height
@@ -173,9 +177,12 @@ fun BristolStoolIllustration(
 }
 
 /** Label ringkas kategori medis Bristol untuk membantu pasien awam. */
-fun bristolCategoryHint(typeNumber: Int): String = when (typeNumber) {
-    1, 2 -> "Keras / Konstipasi"
-    3, 4 -> "Normal"
-    5 -> "Kurang serat"
-    else -> "Lembek / Cair"
-}
+@Composable
+fun bristolCategoryHint(typeNumber: Int): String = stringResource(
+    when (typeNumber) {
+        1, 2 -> R.string.bristol_hint_hard
+        3, 4 -> R.string.bristol_hint_normal
+        5 -> R.string.bristol_hint_low_fiber
+        else -> R.string.bristol_hint_loose
+    }
+)

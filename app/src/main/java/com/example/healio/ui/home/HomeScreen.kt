@@ -6,9 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,35 +22,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Emergency
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Emergency
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,24 +58,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healio.R
 import com.example.healio.data.repository.EducationItem
 import com.example.healio.data.repository.LastSessionSummary
+import com.example.healio.ui.components.AnimatedEntrance
+import com.example.healio.ui.components.ScrenaBadgeTone
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaBottomSheet
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaDialog
+import com.example.healio.ui.components.ScrenaEmptyState
+import com.example.healio.ui.components.ScrenaHeroCard
+import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkeletonCard
+import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.history.formatIso
 import com.example.healio.ui.history.triageChipColors
-import com.example.healio.ui.result.Chip
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.ScrenaPalette
+import com.example.healio.ui.theme.ScrenaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,8 +119,11 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.lg,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.lg),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "header") {
@@ -127,90 +136,102 @@ fun HomeScreen(
 
             if (state.syncError != null) {
                 item(key = "offline_banner") {
-                    OfflineErrorBanner(
+                    ScrenaBanner(
                         message = state.syncError!!,
-                        onRetry = { vm.onEvent(HomeEvent.RetrySync) },
+                        tone = ScrenaBannerTone.WARNING,
+                        icon = Icons.Outlined.CloudOff,
+                        actionLabel = stringResource(R.string.action_retry),
+                        onAction = { vm.onEvent(HomeEvent.RetrySync) },
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
 
             if (state.snapshot.pendingSyncCount > 0) {
                 item(key = "pending_sync") {
-                    PendingSyncBanner(
-                        count = state.snapshot.pendingSyncCount,
-                        onSyncNow = { vm.onEvent(HomeEvent.RetrySync) },
+                    ScrenaBanner(
+                        message = stringResource(R.string.home_pending_sync_banner, state.snapshot.pendingSyncCount),
+                        tone = ScrenaBannerTone.INFO,
+                        icon = Icons.Outlined.Sync,
+                        actionLabel = stringResource(R.string.home_action_sync_short),
+                        onAction = { vm.onEvent(HomeEvent.RetrySync) },
                     )
                 }
             }
 
             item(key = "primary_actions") {
-                PrimaryActionSection(
-                    hasDraft = state.snapshot.activeDraft != null,
-                    onStartScreening = { vm.onEvent(HomeEvent.StartScreeningClick) },
-                    onEmergency = { vm.onEvent(HomeEvent.OpenEmergencySheet) },
-                )
-            }
-
-            item(key = "last_session_title") {
-                Text(
-                    "Skrining terakhir",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-
-            item(key = "last_session_body") {
-                when {
-                    state.showSkeleton -> SkeletonCard()
-                    state.snapshot.lastSession != null -> LastSessionCard(
-                        session = state.snapshot.lastSession!!,
-                        onClick = { vm.onEvent(HomeEvent.OpenLastSession) },
-                    )
-                    else -> EmptyHistoryCard(
-                        onStartFirst = { vm.onEvent(HomeEvent.StartScreeningClick) },
+                AnimatedEntrance(index = 0) {
+                    PrimaryActionSection(
+                        hasDraft = state.snapshot.activeDraft != null,
+                        onStartScreening = { vm.onEvent(HomeEvent.StartScreeningClick) },
+                        onEmergency = { vm.onEvent(HomeEvent.OpenEmergencySheet) },
                     )
                 }
             }
 
-            item(key = "education_header") {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Edukasi pencernaan",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Siap offline",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+            item(key = "last_session_section") {
+                AnimatedEntrance(index = 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
+                        Text(
+                            text = stringResource(R.string.home_section_last_session),
+                            style = ScrenaTheme.textScale.title3,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        when {
+                            state.showSkeleton -> ScrenaSkeletonCard()
+                            state.snapshot.lastSession != null -> LastSessionCard(
+                                session = state.snapshot.lastSession!!,
+                                onClick = { vm.onEvent(HomeEvent.OpenLastSession) },
+                            )
+                            else -> ScrenaEmptyState(
+                                title = stringResource(R.string.home_empty_history_title),
+                                description = stringResource(R.string.home_empty_history_desc),
+                                icon = Icons.Outlined.HealthAndSafety,
+                                actionLabel = stringResource(R.string.home_empty_history_cta),
+                                onAction = { vm.onEvent(HomeEvent.StartScreeningClick) },
+                            )
+                        }
+                    }
                 }
             }
 
-            item(key = "education_carousel") {
-                if (state.showSkeleton && state.snapshot.educationItems.isEmpty()) {
-                    SkeletonCard()
-                } else {
-                    EducationCarousel(
-                        items = state.snapshot.educationItems,
-                        onOpen = { vm.onEvent(HomeEvent.OpenEducation(it)) },
-                    )
+            item(key = "education_section") {
+                AnimatedEntrance(index = 2) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_section_education),
+                                style = ScrenaTheme.textScale.title3,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            ScrenaPillBadge(
+                                text = stringResource(R.string.home_badge_offline_ready),
+                                tone = ScrenaBadgeTone.CYAN,
+                            )
+                        }
+                        if (state.showSkeleton && state.snapshot.educationItems.isEmpty()) {
+                            ScrenaSkeletonCard()
+                        } else {
+                            EducationCarousel(
+                                items = state.snapshot.educationItems,
+                                onOpen = { vm.onEvent(HomeEvent.OpenEducation(it)) },
+                            )
+                        }
+                    }
                 }
             }
 
             item(key = "disclaimer") {
-                Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "Penting: Screna adalah alat bantu skrining awal dan edukasi, bukan pengganti pemeriksaan tenaga medis. Hasil skrining bukan diagnosis. Keadaan darurat: hubungi 119.",
-                        color = WarnText,
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                AnimatedEntrance(index = 3) {
+                    ScrenaBanner(
+                        message = stringResource(R.string.home_disclaimer_banner),
+                        tone = ScrenaBannerTone.WARNING,
                     )
                 }
             }
@@ -218,22 +239,14 @@ fun HomeScreen(
     }
 
     if (state.showDraftDialog) {
-        AlertDialog(
+        ScrenaDialog(
             onDismissRequest = { vm.onEvent(HomeEvent.DismissDraftDialog) },
-            title = { Text("Lanjutkan skrining sebelumnya?") },
-            text = {
-                Text("Ada draf skrining yang belum selesai tersimpan di perangkat ini. Anda dapat melanjutkannya atau memulai skrining baru.")
-            },
-            confirmButton = {
-                Button(onClick = { vm.onEvent(HomeEvent.ResumeDraft) }) {
-                    Text("Lanjutkan draf")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.onEvent(HomeEvent.StartNewDiscardDraft) }) {
-                    Text("Mulai baru")
-                }
-            },
+            title = stringResource(R.string.home_draft_dialog_title),
+            message = stringResource(R.string.home_draft_dialog_body),
+            confirmLabel = stringResource(R.string.home_draft_dialog_resume),
+            onConfirm = { vm.onEvent(HomeEvent.ResumeDraft) },
+            dismissLabel = stringResource(R.string.home_draft_dialog_new),
+            onDismiss = { vm.onEvent(HomeEvent.StartNewDiscardDraft) },
         )
     }
 
@@ -251,82 +264,63 @@ private fun HomeHeader(
     unreadCount: Int,
     onClickNotifications: () -> Unit,
 ) {
+    val notifDesc = if (unreadCount > 0) {
+        stringResource(R.string.home_cd_notifications_unread, unreadCount)
+    } else {
+        stringResource(R.string.home_cd_notifications)
+    }
+
     Row(
-        Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+        ) {
             Text(
-                "Halo, $firstName",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                text = stringResource(R.string.home_greeting, firstName),
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                "Kenali tanda bahaya lebih awal, ketahui langkah yang tepat.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(R.string.home_subtitle),
+                style = ScrenaTheme.textScale.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onClickNotifications) {
+        Spacer(Modifier.width(ScrenaTheme.spacing.sm))
+        IconButton(
+            onClick = onClickNotifications,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.size(ScrenaTheme.spacing.minTouchTarget),
+        ) {
             BadgedBox(
                 badge = {
                     if (unreadCount > 0) {
-                        Badge { Text(if (unreadCount > 99) "99+" else unreadCount.toString()) }
+                        Badge(
+                            containerColor = ScrenaTheme.colors.dangerSolid,
+                            contentColor = Color.White,
+                        ) {
+                            Text(
+                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                style = ScrenaTheme.textScale.caption2,
+                            )
+                        }
                     }
                 },
             ) {
                 Icon(
-                    Icons.Filled.Notifications,
-                    contentDescription = if (unreadCount > 0) "Notifikasi ($unreadCount belum dibaca)" else "Notifikasi",
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = notifDesc,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.md),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun OfflineErrorBanner(message: String, onRetry: () -> Unit) {
-    Surface(
-        color = WarnBg,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Row(
-            Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
-            Text(
-                message,
-                color = WarnText,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onRetry) { Text("Coba lagi") }
-        }
-    }
-}
-
-@Composable
-private fun PendingSyncBanner(count: Int, onSyncNow: () -> Unit) {
-    Surface(color = HealioTealLight, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                "$count sesi skrining menunggu sinkronisasi ke server.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onSyncNow) { Text("Sinkron") }
         }
     }
 }
@@ -337,44 +331,115 @@ private fun PrimaryActionSection(
     onStartScreening: () -> Unit,
     onEmergency: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = HealioTealLight),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.MedicalServices, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
+        // Satu elemen hero dengan gradient Deep Medical Cyan halus
+        ScrenaHeroCard {
+            Surface(
+                color = Color.White.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(ScrenaTheme.radius.pill),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MedicalServices,
+                        contentDescription = null,
+                        tint = ScrenaTheme.colors.accentGlow,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.xs),
+                    )
                     Text(
-                        "Skrining awal gangguan pencernaan",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.home_hero_badge),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = Color.White,
                     )
                 }
+            }
+            Text(
+                text = stringResource(R.string.home_hero_title),
+                style = ScrenaTheme.textScale.title2,
+                color = Color.White,
+            )
+            Text(
+                text = stringResource(if (hasDraft) R.string.home_hero_desc_draft else R.string.home_hero_desc_new),
+                style = ScrenaTheme.textScale.footnote,
+                color = Color.White.copy(alpha = 0.88f),
+            )
+            Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+            Button(
+                onClick = onStartScreening,
+                shape = RoundedCornerShape(ScrenaTheme.radius.button),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = ScrenaPalette.Cyan800,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ScrenaTheme.spacing.buttonHeight),
+            ) {
                 Text(
-                    if (hasDraft) "Ada draf yang belum selesai. Lanjutkan atau mulai pemeriksaan baru (±4 menit, berjalan offline)."
-                    else "Jawab pertanyaan singkat (±4 menit). Berjalan tanpa internet dan memeriksa tanda bahaya lebih dulu.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(if (hasDraft) R.string.home_cta_resume_or_start else R.string.home_cta_start),
+                    style = ScrenaTheme.textScale.button,
                 )
-                Button(
-                    onClick = onStartScreening,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    Text(if (hasDraft) "Lanjutkan / Mulai Skrining" else "Mulai Skrining")
-                }
+                Spacer(Modifier.width(ScrenaTheme.spacing.xs))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
             }
         }
 
-        Button(
+        // Akses darurat 119 tenang namun selalu menonjol & mudah dijangkau (100% lokal)
+        ScrenaCard(
             onClick = onEmergency,
-            colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            containerColor = ScrenaTheme.colors.dangerBg,
+            shadowElevation = 0.dp,
+            contentPadding = ScrenaTheme.spacing.md,
         ) {
-            Icon(Icons.Filled.Emergency, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Darurat 119 / Cari IGD Terdekat", fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(ScrenaTheme.colors.dangerSolid),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Emergency,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_emergency_title),
+                        style = ScrenaTheme.textScale.headline,
+                        color = ScrenaTheme.colors.dangerFg,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_emergency_subtitle),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = ScrenaTheme.colors.dangerFg.copy(alpha = 0.85f),
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = ScrenaTheme.colors.dangerFg,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
+            }
         }
     }
 }
@@ -383,154 +448,121 @@ private fun PrimaryActionSection(
 private fun LastSessionCard(session: LastSessionSummary, onClick: () -> Unit) {
     val (bg, fg) = triageChipColors(session.triageCode)
     val clickable = session.serverId != null && session.serverId > 0
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth().then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Chip("${session.triageCode} · ${session.triageName}", container = bg, color = fg)
-                Text(
-                    formatIso(session.createdAtIso),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                session.primarySuspectedName ?: session.complaintCategory,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    when {
-                        session.isPendingSync -> "Tersimpan lokal · menunggu sinkronisasi"
-                        session.isRedFlag -> "Tanda bahaya terdeteksi · bukan diagnosis"
-                        else -> "Keluhan: ${session.complaintCategory} · bukan diagnosis"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (clickable) {
-                    Icon(
-                        Icons.Filled.ChevronRight,
-                        contentDescription = "Lihat detail skrining terakhir",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+    val subtitle = when {
+        session.isPendingSync -> stringResource(R.string.home_last_session_pending)
+        session.isRedFlag -> stringResource(R.string.home_last_session_red_flag)
+        else -> stringResource(R.string.home_last_session_complaint, session.complaintCategory)
     }
-}
 
-@Composable
-private fun EmptyHistoryCard(onStartFirst: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    ScrenaCard(onClick = if (clickable) onClick else null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.HealthAndSafety, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Belum ada riwayat skrining", fontWeight = FontWeight.Bold)
-            }
-            Text(
-                "Lakukan skrining pertama Anda untuk mengetahui tingkat urgensi keluhan pencernaan dan panduan perawatan mandiri.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ScrenaPillBadge(
+                text = "${session.triageCode} · ${session.triageName}",
+                containerColor = bg,
+                contentColor = fg,
             )
-            OutlinedButton(onClick = onStartFirst) { Text("Mulai skrining pertama") }
+            Text(
+                text = formatIso(session.createdAtIso),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
+        }
+        Text(
+            text = session.primarySuspectedName ?: session.complaintCategory,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = subtitle,
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (clickable) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = stringResource(R.string.home_cd_open_last_session),
+                    tint = ScrenaTheme.colors.textTertiary,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun EducationCarousel(items: List<EducationItem>, onOpen: (String) -> Unit) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
         items(items, key = { it.diseaseCode }) { item ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.width(250.dp).clickable { onOpen(item.diseaseCode) },
+            ScrenaCard(
+                onClick = { onOpen(item.diseaseCode) },
+                contentPadding = ScrenaTheme.spacing.md,
+                modifier = Modifier.width(256.dp),
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ScrenaTheme.colors.cyanTint),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
+                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            item.triageRange.ifBlank { item.diseaseCode },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(ScrenaTheme.iconSize.xs),
                         )
                     }
                     Text(
-                        item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        item.shortDescription,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "Baca panduan →",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = item.triageRange.ifBlank { item.diseaseCode },
+                        style = ScrenaTheme.textScale.caption1,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = item.title,
+                    style = ScrenaTheme.textScale.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.shortDescription,
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_read_guide),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SkeletonCard() {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth().height(116.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                Modifier.fillMaxWidth(0.4f).height(16.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-            )
-            Box(
-                Modifier.fillMaxWidth(0.85f).height(18.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-            )
-            Box(
-                Modifier.fillMaxWidth(0.6f).height(14.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-            )
         }
     }
 }
@@ -550,59 +582,54 @@ private fun EmergencyBottomSheet(
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        // Baik izin diberikan maupun ditolak, tetap buka pencarian IGD terdekat di Maps (PRD F-5).
         openNearestErMaps(context)
         onDismiss()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    ScrenaBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerRed)
-                Text(
-                    "Bantuan Darurat (100% Lokal)",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = DangerRed,
-                )
-            }
-            Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "Bila mengalami muntah darah, BAB hitam, nyeri perut hebat, nyeri dada menjalar, atau sangat lemas, segera hubungi layanan darurat atau menuju IGD terdekat.",
-                    color = DangerRed,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119")))
-                    }
-                    onDismiss()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Icon(Icons.Filled.Call, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Panggil 119", fontWeight = FontWeight.Bold)
-            }
-            OutlinedButton(
-                onClick = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Icon(Icons.Filled.LocalHospital, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Cari IGD Terdekat")
-            }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("Tutup")
-            }
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = ScrenaTheme.colors.dangerFg,
+                modifier = Modifier.size(ScrenaTheme.iconSize.lg),
+            )
+            Text(
+                text = stringResource(R.string.home_emergency_sheet_title),
+                style = ScrenaTheme.textScale.title3,
+                color = ScrenaTheme.colors.dangerFg,
+            )
         }
+        ScrenaBanner(
+            message = stringResource(R.string.home_emergency_sheet_warning),
+            tone = ScrenaBannerTone.DANGER,
+        )
+        Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+        ScrenaDestructiveButton(
+            text = stringResource(R.string.home_emergency_call_119),
+            solid = true,
+            leadingIcon = Icons.Outlined.Call,
+            onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119")))
+                }
+                onDismiss()
+            },
+        )
+        ScrenaSecondaryButton(
+            text = stringResource(R.string.home_emergency_find_er),
+            leadingIcon = Icons.Outlined.LocalHospital,
+            onClick = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        )
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.cd_close),
+            onClick = onDismiss,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

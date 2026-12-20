@@ -1,39 +1,33 @@
 package com.example.healio.ui.settings
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContactPhone
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.ContactPhone
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,24 +37,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.AppContainer
+import com.example.healio.R
 import com.example.healio.data.AuthState
 import com.example.healio.data.SyncResult
 import com.example.healio.data.ThemeMode
 import com.example.healio.domain.isVulnerableByAge
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaDialog
+import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaGroupedSection
+import com.example.healio.ui.components.ScrenaListRow
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.history.formatIso
 import com.example.healio.ui.history.formatTime
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.ScrenaTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -69,7 +70,7 @@ import java.util.Locale
 private val PROFILE_DATE_FMT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
 
 /**
- * Tab Profil & Data Diri (hub untuk Edit Profil, Pengaturan Aplikasi, Privasi UU PDP, dan Logout).
+ * Tab Profil & Data Diri bergaya grouped settings minimalis ala iOS.
  */
 @Composable
 fun AccountScreen(
@@ -97,136 +98,213 @@ fun AccountScreen(
     val formattedBirthDate = user.tanggalLahir?.let {
         runCatching { LocalDate.parse(it).format(PROFILE_DATE_FMT) }.getOrNull()
     }
+    val notFilled = stringResource(R.string.profile_not_filled)
     val genderText = when (user.jenisKelamin) {
-        "L" -> "Laki-laki"
-        "P" -> "Perempuan"
-        else -> "Belum diisi"
+        "L" -> stringResource(R.string.screening_subject_gender_m)
+        "P" -> stringResource(R.string.screening_subject_gender_f)
+        else -> notFilled
     }
+    val initials = user.nama
+        .trim()
+        .split(Regex("\\s+"))
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifBlank { "S" }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.lg,
+            ),
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.lg),
     ) {
         Text(
-            "Profil & Pengaturan",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            text = stringResource(R.string.profile_title),
+            style = ScrenaTheme.textScale.largeTitle,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
 
         // 1. Kartu Data Diri Pasien
-        SettingsCard(user.nama) {
-            Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("No. HP: ${user.noHp?.takeIf { it.isNotBlank() } ?: "Belum diisi"}", style = MaterialTheme.typography.bodySmall)
-            Text(
-                "Tanggal lahir: ${formattedBirthDate ?: (user.tahunLahir?.toString() ?: "Belum diisi")} · Jenis kelamin: $genderText",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (user.kelompokRentanManual || isVulnerableByAge(user.tahunLahir)) {
-                Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+        ScrenaCard {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(ScrenaTheme.colors.cyanTint),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        "Status: Termasuk kelompok rentan (otomatis diterapkan ke F02 saat skrining).",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = initials,
+                        style = ScrenaTheme.textScale.title3,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(text = user.nama, style = ScrenaTheme.textScale.title3)
+                    Text(
+                        text = user.email,
+                        style = ScrenaTheme.textScale.footnote,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             Text(
-                "Persetujuan UU PDP tercatat ${user.disclaimerWaktu?.let { formatIso(it) } ?: "di akun Anda"}.",
-                style = MaterialTheme.typography.labelSmall,
+                text = stringResource(R.string.profile_phone_row, user.noHp?.takeIf { it.isNotBlank() } ?: notFilled),
+                style = ScrenaTheme.textScale.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onOpenEditProfile, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Edit, contentDescription = null)
-                Text("  Edit Profil", fontWeight = FontWeight.SemiBold)
+            Text(
+                text = stringResource(
+                    R.string.profile_birth_gender_row,
+                    formattedBirthDate ?: (user.tahunLahir?.toString() ?: notFilled),
+                    genderText,
+                ),
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (user.kelompokRentanManual || isVulnerableByAge(user.tahunLahir)) {
+                ScrenaBanner(
+                    message = stringResource(R.string.profile_vulnerable_badge),
+                    tone = ScrenaBannerTone.INFO,
+                )
             }
+            Text(
+                text = stringResource(
+                    R.string.profile_consent_time,
+                    user.disclaimerWaktu?.let { formatIso(it) } ?: stringResource(R.string.profile_consent_in_account),
+                ),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
+            ScrenaSecondaryButton(
+                text = stringResource(R.string.profile_edit_btn),
+                leadingIcon = Icons.Outlined.Edit,
+                height = ScrenaTheme.spacing.compactButtonHeight,
+                onClick = onOpenEditProfile,
+            )
         }
 
-        // 2. Pengaturan Aplikasi (Swimlane 3)
-        SettingsCard("Pengaturan Aplikasi") {
-            MenuRow(
-                icon = Icons.Filled.Notifications,
-                title = "Pengaturan Notifikasi",
-                subtitle = "Pengingat cek ulang T2/T3 & catatan ahli pakar",
+        // 2. Pengaturan Aplikasi (Grouped list ala iOS)
+        ScrenaGroupedSection(title = stringResource(R.string.profile_sec_app)) {
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.Notifications,
+                title = stringResource(R.string.profile_menu_notif_title),
+                subtitle = stringResource(R.string.profile_menu_notif_sub),
+                showDividerBelow = true,
                 onClick = onOpenNotificationSettings,
             )
-            HorizontalDivider()
-            MenuRow(
-                icon = Icons.Filled.Lock,
-                title = "Ubah Kata Sandi",
-                subtitle = "Verifikasi sandi lama & cabut sesi perangkat lain",
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.Lock,
+                title = stringResource(R.string.profile_menu_password_title),
+                subtitle = stringResource(R.string.profile_menu_password_sub),
+                showDividerBelow = true,
                 onClick = onOpenChangePassword,
             )
-            HorizontalDivider()
-            MenuRow(
-                icon = Icons.Filled.ContactPhone,
-                title = "Kontak Darurat Keluarga",
-                subtitle = s.emergencyContactPhone?.let { "${s.emergencyContactName ?: "Keluarga"} · $it" }
-                    ?: "Belum diatur (untuk tombol Hubungi Keluarga di S5)",
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.ContactPhone,
+                title = stringResource(R.string.profile_menu_emergency_title),
+                subtitle = s.emergencyContactPhone?.let {
+                    "${s.emergencyContactName ?: stringResource(R.string.s5_family_default)} · $it"
+                } ?: stringResource(R.string.profile_menu_emergency_unset),
+                showDividerBelow = true,
                 onClick = onOpenEmergencyContact,
             )
-            HorizontalDivider()
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = ScrenaTheme.spacing.md, vertical = ScrenaTheme.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
                 ) {
-                    Icon(Icons.Filled.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ScrenaTheme.colors.cyanTint),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DarkMode,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                        )
+                    }
                     Column {
-                        Text("Tampilan Aplikasi", fontWeight = FontWeight.SemiBold)
+                        Text(text = stringResource(R.string.profile_menu_theme_title), style = ScrenaTheme.textScale.subheadline)
                         Text(
-                            "Pilih mode terang, gelap, atau ikuti pengaturan perangkat.",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = stringResource(R.string.profile_menu_theme_sub),
+                            style = ScrenaTheme.textScale.footnote,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
                     ThemeMode.entries.forEach { mode ->
-                        FilterChip(
+                        ScrenaFilterChip(
+                            label = mode.label,
                             selected = s.themeMode == mode,
                             onClick = { scope.launch { container.settings.setThemeMode(mode) } },
-                            label = { Text(mode.label) },
                         )
                     }
                 }
             }
         }
 
-        // 3. Privasi & Data UU PDP (Swimlane 4)
-        SettingsCard("Privasi & Data (UU PDP)") {
-            MenuRow(
-                icon = Icons.Filled.Share,
-                title = "Daftar Izin Berbagi Aktif",
-                subtitle = "Lihat & cabut akses ahli pakar satuan atau sekaligus",
+        // 3. Privasi & Data UU PDP
+        ScrenaGroupedSection(title = stringResource(R.string.profile_sec_privacy)) {
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.Share,
+                title = stringResource(R.string.profile_menu_shares_title),
+                subtitle = stringResource(R.string.profile_menu_shares_sub),
+                showDividerBelow = true,
                 onClick = onOpenActiveShares,
             )
-            HorizontalDivider()
-            MenuRow(
-                icon = Icons.Filled.Description,
-                title = "Disclaimer & Kebijakan Privasi",
-                subtitle = "Tinjau ketentuan pelindungan data & batasan klinis",
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.Description,
+                title = stringResource(R.string.profile_menu_policy_title),
+                subtitle = stringResource(R.string.profile_menu_policy_sub),
+                showDividerBelow = true,
                 onClick = onOpenPolicy,
             )
-            HorizontalDivider()
-            MenuRow(
-                icon = Icons.Filled.DeleteForever,
-                title = "Hapus Akun (Right to Erasure)",
-                subtitle = "Hapus akun permanen & anonimisasi statistik agregat",
-                tint = DangerRed,
+            ScrenaListRow(
+                leadingIcon = Icons.Outlined.DeleteForever,
+                title = stringResource(R.string.profile_menu_delete_title),
+                subtitle = stringResource(R.string.profile_menu_delete_sub),
+                destructive = true,
                 onClick = onOpenDeleteAccount,
             )
         }
 
-        // 4. Basis Pengetahuan (Offline-first + Cek Keselamatan K9)
-        SettingsCard("Basis Pengetahuan") {
-            Text("Versi di perangkat: v${kbVersion ?: "-"}. Skrining tetap berjalan tanpa internet.", style = MaterialTheme.typography.bodySmall)
+        // 4. Basis Pengetahuan
+        SettingsCard(stringResource(R.string.profile_sec_kb)) {
+            Text(
+                text = stringResource(R.string.profile_kb_version, kbVersion?.toString() ?: "-"),
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             s.lastSyncAt?.let {
-                Text("Terakhir: ${formatTime(it)} — ${s.lastSyncMessage.orEmpty()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = stringResource(R.string.profile_kb_last_sync, formatTime(it), s.lastSyncMessage.orEmpty()),
+                    style = ScrenaTheme.textScale.caption1,
+                    color = ScrenaTheme.colors.textTertiary,
+                )
             }
-            OutlinedButton(
-                enabled = !syncingKb,
+            ScrenaSecondaryButton(
+                text = stringResource(if (syncingKb) R.string.profile_kb_checking else R.string.profile_kb_check_btn),
+                loading = syncingKb,
+                leadingIcon = Icons.Outlined.Sync,
+                height = ScrenaTheme.spacing.compactButtonHeight,
                 onClick = {
                     syncingKb = true
                     scope.launch {
@@ -236,113 +314,91 @@ fun AccountScreen(
                         syncingKb = false
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (syncingKb) "Memeriksa…" else "Periksa pembaruan KB sekarang") }
-            Text("Server: ${s.serverUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            )
+            Text(
+                text = stringResource(R.string.auth_server_current, s.serverUrl),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
         }
 
         if (state.pendingSyncCount > 0) {
-            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "Ada ${state.pendingSyncCount} sesi skrining lokal belum tersinkron ke server.",
-                    color = WarnText,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
+            ScrenaBanner(
+                message = stringResource(R.string.profile_pending_sync_warn, state.pendingSyncCount),
+                tone = ScrenaBannerTone.WARNING,
+            )
         }
 
-        OutlinedButton(
+        ScrenaDestructiveButton(
+            text = stringResource(if (state.busy) R.string.history_detail_processing else R.string.profile_logout_btn),
+            solid = false,
+            loading = state.busy,
+            leadingIcon = Icons.AutoMirrored.Outlined.Logout,
             onClick = { vm.onEvent(ProfileEvent.RequestLogout) },
-            enabled = !state.busy,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-        ) { Text(if (state.busy) "Memproses…" else "Keluar dari Akun") }
+        )
     }
 
-    // Dialog Logout — Cek Pending Sync sesuai diagram!
+    // Dialog Logout — Cek Pending Sync sesuai diagram
     when (state.logoutDialog) {
         LogoutDialogMode.NONE -> Unit
         LogoutDialogMode.PENDING_SYNC_WARNING -> {
             AlertDialog(
                 onDismissRequest = { vm.onEvent(ProfileEvent.DismissLogoutDialog) },
-                title = { Text("Ada data belum tersinkron") },
+                shape = RoundedCornerShape(ScrenaTheme.radius.dialog),
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text(stringResource(R.string.profile_logout_pending_title), style = ScrenaTheme.textScale.title3) },
                 text = {
                     Text(
-                        "Terdapat ${state.pendingSyncCount} sesi skrining lokal yang belum terkirim ke server. " +
-                            "Jika keluar tanpa sinkronisasi, data lokal di perangkat ini akan dihapus demi keamanan privasi."
+                        text = stringResource(R.string.profile_logout_pending_body, state.pendingSyncCount),
+                        style = ScrenaTheme.textScale.callout,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
                 confirmButton = {
-                    Button(onClick = { vm.onEvent(ProfileEvent.SyncAndLogout) }) {
-                        Text("Sinkronkan & Keluar")
-                    }
+                    ScrenaTertiaryButton(
+                        text = stringResource(R.string.profile_logout_sync_btn),
+                        onClick = { vm.onEvent(ProfileEvent.SyncAndLogout) },
+                    )
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { vm.onEvent(ProfileEvent.DismissLogoutDialog) }) { Text("Batal") }
-                        TextButton(onClick = { vm.onEvent(ProfileEvent.ConfirmLogoutNow) }) {
-                            Text("Tetap Keluar", color = DangerRed)
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
+                        ScrenaTertiaryButton(
+                            text = stringResource(R.string.action_cancel),
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = { vm.onEvent(ProfileEvent.DismissLogoutDialog) },
+                        )
+                        ScrenaTertiaryButton(
+                            text = stringResource(R.string.profile_logout_force_btn),
+                            contentColor = ScrenaTheme.colors.dangerFg,
+                            onClick = { vm.onEvent(ProfileEvent.ConfirmLogoutNow) },
+                        )
                     }
                 },
             )
         }
         LogoutDialogMode.STANDARD_CONFIRM -> {
-            AlertDialog(
+            ScrenaDialog(
                 onDismissRequest = { vm.onEvent(ProfileEvent.DismissLogoutDialog) },
-                title = { Text("Keluar dari akun?") },
-                text = {
-                    Text(
-                        "Token sesi dan cache sensitif di perangkat ini akan dihapus, serta pengingat cek ulang dimatikan. " +
-                            "Riwayat yang sudah tersinkron tetap aman di akun server Anda."
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { vm.onEvent(ProfileEvent.ConfirmLogoutNow) }) {
-                        Text("Keluar", color = DangerRed)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { vm.onEvent(ProfileEvent.DismissLogoutDialog) }) { Text("Batal") }
-                },
+                title = stringResource(R.string.profile_logout_confirm_title),
+                message = stringResource(R.string.profile_logout_confirm_body),
+                confirmLabel = stringResource(R.string.auth_consent_signout),
+                onConfirm = { vm.onEvent(ProfileEvent.ConfirmLogoutNow) },
+                dismissLabel = stringResource(R.string.action_cancel),
+                onDismiss = { vm.onEvent(ProfileEvent.DismissLogoutDialog) },
+                destructiveConfirm = true,
             )
         }
     }
 }
 
 @Composable
-private fun MenuRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tint: Color = MaterialTheme.colorScheme.primary,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = tint)
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = if (tint == DangerRed) DangerRed else MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
-        }
+    ScrenaCard {
+        Text(
+            text = title,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        content()
     }
 }
