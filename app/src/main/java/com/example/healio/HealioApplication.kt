@@ -10,7 +10,10 @@ import com.example.healio.data.ScreeningRepository
 import com.example.healio.data.SettingsRepository
 import com.example.healio.data.SyncResult
 import com.example.healio.data.local.HealioDatabase
+import com.example.healio.data.observability.NoOpPushNotificationRegistrar
+import com.example.healio.data.observability.PushNotificationRegistrar
 import com.example.healio.data.remote.HealioClient
+import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.data.repository.HistoryRepository
 import com.example.healio.data.repository.HomeRepository
 import com.example.healio.data.repository.OfflineFirstHistoryRepository
@@ -57,6 +60,7 @@ class AppContainer(app: Application) {
         screeningRepository = screenings,
         homeRepository = home,
     )
+    val pushRegistrar: PushNotificationRegistrar = NoOpPushNotificationRegistrar()
     val profile: ProfileRepository = RemoteProfileRepository(
         auth = auth,
         syncDao = database.syncDao(),
@@ -65,10 +69,12 @@ class AppContainer(app: Application) {
 
     init {
         // Sesi berakhir (keluar, refresh ditolak, akun nonaktif):
-        // batalkan pengingat dan hapus cache sensitif Room agar data tidak bocor antar akun (UU PDP).
+        // batalkan pengingat, cabut registrasi push, hapus cache sensitif Room & PDF cache (UU PDP / MASVS-STORAGE).
         auth.onSessionEnded = {
             reminders.cancelAll()
+            runCatching { pushRegistrar.unregisterCurrentDevice() }
             database.clearSensitiveUserData()
+            ScreeningPdfExporter.clearCachedPdfs(app)
         }
     }
 

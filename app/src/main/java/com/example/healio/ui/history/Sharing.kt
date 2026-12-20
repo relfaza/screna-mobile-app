@@ -1,8 +1,11 @@
 package com.example.healio.ui.history
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -55,8 +58,15 @@ fun describeSharedData(o: ShareOptionsDto): String = buildList {
 }.joinToString(", ")
 
 fun copyAccessCode(context: Context, token: String) {
-    context.getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText("Kode akses Screna", token))
+    val clip = ClipData.newPlainText("Kode akses Screna", token).apply {
+        // SEC-04 (MASVS-PLATFORM): tandai token akses sebagai sensitif agar tidak tampil di pratinjau clipboard (API 33+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+    }
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
     Toast.makeText(context, "Kode akses disalin", Toast.LENGTH_SHORT).show()
 }
 

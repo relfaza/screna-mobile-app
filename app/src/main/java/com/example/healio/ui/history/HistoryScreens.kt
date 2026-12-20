@@ -43,7 +43,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -304,6 +308,8 @@ fun HistoryDetailScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportingPdf by remember { mutableStateOf(false) }
 
     LaunchedEffect(vm) {
         vm.effects.collect { effect ->
@@ -378,19 +384,24 @@ fun HistoryDetailScreen(
                 Text("Bagikan")
             }
             OutlinedButton(
+                enabled = !exportingPdf,
                 onClick = {
-                    val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
-                    vm.onEvent(
-                        HistoryDetailEvent.SetActionMessage(
-                            if (ok) "Ringkasan PDF lokal berhasil dibuat." else "Gagal membuat file PDF."
+                    exportingPdf = true
+                    scope.launch {
+                        val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
+                        vm.onEvent(
+                            HistoryDetailEvent.SetActionMessage(
+                                if (ok) "Ringkasan PDF lokal berhasil dibuat." else "Gagal membuat file PDF."
+                            )
                         )
-                    )
+                        exportingPdf = false
+                    }
                 },
                 modifier = Modifier.weight(1f).height(50.dp),
             ) {
                 Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Unduh PDF")
+                Text(if (exportingPdf) "Membuat…" else "Unduh PDF")
             }
         }
 

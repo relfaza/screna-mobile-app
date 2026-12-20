@@ -7,9 +7,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.example.healio.data.observability.AppLogger
 import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.model.KnowledgeBase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.time.ZonedDateTime
@@ -26,17 +29,34 @@ object ScreeningPdfExporter {
     private const val MARGIN = 40f
     private const val MAX_LINE_CHARS = 76
 
-    fun exportAndShare(context: Context, result: HybridScreeningResult): Boolean = runCatching {
-        val pdfFile = generatePdfFile(context, result)
-        openOrSharePdf(context, pdfFile, "Ringkasan Skrining Screna (${result.triageCode})")
+    /** Menghapus seluruh berkas PDF cache lokal saat sesi berakhir (SEC-04 / UU PDP). */
+    fun clearCachedPdfs(context: Context) {
+        runCatching {
+            val dir = File(context.cacheDir, "pdfs")
+            if (dir.exists()) dir.listFiles()?.forEach { it.delete() }
+        }.onFailure { AppLogger.current.w("PdfExporter", "Gagal membersihkan cache PDF", it) }
+    }
+
+    /** PERF-01: generasi PDF berjalan di Dispatchers.IO, lalu membuka Intent di Dispatchers.Main. */
+    suspend fun exportAndShare(context: Context, result: HybridScreeningResult): Boolean = runCatching {
+        val pdfFile = withContext(Dispatchers.IO) { generatePdfFile(context, result) }
+        withContext(Dispatchers.Main) {
+            openOrSharePdf(context, pdfFile, "Ringkasan Skrining Screna (${result.triageCode})")
+        }
         true
+    }.onFailure {
+        AppLogger.current.e("PdfExporter", "Gagal mengekspor PDF skrining", it)
     }.getOrDefault(false)
 
     /** Ekspor PDF 100% lokal dari detail riwayat (S7) atau fallback offline saat berbagi (S8). */
-    fun exportSessionDetail(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): Boolean = runCatching {
-        val pdfFile = generateDetailPdfFile(context, detail, kb)
-        openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Screna (${detail.summary.triageCode})")
+    suspend fun exportSessionDetail(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): Boolean = runCatching {
+        val pdfFile = withContext(Dispatchers.IO) { generateDetailPdfFile(context, detail, kb) }
+        withContext(Dispatchers.Main) {
+            openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Screna (${detail.summary.triageCode})")
+        }
         true
+    }.onFailure {
+        AppLogger.current.e("PdfExporter", "Gagal mengekspor PDF riwayat", it)
     }.getOrDefault(false)
 
     private fun openOrSharePdf(context: Context, pdfFile: File, subject: String) {
