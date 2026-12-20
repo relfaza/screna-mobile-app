@@ -113,6 +113,8 @@ data class SaveScreeningRequest(
     val hasAlarmSigns: Boolean,
     val durationSeconds: Int,
     val consent: Boolean,
+    /** UUID klien untuk idempotensi sinkronisasi offline (T23); null tidak dikirim Gson. */
+    val clientUuid: String? = null,
 )
 
 data class SaveScreeningResponse(val id: Long, val result: ScreeningResult)
@@ -175,6 +177,42 @@ data class CreateShareRequest(
 
 data class OkResponse(val ok: Boolean)
 
+/** Item notifikasi pasien (catatan ahli pakar atau pengingat kontrol). */
+data class NotificationDto(
+    val id: Long,
+    /** DOCTOR_NOTE | REMINDER | SYSTEM */
+    val tipe: String?,
+    val judul: String?,
+    val pesan: String?,
+    val sessionId: Long?,
+    val dibaca: Boolean?,
+    val createdAt: String?,
+)
+
+data class HomeNotificationsDto(
+    val unreadCount: Int?,
+    val items: List<NotificationDto>?,
+)
+
+data class HomeEducationDto(
+    val code: String,
+    val judul: String?,
+    val ringkasan: String?,
+    val triageRange: String?,
+    val doList: List<String>?,
+    val avoidList: List<String>?,
+    val seeDoctorList: List<String>?,
+)
+
+/** Respons agregat Beranda (GET /api/home, T23). */
+data class HomeResponseDto(
+    val profil: UserProfileDto?,
+    val notifikasi: HomeNotificationsDto?,
+    val sesiTerakhir: SessionSummaryDto?,
+    val edukasi: List<HomeEducationDto>?,
+    val versiKb: Int?,
+)
+
 /** Server Healio (Elysia): basis pengetahuan publik + API pasien yang memerlukan token. */
 interface HealioApi {
     @GET("kb/version.json")
@@ -209,6 +247,18 @@ interface HealioApi {
 
     @GET("api/auth/me")
     suspend fun me(@Header("Authorization") auth: String): UserProfileDto
+
+    @GET("api/home")
+    suspend fun home(@Header("Authorization") auth: String): HomeResponseDto
+
+    @GET("api/notifications")
+    suspend fun notifications(@Header("Authorization") auth: String): List<NotificationDto>
+
+    @PATCH("api/notifications/{id}/read")
+    suspend fun markNotificationRead(
+        @Header("Authorization") auth: String,
+        @Path("id") id: Long,
+    ): OkResponse
 
     @POST("api/users/me/consent")
     suspend fun consent(@Header("Authorization") auth: String, @Body body: ConsentRequest): UserProfileDto

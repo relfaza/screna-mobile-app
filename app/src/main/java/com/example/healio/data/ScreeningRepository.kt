@@ -1,5 +1,7 @@
 package com.example.healio.data
 
+import com.example.healio.data.local.ScreeningDao
+import com.example.healio.data.local.ScreeningSessionEntity
 import com.example.healio.data.remote.CreateShareRequest
 import com.example.healio.data.remote.DoctorDto
 import com.example.healio.data.remote.SaveScreeningRequest
@@ -8,30 +10,61 @@ import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.data.remote.SessionSummaryDto
 import com.example.healio.data.remote.ShareInfoDto
 import com.example.healio.data.remote.ShareOptionsDto
+import com.example.healio.data.repository.ScreeningRepositoryContract
 import com.example.healio.domain.complaintLabel
 import com.example.healio.reminder.ReminderScheduler
+import java.time.Instant
+import java.util.UUID
 
 /**
- * Riwayat skrining dan berbagi hasil ke dokter, tersimpan di akun pasien di server Healio.
- * Skrining tetap berjalan offline; menyimpan, melihat riwayat, dan berbagi memerlukan koneksi.
+ * Riwayat skrining dan berbagi hasil ke dokter, tersimpan di akun pasien di server Healio
+ * sekaligus menyinkronkan cache Room agar S3 Beranda selalu mutakhir.
  */
 class ScreeningRepository(
     private val auth: AuthRepository,
     private val reminders: ReminderScheduler,
-) {
-    suspend fun history(): List<SessionSummaryDto> {
-        return auth.authed { screenings(it) }
+    private val screeningDao: ScreeningDao? = null,
+) : ScreeningRepositoryContract {
+
+    override suspend fun history(): List<SessionSummaryDto> {
+        val remote = auth.authed { screenings(it) }
+        screeningDao?.let { dao ->
+            val entities = remote.map { s ->
+                ScreeningSessionEntity(
+                    localId = "server_${s.id}",
+                    serverId = s.id,
+                    status = ScreeningSessionEntity.STATUS_FINAL,
+                    syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
+                    complaintCategory = s.keluhanUtama,
+                    triageCode = s.triageCode,
+                    triageName = s.triageName,
+                    triageColor = s.triageColor,
+                    isRedFlag = s.isRedFlag,
+                    primarySuspectedCode = s.dugaanUtama,
+                    primarySuspectedName = s.dugaanUtamaNama,
+                    kbVersion = s.kbVersion,
+                    draftPayloadJson = null,
+                    createdAtIso = s.createdAt,
+                    updatedAtEpochMs = runCatching { Instant.parse(s.createdAt).toEpochMilli() }
+                        .getOrElse { System.currentTimeMillis() },
+                    nextCheckAtIso = s.nextCheckAt,
+                    activeShares = s.activeShares,
+                )
+            }
+            if (entities.isNotEmpty()) dao.upsertAll(entities)
+        }
+        return remote
     }
 
-    suspend fun detail(id: Long): SessionDetailDto {
+    override suspend fun detail(id: Long): SessionDetailDto {
         return auth.authed { screening(it, id) }
     }
 
     /**
      * Server menjalankan ulang inferensi dengan basis pengetahuan yang sedang terbit; hasil dari server
-     * yang tersimpan di riwayat dan dipakai dokter.
+     * yang tersimpan di riwayat dan dipakai dokter (dilindungi K9).
      */
-    suspend fun save(
+    override suspend fun save(
         category: String,
         answers: Map<String, Boolean>,
         durationDays: Int,
@@ -39,6 +72,7 @@ class ScreeningRepository(
         hasAlarmSigns: Boolean,
         durationSeconds: Int,
     ): SaveScreeningResponse {
+        val clientUuid = UUID.randomUUID().toString()
         val saved = auth.authed { bearer ->
             saveScreening(
                 bearer,
@@ -50,9 +84,32 @@ class ScreeningRepository(
                     hasAlarmSigns = hasAlarmSigns,
                     durationSeconds = durationSeconds,
                     consent = true,
+                    clientUuid = clientUuid,
                 ),
             )
         }
+        val nowMs = System.currentTimeMillis()
+        screeningDao?.upsert(
+            ScreeningSessionEntity(
+                localId = "server_${saved.id}",
+                serverId = saved.id,
+                status = ScreeningSessionEntity.STATUS_FINAL,
+                syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
+                complaintCategory = complaintLabel(category),
+                triageCode = saved.result.triageCode,
+                triageName = saved.result.triage.name,
+                triageColor = saved.result.triage.colorHex,
+                isRedFlag = saved.result.hasRedFlag,
+                primarySuspectedCode = saved.result.primarySuspected?.code,
+                primarySuspectedName = saved.result.primarySuspected?.name,
+                kbVersion = saved.result.kbVersion,
+                draftPayloadJson = null,
+                createdAtIso = Instant.ofEpochMilli(nowMs).toString(),
+                updatedAtEpochMs = nowMs,
+                nextCheckAtIso = null,
+                activeShares = 0,
+            )
+        )
         val hours = saved.result.triage.reminderHours
         if (auth.current()?.user?.pengingatAktif == true && hours != null && hours > 0) {
             reminders.schedule(saved.id, complaintLabel(category), hours.toLong())
@@ -60,20 +117,21 @@ class ScreeningRepository(
         return saved
     }
 
-    suspend fun delete(id: Long) {
+    override suspend fun delete(id: Long) {
         auth.authed { deleteScreening(it, id) }
+        screeningDao?.deleteByServerId(id)
         reminders.cancel(id)
     }
 
-    suspend fun doctors(): List<DoctorDto> {
+    override suspend fun doctors(): List<DoctorDto> {
         return auth.authed { doctors(it) }
     }
 
-    suspend fun share(sessionId: Long, doctorId: Long?, options: ShareOptionsDto, days: Int): ShareInfoDto {
+    override suspend fun share(sessionId: Long, doctorId: Long?, options: ShareOptionsDto, days: Int): ShareInfoDto {
         return auth.authed { createShare(it, CreateShareRequest(sessionId, doctorId, options, days, consent = true)) }
     }
 
-    suspend fun revokeShare(shareId: Long): ShareInfoDto {
+    override suspend fun revokeShare(shareId: Long): ShareInfoDto {
         return auth.authed { revokeShare(it, shareId) }
     }
 }
