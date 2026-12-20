@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 private const val SPLASH_MIN_MS = 2_000L
 
 const val FALLBACK_DISCLAIMER =
-    "Healio adalah alat bantu skrining awal dan edukasi gangguan pencernaan, bukan alat diagnosis dan bukan " +
+    "Screna adalah alat bantu skrining awal dan edukasi gangguan pencernaan, bukan alat diagnosis dan bukan " +
         "pengganti pemeriksaan tenaga medis. Dalam keadaan darurat segera ke IGD atau hubungi 119."
 
 /** Ada jaringan yang mengaku tersambung ke internet (server lokal pengembangan juga lewat jaringan ini). */
@@ -99,7 +99,7 @@ fun SplashScreen(container: AppContainer, onDone: (result: BootResult, online: B
             Icon(Icons.Filled.MedicalServices, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("Healio", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text("Screna", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text("Skrining awal keluhan pencernaan", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(40.dp))
         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
@@ -114,7 +114,7 @@ private val SLIDES = listOf(
     Slide(
         Icons.Filled.MedicalServices,
         "Cek keluhan pencernaan dalam beberapa menit",
-        "Jawab pertanyaan singkat tentang keluhan seperti nyeri ulu hati, diare, atau mual. Healio menilai tingkat " +
+        "Jawab pertanyaan singkat tentang keluhan seperti nyeri ulu hati, diare, atau mual. Screna menilai tingkat " +
             "kegawatannya dan menyarankan langkah berikutnya.",
     ),
     Slide(
@@ -190,7 +190,9 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 fun InitialDisclaimerScreen(container: AppContainer, onAccept: () -> Unit) {
     var agreed by remember { mutableStateOf(false) }
     var disclaimer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer }.getOrNull() }
+    LaunchedEffect(Unit) {
+        disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull()
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -211,7 +213,7 @@ fun InitialDisclaimerScreen(container: AppContainer, onAccept: () -> Unit) {
         CheckRow(
             checked = agreed,
             onChange = { agreed = it },
-            title = "Saya mengerti Healio bukan pengganti dokter",
+            title = "Saya mengerti Screna bukan pengganti dokter",
             desc = "Hasil skrining adalah saran awal, bukan diagnosis.",
         )
         Button(onClick = onAccept, enabled = agreed, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Lanjutkan") }

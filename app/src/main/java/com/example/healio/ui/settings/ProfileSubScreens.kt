@@ -487,13 +487,13 @@ fun PolicyPrivacyScreen(
     val auth by container.auth.state.collectAsState(initial = null)
     val user = (auth as? AuthState.SignedIn)?.session?.user
     var disclaimer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer }.getOrNull() }
+    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull() }
 
     SettingsSubPage(title = "Disclaimer & Kebijakan Privasi", onBack = onBack) {
         SettingsCard("Disclaimer Klinis") {
             Text(disclaimer ?: FALLBACK_DISCLAIMER)
             Text(
-                "Healio tidak memberikan diagnosis medis pasti dan tidak merekomendasikan obat atau dosis.",
+                "Screna tidak memberikan diagnosis medis pasti dan tidak merekomendasikan obat atau dosis.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

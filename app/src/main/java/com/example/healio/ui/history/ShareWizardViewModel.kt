@@ -149,7 +149,7 @@ class ShareWizardViewModel(
                     _uiState.update {
                         it.copy(
                             step = ShareWizardStep.OFFLINE_BLOCKED,
-                            error = "Tidak dapat terhubung ke server Healio. Gunakan PDF offline atau coba lagi.",
+                            error = "Tidak dapat terhubung ke server Screna. Gunakan PDF offline atau coba lagi.",
                         )
                     }
                 } else {

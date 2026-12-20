@@ -408,7 +408,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 "R20", "DEFAULT", 6, "NO_DIAGNOSIS ∧ NO_RED_FLAG", defaultTriage,
                 if (defaultTriage == "T2") "Tidak Teridentifikasi · Konsultasi Dokter" else "Tidak Teridentifikasi · Pemantauan Mandiri",
                 if (defaultTriage == "T2") "Gejala belum mengarah ke 5 kondisi spesifik, tetapi ada faktor kelompok rentan/tanda waspada sehingga disarankan ke dokter."
-                else "Gejala belum mengarah spesifik ke 5 gangguan pencernaan dalam cakupan Healio. Pantau kondisi dan ke dokter bila memburuk.",
+                else "Gejala belum mengarah spesifik ke 5 gangguan pencernaan dalam cakupan Screna. Pantau kondisi dan ke dokter bila memburuk.",
                 reasons,
             )
         }

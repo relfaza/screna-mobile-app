@@ -340,7 +340,7 @@ class ApiException(
 }
 
 const val NETWORK_ERROR_MESSAGE =
-    "Tidak dapat terhubung ke server Healio. Periksa koneksi internet, lalu coba lagi."
+    "Tidak dapat terhubung ke server Screna. Periksa koneksi internet, lalu coba lagi."
 
 /** Membuat klien sesuai alamat server di pengaturan dan menerjemahkan galat HTTP ke [ApiException]. */
 class HealioClient(private val settings: SettingsRepository, private val gson: Gson) {
@@ -357,7 +357,7 @@ class HealioClient(private val settings: SettingsRepository, private val gson: G
         val api = try {
             api()
         } catch (e: IllegalArgumentException) {
-            throw ApiException(null, "Alamat server Healio tidak valid. Periksa alamat server di layar masuk.")
+            throw ApiException(null, "Alamat server Screna tidak valid. Periksa alamat server di layar masuk.")
         }
         return try {
             api.block()
@@ -366,7 +366,7 @@ class HealioClient(private val settings: SettingsRepository, private val gson: G
         } catch (e: IOException) {
             throw ApiException(null, NETWORK_ERROR_MESSAGE)
         } catch (e: com.google.gson.JsonParseException) {
-            throw ApiException(null, "Respons server tidak dapat dibaca. Pastikan alamat server Healio benar.")
+            throw ApiException(null, "Respons server tidak dapat dibaca. Pastikan alamat server Screna benar.")
         }
     }
 
@@ -390,7 +390,7 @@ class HealioClient(private val settings: SettingsRepository, private val gson: G
             401 -> "Sesi Anda berakhir. Silakan masuk kembali."
             403 -> "Anda tidak memiliki akses untuk tindakan ini."
             404 -> "Data tidak ditemukan di server."
-            in 500..599 -> "Server Healio sedang bermasalah. Coba lagi beberapa saat lagi."
+            in 500..599 -> "Server Screna sedang bermasalah. Coba lagi beberapa saat lagi."
             else -> "Permintaan ditolak server (kode $code)."
         }
     }

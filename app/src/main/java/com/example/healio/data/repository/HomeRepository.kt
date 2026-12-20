@@ -362,7 +362,7 @@ class OfflineFirstHomeRepository(
         return NotificationEntity(
             id = id,
             type = tipe ?: "SYSTEM",
-            title = judul ?: "Pembaruan Healio",
+            title = judul ?: "Pembaruan Screna",
             message = pesan.orEmpty(),
             sessionId = sessionId,
             isRead = dibaca ?: false,

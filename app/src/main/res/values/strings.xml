@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Healio</string>
+    <string name="app_name">Screna</string>
     <string name="app_tagline">Skrining awal gangguan pencernaan untuk mengenali tanda bahaya dan menentukan tindakan yang tepat.</string>
-    <string name="medical_disclaimer">Healio adalah alat bantu skrining awal dan edukasi, bukan pengganti pemeriksaan oleh tenaga medis. Hasil skrining bukan diagnosis. Bila Anda merasa kondisi memburuk atau ragu, segera hubungi fasilitas kesehatan terdekat atau layanan darurat 119.</string>
+    <string name="medical_disclaimer">Screna adalah alat bantu skrining awal dan edukasi, bukan pengganti pemeriksaan oleh tenaga medis. Hasil skrining bukan diagnosis. Bila Anda merasa kondisi memburuk atau ragu, segera hubungi fasilitas kesehatan terdekat atau layanan darurat 119.</string>
 </resources>

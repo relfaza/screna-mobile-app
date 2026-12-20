@@ -309,7 +309,7 @@ fun ShareWizardScreen(
                         }
                         if (created != null) {
                             Text(
-                                if (created.doctorName != null) "${created.doctorName} dapat membuka hasil ini di portal web Healio selama ${created.durasiHari} hari."
+                                if (created.doctorName != null) "${created.doctorName} dapat membuka hasil ini di portal web Screna selama ${created.durasiHari} hari."
                                 else "Berikan kode akses di bawah ini kepada dokter Anda. Berlaku ${created.durasiHari} hari untuk satu dokter."
                             )
                             Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {

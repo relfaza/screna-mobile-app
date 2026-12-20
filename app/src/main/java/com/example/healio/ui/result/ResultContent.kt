@@ -175,7 +175,7 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
             if (result.suspectedDiseases.isEmpty()) {
                 Text(
                     if (result.hasRedFlag) "Penilaian kondisi dihentikan karena tanda bahaya diprioritaskan. Utamakan pertolongan medis segera."
-                    else "Kombinasi gejala tidak mengarah spesifik pada 5 kondisi dalam cakupan skrining Healio. Pantau gejala dan konsultasikan ke dokter bila menetap atau memburuk.",
+                    else "Kombinasi gejala tidak mengarah spesifik pada 5 kondisi dalam cakupan skrining Screna. Pantau gejala dan konsultasikan ke dokter bila menetap atau memburuk.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -208,7 +208,7 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
 
         SectionCard("Mengapa hasilnya seperti ini?") {
             Text(
-                "Healio memakai sistem pakar berbasis aturan (forward chaining). Aturan yang terpenuhi secara berurutan:",
+                "Screna memakai sistem pakar berbasis aturan (forward chaining). Aturan yang terpenuhi secara berurutan:",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
