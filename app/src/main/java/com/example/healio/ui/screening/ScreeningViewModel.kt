@@ -1,6 +1,7 @@
 package com.example.healio.ui.screening
 
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healio.data.repository.ScreeningDraftPayload
@@ -30,6 +31,61 @@ import java.util.UUID
 enum class ScreeningStep { SUBJECT, RED_FLAG, CONTEXT, COMPLAINT, SYMPTOMS, RESULT }
 
 @Immutable
+data class ContextOption(
+    val id: String,
+    val title: String,
+    val description: String,
+    val femaleOnly: Boolean = false,
+)
+
+/** Daftar opsi kontekstual granular F02, F03, dan F04 sesuai panduan klinis (FUNC-03). */
+object ContextFactorCatalog {
+    const val PREGNANT = "PREGNANT"
+    const val CHRONIC_DISEASE = "CHRONIC_DISEASE"
+    const val IMMUNOCOMPROMISED = "IMMUNOCOMPROMISED"
+
+    val vulnerableOptions: List<ContextOption> = listOf(
+        ContextOption(
+            id = PREGNANT,
+            title = "Sedang hamil",
+            description = "Kehamilan memerlukan kewaspadaan ekstra terhadap dehidrasi dan nyeri perut.",
+            femaleOnly = true,
+        ),
+        ContextOption(
+            id = CHRONIC_DISEASE,
+            title = "Penyakit kronis",
+            description = "Diabetes, penyakit jantung, penyakit ginjal kronis, atau gangguan hati.",
+        ),
+        ContextOption(
+            id = IMMUNOCOMPROMISED,
+            title = "Daya tahan tubuh rendah",
+            description = "Sedang menjalani kemoterapi, terapi imunosupresan, atau kondisi imun rendah.",
+        ),
+    )
+
+    val alarmSignOptions: List<ContextOption> = listOf(
+        ContextOption("DYSPHAGIA", "Sulit atau nyeri saat menelan", "Makanan terasa tersangkut di dada/tenggorokan."),
+        ContextOption("WEIGHT_LOSS", "Berat badan turun tanpa sebab jelas", "Penurunan berat badan bermakna dalam beberapa minggu terakhir."),
+        ContextOption("RECURRENT_VOMITING", "Muntah berulang terus-menerus", "Sulit menahan makanan atau cairan masuk."),
+        ContextOption("EXTREME_PALLOR", "Pucat ekstrem atau sangat lemas", "Disertai pusing seperti akan pingsan."),
+        ContextOption("BOWEL_HABIT_CHANGE", "Perubahan pola BAB mendadak", "Perubahan kebiasaan BAB yang baru muncul dan menetap."),
+    )
+
+    val drugRiskOptions: List<ContextOption> = listOf(
+        ContextOption(
+            id = "NSAID_ROUTINE",
+            title = "Rutin minum obat antinyeri NSAID",
+            description = "Misalnya ibuprofen, asam mefenamat, diklofenak, meloksikam, atau aspirin rutin.",
+        ),
+        ContextOption(
+            id = "RADIATING_BACK_PAIN",
+            title = "Nyeri ulu hati menjalar ke punggung",
+            description = "Nyeri perut atas terasa tembus atau menjalar hingga punggung.",
+        ),
+    )
+}
+
+@Immutable
 data class ScreeningUiState(
     val sessionUuid: String = UUID.randomUUID().toString(),
     val consentAtIso: String = Instant.now().toString(),
@@ -45,6 +101,9 @@ data class ScreeningUiState(
     val isVulnerableManual: Boolean = false,
     val hasAlarmSigns: Boolean = false,
     val hasDrugRiskFactor: Boolean = false,
+    val selectedVulnerableItems: Set<String> = emptySet(),
+    val selectedAlarmSigns: Set<String> = emptySet(),
+    val selectedDrugRiskItems: Set<String> = emptySet(),
     val showCancelDialog: Boolean = false,
     val isCommitting: Boolean = false,
     val result: HybridScreeningResult? = null,
@@ -124,6 +183,9 @@ sealed interface ScreeningEvent {
     data class SetVulnerableManual(val value: Boolean) : ScreeningEvent
     data class SetAlarmSigns(val value: Boolean) : ScreeningEvent
     data class SetDrugRiskFactor(val value: Boolean) : ScreeningEvent
+    data class ToggleVulnerableItem(val id: String) : ScreeningEvent
+    data class ToggleAlarmSign(val id: String) : ScreeningEvent
+    data class ToggleDrugRiskItem(val id: String) : ScreeningEvent
     data object ConfirmContext : ScreeningEvent
     data class ToggleComplaint(val code: String) : ScreeningEvent
     data object ConfirmComplaints : ScreeningEvent
@@ -133,6 +195,7 @@ sealed interface ScreeningEvent {
     data object DismissCancelDialog : ScreeningEvent
     data object SaveDraftAndExit : ScreeningEvent
     data object DiscardDraftAndExit : ScreeningEvent
+    data object RetryCommitSync : ScreeningEvent
     data object Restart : ScreeningEvent
 }
 
@@ -155,7 +218,20 @@ class ScreeningViewModel(
     private val sessionStore: ScreeningSessionStore,
     private val resumeDraftId: String? = null,
     private val onSyncKnowledgeBase: (suspend () -> Unit)? = null,
+    private val savedStateHandle: SavedStateHandle? = null,
 ) : ViewModel() {
+
+    private data class CommitSnapshot(
+        val sessionUuid: String,
+        val consentAtIso: String,
+        val primaryCategory: String,
+        val answersBoolean: Map<String, Boolean>,
+        val durationDays: Int,
+        val isVulnerable: Boolean,
+        val hasAlarmSigns: Boolean,
+        val durationSeconds: Int,
+        val localResult: HybridScreeningResult,
+    )
 
     private val _uiState = MutableStateFlow(ScreeningUiState())
     val uiState: StateFlow<ScreeningUiState> = _uiState.asStateFlow()
@@ -165,6 +241,7 @@ class ScreeningViewModel(
 
     private var startedAtEpochMs: Long = System.currentTimeMillis()
     private var evaluator: HybridScreeningEvaluator? = null
+    private var lastCommitSnapshot: CommitSnapshot? = null
 
     init {
         viewModelScope.launch {
@@ -173,11 +250,17 @@ class ScreeningViewModel(
             val (selfSubject, defaultVulnerable) = runCatching { loadSelfProfile() }
                 .getOrElse { ScreeningSubject() to false }
 
-            val restored = resumeDraftId?.let { sessionStore.loadDraft(it) }
+            // PERF-04: pulihkan draf aktif secara otomatis bila proses dimatikan sistem (process death).
+            val targetDraftId = resumeDraftId ?: savedStateHandle?.get<String>(KEY_ACTIVE_DRAFT_UUID)
+            val restored = targetDraftId?.let { sessionStore.loadDraft(it) }
             if (restored != null) {
                 startedAtEpochMs = restored.startedAtEpochMs
                 val step = runCatching { ScreeningStep.valueOf(restored.stepName) }
                     .getOrDefault(ScreeningStep.RED_FLAG)
+                val restoredVulnerable = restored.vulnerableItems.orEmpty()
+                val restoredAlarms = restored.alarmSignItems.orEmpty()
+                val restoredDrugs = restored.drugRiskItems.orEmpty()
+                savedStateHandle?.set(KEY_ACTIVE_DRAFT_UUID, restored.sessionUuid)
                 _uiState.update {
                     it.copy(
                         sessionUuid = restored.sessionUuid,
@@ -191,9 +274,12 @@ class ScreeningViewModel(
                         redFlagIndex = restored.redFlagIndex.coerceAtLeast(0),
                         symptomIndex = restored.symptomIndex.coerceAtLeast(0),
                         durationDays = restored.durationDays,
-                        isVulnerableManual = restored.isVulnerable,
-                        hasAlarmSigns = restored.hasAlarmSigns,
-                        hasDrugRiskFactor = restored.hasDrugRiskFactor,
+                        isVulnerableManual = restored.isVulnerable || restoredVulnerable.isNotEmpty(),
+                        hasAlarmSigns = restored.hasAlarmSigns || restoredAlarms.isNotEmpty(),
+                        hasDrugRiskFactor = restored.hasDrugRiskFactor || restoredDrugs.isNotEmpty(),
+                        selectedVulnerableItems = restoredVulnerable,
+                        selectedAlarmSigns = restoredAlarms,
+                        selectedDrugRiskItems = restoredDrugs,
                     )
                 }
             } else {
@@ -216,8 +302,11 @@ class ScreeningViewModel(
                 val self = _uiState.value.selfProfileSubject
                 startedAtEpochMs = System.currentTimeMillis()
                 _uiState.update {
+                    val sanitizedVulnerable = if (self.gender == "P") it.selectedVulnerableItems
+                    else it.selectedVulnerableItems - ContextFactorCatalog.PREGNANT
                     it.copy(
                         subject = self,
+                        selectedVulnerableItems = sanitizedVulnerable,
                         step = ScreeningStep.RED_FLAG,
                         redFlagIndex = 0,
                     )
@@ -239,6 +328,7 @@ class ScreeningViewModel(
                     it.copy(
                         subject = family,
                         isVulnerableManual = false,
+                        selectedVulnerableItems = emptySet(),
                         step = ScreeningStep.RED_FLAG,
                         redFlagIndex = 0,
                     )
@@ -259,13 +349,67 @@ class ScreeningViewModel(
                 _uiState.update { it.copy(durationDays = event.days?.coerceIn(0, 365)) }
 
             is ScreeningEvent.SetVulnerableManual ->
-                _uiState.update { it.copy(isVulnerableManual = event.value) }
+                _uiState.update {
+                    it.copy(
+                        isVulnerableManual = event.value,
+                        selectedVulnerableItems = if (event.value) it.selectedVulnerableItems else emptySet(),
+                    )
+                }
 
             is ScreeningEvent.SetAlarmSigns ->
-                _uiState.update { it.copy(hasAlarmSigns = event.value) }
+                _uiState.update {
+                    it.copy(
+                        hasAlarmSigns = event.value,
+                        selectedAlarmSigns = if (event.value) it.selectedAlarmSigns else emptySet(),
+                    )
+                }
 
             is ScreeningEvent.SetDrugRiskFactor ->
-                _uiState.update { it.copy(hasDrugRiskFactor = event.value) }
+                _uiState.update {
+                    it.copy(
+                        hasDrugRiskFactor = event.value,
+                        selectedDrugRiskItems = if (event.value) it.selectedDrugRiskItems else emptySet(),
+                    )
+                }
+
+            is ScreeningEvent.ToggleVulnerableItem ->
+                _uiState.update { s ->
+                    val next = if (event.id in s.selectedVulnerableItems) {
+                        s.selectedVulnerableItems - event.id
+                    } else {
+                        s.selectedVulnerableItems + event.id
+                    }
+                    s.copy(
+                        selectedVulnerableItems = next,
+                        isVulnerableManual = next.isNotEmpty(),
+                    )
+                }
+
+            is ScreeningEvent.ToggleAlarmSign ->
+                _uiState.update { s ->
+                    val next = if (event.id in s.selectedAlarmSigns) {
+                        s.selectedAlarmSigns - event.id
+                    } else {
+                        s.selectedAlarmSigns + event.id
+                    }
+                    s.copy(
+                        selectedAlarmSigns = next,
+                        hasAlarmSigns = next.isNotEmpty(),
+                    )
+                }
+
+            is ScreeningEvent.ToggleDrugRiskItem ->
+                _uiState.update { s ->
+                    val next = if (event.id in s.selectedDrugRiskItems) {
+                        s.selectedDrugRiskItems - event.id
+                    } else {
+                        s.selectedDrugRiskItems + event.id
+                    }
+                    s.copy(
+                        selectedDrugRiskItems = next,
+                        hasDrugRiskFactor = next.isNotEmpty(),
+                    )
+                }
 
             ScreeningEvent.ConfirmContext -> {
                 if (_uiState.value.durationDays == null) return
@@ -314,13 +458,18 @@ class ScreeningViewModel(
             ScreeningEvent.DiscardDraftAndExit -> {
                 viewModelScope.launch {
                     sessionStore.discardDrafts()
+                    savedStateHandle?.remove<String>(KEY_ACTIVE_DRAFT_UUID)
                     _uiState.update { it.copy(showCancelDialog = false) }
                     _effects.tryEmit(ScreeningEffect.ExitToHome)
                 }
             }
 
+            ScreeningEvent.RetryCommitSync -> retryCommitSync()
+
             ScreeningEvent.Restart -> {
                 startedAtEpochMs = System.currentTimeMillis()
+                lastCommitSnapshot = null
+                savedStateHandle?.remove<String>(KEY_ACTIVE_DRAFT_UUID)
                 val prev = _uiState.value
                 _uiState.value = ScreeningUiState(
                     kb = prev.kb,
@@ -451,61 +600,92 @@ class ScreeningViewModel(
             )
         }
 
+        val primaryCategory = s.selectedCategories.firstOrNull() ?: "ABDOMINAL_PAIN"
+        val snapshot = CommitSnapshot(
+            sessionUuid = s.sessionUuid,
+            consentAtIso = s.consentAtIso,
+            primaryCategory = primaryCategory,
+            answersBoolean = input.toBooleanAnswers(),
+            durationDays = input.durationDays,
+            isVulnerable = s.effectiveVulnerable,
+            hasAlarmSigns = s.hasAlarmSigns,
+            durationSeconds = durationSeconds,
+            localResult = result,
+        )
+        lastCommitSnapshot = snapshot
+        savedStateHandle?.remove<String>(KEY_ACTIVE_DRAFT_UUID)
+
         // Transaksi atomik Room (< 20 ms) + jadwal FollowUpReminderWorker + Background Sync non-blocking.
         viewModelScope.launch {
-            val primaryCategory = s.selectedCategories.firstOrNull() ?: "ABDOMINAL_PAIN"
-            val outcome = runCatching {
-                sessionStore.commitFinalSession(
-                    sessionUuid = s.sessionUuid,
-                    consentAtIso = s.consentAtIso,
-                    primaryCategory = primaryCategory,
-                    answersBoolean = input.toBooleanAnswers(),
-                    durationDays = input.durationDays,
-                    isVulnerable = s.effectiveVulnerable,
-                    hasAlarmSigns = s.hasAlarmSigns,
-                    durationSeconds = durationSeconds,
-                    result = result,
-                )
-            }.getOrNull()
+            commitSnapshot(snapshot)
+        }
+    }
 
-            val server = outcome?.serverResult
-            // FUNC-02 (K9): bila server menilai ulang dengan KB lebih baru & memberi triase/dugaan berbeda,
-            // hasil server yang otoritatif ditampilkan dan KB perangkat disinkronkan otomatis.
-            val serverChanged = server != null && (
-                server.triageCode != result.triageCode ||
-                    (server.primarySuspected?.code != null && server.primarySuspected.code != result.primarySuspected?.code)
-                )
-            val finalResult = if (serverChanged) result.copy(baseResult = server) else result
-            val finalNotice = if (serverChanged) {
-                "Basis pengetahuan server lebih baru (v${server.kbVersion}) dan memberi tingkat triase/dugaan berbeda. " +
-                    "Hasil di atas sudah diperbarui mengikuti penilaian server — ikuti hasil ini."
-            } else {
-                outcome?.notice
-            }
+    /** FUNC-04: coba kirim ulang sesi idempoten (clientUuid sama) dari layar hasil S6 saat koneksi kembali. */
+    private fun retryCommitSync() {
+        val state = _uiState.value
+        val snapshot = lastCommitSnapshot ?: return
+        if (state.syncedOnline || state.isCommitting) return
+        _uiState.update { it.copy(isCommitting = true, syncNotice = "Menyinkronkan hasil ke server…") }
+        viewModelScope.launch {
+            commitSnapshot(snapshot)
+        }
+    }
 
-            _uiState.update {
-                it.copy(
-                    isCommitting = false,
-                    result = finalResult,
-                    savedServerId = outcome?.serverId,
-                    syncedOnline = outcome?.syncedOnline ?: false,
-                    syncNotice = finalNotice,
-                )
-            }
+    private suspend fun commitSnapshot(snapshot: CommitSnapshot) {
+        val outcome = runCatching {
+            sessionStore.commitFinalSession(
+                sessionUuid = snapshot.sessionUuid,
+                consentAtIso = snapshot.consentAtIso,
+                primaryCategory = snapshot.primaryCategory,
+                answersBoolean = snapshot.answersBoolean,
+                durationDays = snapshot.durationDays,
+                isVulnerable = snapshot.isVulnerable,
+                hasAlarmSigns = snapshot.hasAlarmSigns,
+                durationSeconds = snapshot.durationSeconds,
+                result = snapshot.localResult,
+            )
+        }.getOrNull()
 
-            if (server != null && server.kbVersion > result.kbVersion) {
-                runCatching {
-                    onSyncKnowledgeBase?.invoke()
-                    val latestKb = loadKnowledgeBase()
-                    evaluator = HybridScreeningEvaluator(latestKb)
-                    _uiState.update { it.copy(kb = latestKb) }
-                }
+        val result = snapshot.localResult
+        val server = outcome?.serverResult
+        // FUNC-02 (K9): bila server menilai ulang dengan KB lebih baru & memberi triase/dugaan berbeda,
+        // hasil server yang otoritatif ditampilkan dan KB perangkat disinkronkan otomatis.
+        val serverChanged = server != null && (
+            server.triageCode != result.triageCode ||
+                (server.primarySuspected?.code != null && server.primarySuspected.code != result.primarySuspected?.code)
+            )
+        val finalResult = if (serverChanged) result.copy(baseResult = server) else result
+        val finalNotice = if (serverChanged) {
+            "Basis pengetahuan server lebih baru (v${server.kbVersion}) dan memberi tingkat triase/dugaan berbeda. " +
+                "Hasil di atas sudah diperbarui mengikuti penilaian server — ikuti hasil ini."
+        } else {
+            outcome?.notice
+        }
+
+        _uiState.update {
+            it.copy(
+                isCommitting = false,
+                result = finalResult,
+                savedServerId = outcome?.serverId,
+                syncedOnline = outcome?.syncedOnline ?: false,
+                syncNotice = finalNotice,
+            )
+        }
+
+        if (server != null && server.kbVersion > result.kbVersion) {
+            runCatching {
+                onSyncKnowledgeBase?.invoke()
+                val latestKb = loadKnowledgeBase()
+                evaluator = HybridScreeningEvaluator(latestKb)
+                _uiState.update { it.copy(kb = latestKb) }
             }
         }
     }
 
     private fun autoSaveDraft() {
         val payload = buildDraftPayload(_uiState.value) ?: return
+        savedStateHandle?.set(KEY_ACTIVE_DRAFT_UUID, payload.sessionUuid)
         viewModelScope.launch {
             runCatching { sessionStore.saveDraft(payload) }
         }
@@ -527,6 +707,13 @@ class ScreeningViewModel(
             hasDrugRiskFactor = s.hasDrugRiskFactor,
             answers = s.answers,
             startedAtEpochMs = startedAtEpochMs,
+            vulnerableItems = s.selectedVulnerableItems.takeIf { it.isNotEmpty() },
+            alarmSignItems = s.selectedAlarmSigns.takeIf { it.isNotEmpty() },
+            drugRiskItems = s.selectedDrugRiskItems.takeIf { it.isNotEmpty() },
         )
+    }
+
+    companion object {
+        const val KEY_ACTIVE_DRAFT_UUID = "active_draft_uuid"
     }
 }

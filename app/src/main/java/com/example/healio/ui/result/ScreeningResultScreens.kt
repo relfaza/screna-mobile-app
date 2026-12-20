@@ -290,6 +290,8 @@ fun TriageResultScreen(
     savedServerId: Long?,
     syncedOnline: Boolean,
     syncNotice: String?,
+    isSyncing: Boolean = false,
+    onRetrySync: (() -> Unit)? = null,
     onShareToDoctor: (Long) -> Unit,
     onRestart: () -> Unit,
     onExitToHome: () -> Unit,
@@ -333,15 +335,29 @@ fun TriageResultScreen(
             }
         }
 
-        // Status sinkronisasi
+        // Status sinkronisasi (FUNC-04: tombol Sinkronkan saat offline/pending agar bisa lanjut berbagi ke dokter)
         Surface(color = if (syncedOnline) HealioTealLight else WarnBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(
-                syncNotice ?: if (syncedOnline) "Hasil otomatis tersimpan & tersinkron ke riwayat akun Anda."
-                else "Hasil tersimpan di perangkat dan akan disinkronkan saat online.",
-                color = if (syncedOnline) MaterialTheme.colorScheme.primary else WarnText,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(12.dp),
-            )
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    syncNotice ?: if (syncedOnline) "Hasil otomatis tersimpan & tersinkron ke riwayat akun Anda."
+                    else "Hasil tersimpan di perangkat dan akan disinkronkan saat online.",
+                    color = if (syncedOnline) MaterialTheme.colorScheme.primary else WarnText,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!syncedOnline && onRetrySync != null) {
+                    TextButton(
+                        enabled = !isSyncing,
+                        onClick = onRetrySync,
+                    ) {
+                        Text(if (isSyncing) "Menyinkronkan…" else "Sinkronkan")
+                    }
+                }
+            }
         }
 
         // Peringkat dugaan + skor CF
