@@ -47,8 +47,13 @@ import com.example.healio.ui.auth.ConsentScreen
 import com.example.healio.ui.education.EducationDetailScreen
 import com.example.healio.ui.education.EducationListScreen
 import com.example.healio.ui.education.EducationViewModel
+import com.example.healio.ui.history.HistoryDetailEvent
 import com.example.healio.ui.history.HistoryDetailScreen
+import com.example.healio.ui.history.HistoryDetailViewModel
+import com.example.healio.ui.history.HistoryListViewModel
 import com.example.healio.ui.history.HistoryScreen
+import com.example.healio.ui.history.ShareWizardScreen
+import com.example.healio.ui.history.ShareWizardViewModel
 import com.example.healio.ui.home.HomeScreen
 import com.example.healio.ui.home.HomeViewModel
 import com.example.healio.ui.notifications.NotificationScreen
@@ -222,7 +227,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                         scope.launch { container.settings.setEmergencyContact(name, phone) }
                     },
                     onOpenSaved = { id ->
-                        nav.navigate("history/$id") {
+                        nav.navigate("share/$id") {
                             popUpTo("home") { saveState = false }
                         }
                     },
@@ -255,7 +260,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                         scope.launch { container.settings.setEmergencyContact(name, phone) }
                     },
                     onOpenSaved = { id ->
-                        nav.navigate("history/$id") {
+                        nav.navigate("share/$id") {
                             popUpTo("home") { saveState = false }
                         }
                     },
@@ -264,8 +269,13 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             }
 
             composable("history") {
+                val vm: HistoryListViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { HistoryListViewModel(container.history, container.networkMonitor) }
+                    }
+                )
                 HistoryScreen(
-                    container = container,
+                    vm = vm,
                     onOpen = { nav.navigate("history/$it") },
                     onNewScreening = { nav.navigate("screening/consent") },
                 )
@@ -275,10 +285,67 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                 "history/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType }),
             ) { entry ->
+                val sessionId = entry.arguments?.getLong("id") ?: 0L
+                val vm: HistoryDetailViewModel = viewModel(
+                    key = "history_detail_$sessionId",
+                    factory = viewModelFactory {
+                        initializer {
+                            HistoryDetailViewModel(
+                                sessionId = sessionId,
+                                repository = container.history,
+                                loadKnowledgeBase = { container.knowledgeBase.current() },
+                            )
+                        }
+                    }
+                )
+                val sharedFlag = entry.savedStateHandle.getStateFlow("share_updated", false).collectAsState()
+                LaunchedEffect(sharedFlag.value) {
+                    if (sharedFlag.value) {
+                        entry.savedStateHandle["share_updated"] = false
+                        vm.onEvent(HistoryDetailEvent.Reload)
+                    }
+                }
                 HistoryDetailScreen(
-                    container = container,
-                    id = entry.arguments?.getLong("id") ?: 0L,
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenShareWizard = { nav.navigate("share/$sessionId") },
                     onDeleted = { nav.popBackStack() },
+                )
+            }
+
+            composable(
+                "share/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+            ) { entry ->
+                val sessionId = entry.arguments?.getLong("sessionId") ?: 0L
+                val vm: ShareWizardViewModel = viewModel(
+                    key = "share_wizard_$sessionId",
+                    factory = viewModelFactory {
+                        initializer {
+                            ShareWizardViewModel(
+                                sessionId = sessionId,
+                                repository = container.history,
+                                networkMonitor = container.networkMonitor,
+                            )
+                        }
+                    }
+                )
+                var kb by remember { mutableStateOf<com.example.healio.domain.model.KnowledgeBase?>(null) }
+                LaunchedEffect(Unit) {
+                    kb = runCatching { container.knowledgeBase.current() }.getOrNull()
+                }
+                ShareWizardScreen(
+                    vm = vm,
+                    kb = kb,
+                    onCancel = { nav.popBackStack() },
+                    onCompleted = {
+                        nav.previousBackStackEntry?.savedStateHandle?.set("share_updated", true)
+                        if (!nav.popBackStack("history/$sessionId", inclusive = false)) {
+                            nav.navigate("history/$sessionId") {
+                                popUpTo("share/$sessionId") { inclusive = true }
+                            }
+                        }
+                    },
                 )
             }
 

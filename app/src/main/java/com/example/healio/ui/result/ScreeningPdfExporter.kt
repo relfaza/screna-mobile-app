@@ -7,7 +7,9 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.domain.engine.HybridScreeningResult
+import com.example.healio.domain.model.KnowledgeBase
 import java.io.File
 import java.io.FileOutputStream
 import java.time.ZonedDateTime
@@ -26,6 +28,18 @@ object ScreeningPdfExporter {
 
     fun exportAndShare(context: Context, result: HybridScreeningResult): Boolean = runCatching {
         val pdfFile = generatePdfFile(context, result)
+        openOrSharePdf(context, pdfFile, "Ringkasan Skrining Healio (${result.triageCode})")
+        true
+    }.getOrDefault(false)
+
+    /** Ekspor PDF 100% lokal dari detail riwayat (S7) atau fallback offline saat berbagi (S8). */
+    fun exportSessionDetail(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): Boolean = runCatching {
+        val pdfFile = generateDetailPdfFile(context, detail, kb)
+        openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Healio (${detail.summary.triageCode})")
+        true
+    }.getOrDefault(false)
+
+    private fun openOrSharePdf(context: Context, pdfFile: File, subject: String) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/pdf")
@@ -36,13 +50,12 @@ object ScreeningPdfExporter {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Ringkasan Skrining Healio (${result.triageCode})")
+                putExtra(Intent.EXTRA_SUBJECT, subject)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(shareIntent, "Buka atau bagikan ringkasan PDF"))
         }
-        true
-    }.getOrDefault(false)
+    }
 
     private fun generatePdfFile(context: Context, result: HybridScreeningResult): File {
         val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
@@ -164,6 +177,123 @@ object ScreeningPdfExporter {
 
         drawWrapped(
             "PENTING: Dokumen ini adalah ringkasan skrining awal untuk membantu anamnesis tenaga medis, BUKAN diagnosis pasti, dan tidak berisi rekomendasi obat.",
+            mutedPaint,
+            13f,
+        )
+
+        doc.finishPage(page)
+        FileOutputStream(file).use { doc.writeTo(it) }
+        doc.close()
+        return file
+    }
+
+    private fun generateDetailPdfFile(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): File {
+        val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
+        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
+        val file = File(dir, "healio_riwayat_${detail.summary.id}_${System.currentTimeMillis()}.pdf")
+
+        val doc = PdfDocument()
+        val titlePaint = Paint().apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = 18f
+            color = Color.parseColor("#0E7C7B")
+        }
+        val sectionPaint = Paint().apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = 13f
+            color = Color.parseColor("#1F2933")
+        }
+        val bodyPaint = Paint().apply {
+            textSize = 11f
+            color = Color.parseColor("#1F2933")
+        }
+        val dangerPaint = Paint().apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = 12f
+            color = Color.parseColor("#C62828")
+        }
+        val mutedPaint = Paint().apply {
+            textSize = 9.5f
+            color = Color.parseColor("#616E7C")
+        }
+
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create())
+        var canvas = page.canvas
+        var y = MARGIN
+
+        fun ensureSpace(needed: Float) {
+            if (y + needed > PAGE_HEIGHT - MARGIN) {
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create())
+                canvas = page.canvas
+                y = MARGIN
+            }
+        }
+
+        fun drawWrapped(text: String, paint: Paint, lineHeight: Float = 15f) {
+            for (line in wrapText(text, MAX_LINE_CHARS)) {
+                ensureSpace(lineHeight)
+                canvas.drawText(line, MARGIN, y, paint)
+                y += lineHeight
+            }
+        }
+
+        val r = detail.result
+        canvas.drawText("HEALIO — Ringkasan Riwayat Skrining", MARGIN, y, titlePaint)
+        y += 20f
+        drawWrapped("ID Sesi: #${detail.summary.id} · Tanggal: ${detail.summary.createdAt} · KB v${detail.summary.kbVersion}", mutedPaint, 14f)
+        drawWrapped("Keluhan Utama: ${detail.summary.keluhanUtama}", bodyPaint)
+        y += 8f
+
+        drawWrapped("TRIASE: ${r.triageCode} — ${r.triage.name}", if (r.triageCode == "T1") dangerPaint else sectionPaint, 18f)
+        drawWrapped("Waktu tindakan: ${r.triage.timeframe}", bodyPaint)
+        drawWrapped(r.triage.recommendation, bodyPaint)
+        y += 8f
+
+        if (r.hasRedFlag) {
+            drawWrapped("TANDA BAHAYA TERDETEKSI:", dangerPaint, 16f)
+            r.triggeredRedFlagSymptoms.forEach { drawWrapped("• [${it.code}] ${it.label}", bodyPaint) }
+            y += 6f
+        }
+
+        drawWrapped("DUGAAN KONDISI (BUKAN DIAGNOSIS):", sectionPaint, 16f)
+        if (r.suspectedDiseases.isEmpty()) {
+            drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Healio.", bodyPaint)
+        } else {
+            r.suspectedDiseases.forEachIndexed { i, d ->
+                drawWrapped("${i + 1}. ${d.name} (${d.matchPercentage}%)", bodyPaint)
+            }
+        }
+        y += 6f
+
+        val notes = detail.shares.mapNotNull { s ->
+            s.doctorNote?.let { note -> (s.doctorName ?: "Ahli Pakar") to note }
+        }
+        if (notes.isNotEmpty()) {
+            drawWrapped("CATATAN TINDAK LANJUT AHLI PAKAR:", sectionPaint, 16f)
+            notes.forEach { (docName, note) -> drawWrapped("• $docName: $note", bodyPaint) }
+            y += 6f
+        }
+
+        if (detail.answers.isNotEmpty()) {
+            drawWrapped("JAWABAN SKRINING:", sectionPaint, 16f)
+            detail.answers.forEach { ans ->
+                drawWrapped("• ${ans.code} (${ans.label}): ${if (ans.answer) "Ya" else "Tidak"}", bodyPaint)
+            }
+            y += 6f
+        }
+
+        drawWrapped("JEJAK ATURAN INFERENSI:", sectionPaint, 16f)
+        r.firedRules.forEach { f ->
+            val facts = f.matchedFacts.joinToString(", ") { factLabel(it, kb) }
+            drawWrapped("${f.step}. ${f.code} [${f.expression}] → ${f.conclusionLabel} ($facts)", bodyPaint)
+        }
+        y += 10f
+
+        drawWrapped(
+            "PENTING: Ringkasan ini adalah alat bantu skrining awal & edukasi, BUKAN diagnosis medis pasti, dan tidak berisi rekomendasi obat.",
             mutedPaint,
             13f,
         )

@@ -11,7 +11,9 @@ import com.example.healio.data.SettingsRepository
 import com.example.healio.data.SyncResult
 import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.remote.HealioClient
+import com.example.healio.data.repository.HistoryRepository
 import com.example.healio.data.repository.HomeRepository
+import com.example.healio.data.repository.OfflineFirstHistoryRepository
 import com.example.healio.data.repository.OfflineFirstHomeRepository
 import com.example.healio.data.repository.RoomScreeningSessionStore
 import com.example.healio.data.repository.ScreeningSessionStore
@@ -47,6 +49,11 @@ class AppContainer(app: Application) {
         knowledgeBase = knowledgeBase,
         gson = gson,
         onSyncKnowledgeBase = ::syncKnowledgeBase,
+    )
+    val history: HistoryRepository = OfflineFirstHistoryRepository(
+        screeningDao = database.screeningDao(),
+        screeningRepository = screenings,
+        homeRepository = home,
     )
 
     init {
