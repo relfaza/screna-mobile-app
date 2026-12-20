@@ -3,8 +3,13 @@ package com.example.healio
 import com.example.healio.data.NetworkMonitor
 import com.example.healio.data.remote.ApiException
 import com.example.healio.data.remote.DoctorDto
+import com.example.healio.data.remote.SessionDetailDto
+import com.example.healio.data.remote.SessionSummaryDto
 import com.example.healio.data.repository.FakeHistoryRepository
 import com.example.healio.data.repository.HistorySessionItem
+import com.example.healio.domain.model.ContextSummary
+import com.example.healio.domain.model.ScreeningResult
+import com.example.healio.domain.model.TriageInfo
 import com.example.healio.ui.history.HistoryDetailEffect
 import com.example.healio.ui.history.HistoryDetailEvent
 import com.example.healio.ui.history.HistoryDetailViewModel
@@ -186,5 +191,85 @@ class HistoryAndShareViewModelTest {
         assertEquals(ShareWizardStep.SUCCESS, vm.uiState.value.step)
         assertEquals(Triple(42L, 20L, 7), repo.lastShareArgs)
         assertTrue(vm.uiState.value.createdShare?.token?.startsWith("HLO-") == true)
+    }
+
+    private fun sampleDetail(id: Long) = SessionDetailDto(
+        summary = SessionSummaryDto(
+            id = id,
+            createdAt = "2026-12-20T07:00:00Z",
+            keluhanUtama = "Nyeri Ulu Hati",
+            triageCode = "T3",
+            triageName = "Perawatan Mandiri",
+            triageColor = "#2E7D32",
+            isRedFlag = false,
+            dugaanUtama = "P02",
+            dugaanUtamaNama = "Gastritis",
+            kbVersion = 1,
+            nextCheckAt = null,
+            activeShares = 0,
+        ),
+        result = ScreeningResult(
+            kbVersion = 1,
+            triageCode = "T3",
+            triage = TriageInfo("T3", "Perawatan Mandiri", "#2E7D32", "#E8F5E9", "24 jam", "Pantau di rumah", 24, null),
+            allTriageFacts = listOf("T3"),
+            hasRedFlag = false,
+            redFlagReasons = emptyList(),
+            triggeredRedFlagSymptoms = emptyList(),
+            unidentified = false,
+            primarySuspected = null,
+            suspectedDiseases = emptyList(),
+            firedRules = emptyList(),
+            contextSummary = ContextSummary(2, false, false),
+        ),
+        answers = emptyList(),
+        durationSeconds = 45,
+        shares = emptyList(),
+    )
+
+    @Test
+    fun historyDetailFallsBackToOfflineCacheOnNetworkErrorButNotOn403() = runTest(testDispatcher) {
+        val cached = sampleDetail(55L)
+        // Network error -> fallback ke cache terenkripsi lokal (FUNC-05)
+        val offlineRepo = FakeHistoryRepository(
+            detailProvider = { throw ApiException(null, "Tidak ada koneksi internet.") },
+            cachedDetailProvider = { cached },
+        )
+        val offlineVm = HistoryDetailViewModel(55L, offlineRepo) { error("unused") }
+        advanceUntilIdle()
+        assertEquals(cached, offlineVm.uiState.value.detail)
+        assertTrue(offlineVm.uiState.value.isOfflineCache)
+        assertNotNull(offlineVm.uiState.value.offlineBanner)
+        assertNull(offlineVm.uiState.value.error)
+
+        // HTTP 403 RBAC -> TIDAK BOLEH fallback ke cache
+        val forbiddenRepo = FakeHistoryRepository(
+            detailProvider = { throw ApiException(403, "Akses ditolak (HTTP 403).") },
+            cachedDetailProvider = { cached },
+        )
+        val forbiddenVm = HistoryDetailViewModel(55L, forbiddenRepo) { error("unused") }
+        advanceUntilIdle()
+        assertNull(forbiddenVm.uiState.value.detail)
+        assertTrue(forbiddenVm.uiState.value.isForbidden)
+    }
+
+    @Test
+    fun historyDetailOpensLocalPendingSessionAndShareWizardLoadsCachedDetailOffline() = runTest(testDispatcher) {
+        val localDetail = sampleDetail(0L)
+        val repo = FakeHistoryRepository(
+            cachedDetailProvider = { localDetail },
+            localDetailProvider = { if (it == "pending-uuid-1") localDetail else null },
+        )
+
+        val localVm = HistoryDetailViewModel(0L, repo, localId = "pending-uuid-1") { error("unused") }
+        advanceUntilIdle()
+        assertEquals(localDetail, localVm.uiState.value.detail)
+        assertTrue(localVm.uiState.value.isLocalPending)
+        assertTrue(localVm.uiState.value.isOfflineCache)
+
+        val wizardVm = ShareWizardViewModel(42L, repo, FakeNetwork(online = false), testDispatcher)
+        advanceUntilIdle()
+        assertEquals(ShareWizardStep.OFFLINE_BLOCKED, wizardVm.uiState.value.step)
+        assertEquals(localDetail, wizardVm.uiState.value.cachedDetailForPdf)
     }
 }

@@ -1,10 +1,12 @@
 package com.example.healio
 
+import androidx.lifecycle.SavedStateHandle
 import com.example.healio.data.repository.FakeScreeningSessionStore
 import com.example.healio.data.repository.ScreeningDraftPayload
 import com.example.healio.domain.engine.ScreeningSubject
 import com.example.healio.domain.engine.SymptomAnswer
 import com.example.healio.domain.model.KnowledgeBase
+import com.example.healio.ui.screening.ContextFactorCatalog
 import com.example.healio.ui.screening.ScreeningEffect
 import com.example.healio.ui.screening.ScreeningEvent
 import com.example.healio.ui.screening.ScreeningStep
@@ -52,11 +54,13 @@ class ScreeningViewModelTest {
     private fun createVm(
         store: FakeScreeningSessionStore = FakeScreeningSessionStore(),
         resumeDraftId: String? = null,
+        savedStateHandle: SavedStateHandle? = null,
     ) = ScreeningViewModel(
         loadKnowledgeBase = { kb },
         loadSelfProfile = { ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P") to false },
         sessionStore = store,
         resumeDraftId = resumeDraftId,
+        savedStateHandle = savedStateHandle,
     )
 
     @Test
@@ -202,5 +206,90 @@ class ScreeningViewModelTest {
         assertEquals("T2", vm.uiState.value.result?.triageCode)
         assertTrue(syncedKb)
         assertNotNull(vm.uiState.value.syncNotice)
+    }
+
+    @Test
+    fun savedStateHandleRecoversActiveDraftAfterProcessDeath() = runTest(testDispatcher) {
+        val draft = ScreeningDraftPayload(
+            sessionUuid = "proc-death-uuid-1",
+            consentAtIso = "2026-12-20T08:00:00Z",
+            stepName = ScreeningStep.COMPLAINT.name,
+            subject = ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P"),
+            selectedCategories = listOf("GERD"),
+            redFlagIndex = 5,
+            symptomIndex = 0,
+            durationDays = 7,
+            isVulnerable = true,
+            hasAlarmSigns = true,
+            hasDrugRiskFactor = false,
+            answers = mapOf("G17" to SymptomAnswer("no", "Tidak", 0.0)),
+            startedAtEpochMs = 1_700_000_000L,
+            vulnerableItems = setOf(ContextFactorCatalog.PREGNANT),
+            alarmSignItems = setOf("DYSPHAGIA"),
+        )
+        val store = FakeScreeningSessionStore(initialDraft = draft)
+        val savedState = SavedStateHandle(mapOf(ScreeningViewModel.KEY_ACTIVE_DRAFT_UUID to "proc-death-uuid-1"))
+
+        val vm = createVm(store = store, resumeDraftId = null, savedStateHandle = savedState)
+        advanceUntilIdle()
+
+        val s = vm.uiState.value
+        assertEquals("proc-death-uuid-1", s.sessionUuid)
+        assertEquals(ScreeningStep.COMPLAINT, s.step)
+        assertEquals(7, s.durationDays)
+        assertTrue(s.isVulnerableManual)
+        assertTrue(ContextFactorCatalog.PREGNANT in s.selectedVulnerableItems)
+        assertTrue("DYSPHAGIA" in s.selectedAlarmSigns)
+    }
+
+    @Test
+    fun retryCommitSyncSucceedsIdempotentlyWhenConnectionReturns() = runTest(testDispatcher) {
+        val store = FakeScreeningSessionStore().apply {
+            nextCommitOnline = false
+            nextCommitServerId = 77L
+        }
+        val vm = createVm(store = store)
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+        vm.onEvent(ScreeningEvent.AnswerRedFlag(true))
+        vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.syncedOnline)
+        assertNull(vm.uiState.value.savedServerId)
+        assertEquals(1, store.commitCalls)
+
+        // Koneksi kembali -> tekan tombol "Sinkronkan" di S6
+        store.nextCommitOnline = true
+        vm.onEvent(ScreeningEvent.RetryCommitSync)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.syncedOnline)
+        assertEquals(77L, vm.uiState.value.savedServerId)
+        assertEquals(2, store.commitCalls)
+    }
+
+    @Test
+    fun granularContextTogglesDeriveFlagsCorrectly() = runTest(testDispatcher) {
+        val vm = createVm()
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+        vm.onEvent(ScreeningEvent.ToggleVulnerableItem(ContextFactorCatalog.CHRONIC_DISEASE))
+        vm.onEvent(ScreeningEvent.ToggleAlarmSign("DYSPHAGIA"))
+        vm.onEvent(ScreeningEvent.ToggleDrugRiskItem("NSAID_ROUTINE"))
+
+        assertTrue(vm.uiState.value.isVulnerableManual)
+        assertTrue(vm.uiState.value.hasAlarmSigns)
+        assertTrue(vm.uiState.value.hasDrugRiskFactor)
+
+        vm.onEvent(ScreeningEvent.ToggleVulnerableItem(ContextFactorCatalog.CHRONIC_DISEASE))
+        vm.onEvent(ScreeningEvent.ToggleAlarmSign("DYSPHAGIA"))
+        vm.onEvent(ScreeningEvent.ToggleDrugRiskItem("NSAID_ROUTINE"))
+
+        assertFalse(vm.uiState.value.isVulnerableManual)
+        assertFalse(vm.uiState.value.hasAlarmSigns)
+        assertFalse(vm.uiState.value.hasDrugRiskFactor)
     }
 }
