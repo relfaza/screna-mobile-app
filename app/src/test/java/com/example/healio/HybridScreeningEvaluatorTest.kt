@@ -1,5 +1,7 @@
 package com.example.healio
 
+import com.example.healio.data.KnowledgeBaseRepository
+import com.example.healio.data.remote.HealioApi
 import com.example.healio.domain.engine.AnswerType
 import com.example.healio.domain.engine.AnswerTypeCatalog
 import com.example.healio.domain.engine.CertaintyFactor
@@ -198,5 +200,20 @@ class HybridScreeningEvaluatorTest {
         )
         assertTrue(tc21.unidentified)
         assertEquals("T2", tc21.triageCode)
+    }
+
+    @Test
+    fun kbSafetyCheckCoversAllRedFlagsG17ToG22() {
+        assertTrue(KnowledgeBaseRepository.isSafe(kb))
+    }
+
+    @Test
+    fun releaseBaseUrlEnforcesHttps() {
+        assertEquals("https://api.example.com/", HealioApi.normalizeBaseUrl("api.example.com", allowCleartext = false))
+        assertEquals("https://api.example.com/", HealioApi.normalizeBaseUrl("https://api.example.com", allowCleartext = false))
+        val rejected = runCatching {
+            HealioApi.normalizeBaseUrl("http://10.0.2.2:3000", allowCleartext = false)
+        }.isFailure
+        assertTrue("Build release wajib menolak cleartext HTTP", rejected)
     }
 }
