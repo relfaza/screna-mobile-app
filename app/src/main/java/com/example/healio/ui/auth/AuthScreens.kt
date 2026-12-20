@@ -179,7 +179,7 @@ private fun LandingScreen(
             Icon(Icons.Filled.MedicalServices, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp))
         }
         Text(
-            "Selamat datang di Healio",
+            "Selamat datang di Screna",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
@@ -189,12 +189,12 @@ private fun LandingScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         signedOutMessage?.let { Notice(it) }
-        if (offline) Notice("Tidak ada koneksi internet. Masuk dan daftar memerlukan koneksi ke server Healio.")
+        if (offline) Notice("Tidak ada koneksi internet. Masuk dan daftar memerlukan koneksi ke server Screna.")
         Spacer(Modifier.height(12.dp))
         Button(onClick = onLogin, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Masuk") }
         OutlinedButton(onClick = onRegister, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Daftar akun baru") }
         Text(
-            "Untuk dokter dan admin: gunakan portal web Healio.",
+            "Untuk dokter dan admin: gunakan portal web Screna.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -398,7 +398,7 @@ private fun RegisterScreen(
         CheckRow(
             checked = form.agreed,
             onChange = { form.agreed = it; clear("persetujuan") },
-            title = "Saya menyetujui Kebijakan Privasi dan memahami Healio bukan alat diagnosis",
+            title = "Saya menyetujui Kebijakan Privasi dan memahami Screna bukan alat diagnosis",
             desc = "Waktu persetujuan dicatat di akun Anda sesuai UU Pelindungan Data Pribadi.",
         )
         fieldErrors["persetujuan"]?.let { ErrorText(it) }
@@ -485,7 +485,7 @@ private fun GenderField(value: String?, error: String?, onPick: (String) -> Unit
 @Composable
 private fun PolicyDialog(container: AppContainer, onClose: () -> Unit) {
     var disclaimer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer }.getOrNull() }
+    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull() }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Kebijakan privasi & disclaimer") },
@@ -694,7 +694,7 @@ fun ConsentScreen(container: AppContainer, userName: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var disclaimer by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer }.getOrNull() }
+    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull() }
 
     AuthColumn(title = "Halo, $userName") {
         Text("Sebelum mulai, baca dan setujui pernyataan berikut.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -702,7 +702,7 @@ fun ConsentScreen(container: AppContainer, userName: String) {
         CheckRow(
             checked = agreed,
             onChange = { agreed = it },
-            title = "Saya memahami bahwa Healio bukan alat diagnosis",
+            title = "Saya memahami bahwa Screna bukan alat diagnosis",
             desc = "Dalam keadaan darurat saya akan segera ke IGD atau menghubungi 119.",
         )
         error?.let { ErrorText(it) }
@@ -899,7 +899,7 @@ private fun ServerAddress(container: AppContainer) {
         OutlinedTextField(
             value = value,
             onValueChange = { url = it },
-            label = { Text("Alamat server Healio") },
+            label = { Text("Alamat server Screna") },
             supportingText = { Text("Emulator: http://10.0.2.2:3000/ · Perangkat fisik: http://<IP-komputer>:3000/") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),

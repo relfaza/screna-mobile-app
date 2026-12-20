@@ -56,7 +56,7 @@ fun describeSharedData(o: ShareOptionsDto): String = buildList {
 
 fun copyAccessCode(context: Context, token: String) {
     context.getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText("Kode akses Healio", token))
+        ?.setPrimaryClip(ClipData.newPlainText("Kode akses Screna", token))
     Toast.makeText(context, "Kode akses disalin", Toast.LENGTH_SHORT).show()
 }
 

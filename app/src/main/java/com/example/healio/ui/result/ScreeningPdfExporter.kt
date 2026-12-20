@@ -28,14 +28,14 @@ object ScreeningPdfExporter {
 
     fun exportAndShare(context: Context, result: HybridScreeningResult): Boolean = runCatching {
         val pdfFile = generatePdfFile(context, result)
-        openOrSharePdf(context, pdfFile, "Ringkasan Skrining Healio (${result.triageCode})")
+        openOrSharePdf(context, pdfFile, "Ringkasan Skrining Screna (${result.triageCode})")
         true
     }.getOrDefault(false)
 
     /** Ekspor PDF 100% lokal dari detail riwayat (S7) atau fallback offline saat berbagi (S8). */
     fun exportSessionDetail(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): Boolean = runCatching {
         val pdfFile = generateDetailPdfFile(context, detail, kb)
-        openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Healio (${detail.summary.triageCode})")
+        openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Screna (${detail.summary.triageCode})")
         true
     }.getOrDefault(false)
 
@@ -61,7 +61,7 @@ object ScreeningPdfExporter {
         val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
         // Bersihkan berkas PDF lama di cache agar tidak menumpuk.
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
-        val file = File(dir, "healio_ringkasan_${System.currentTimeMillis()}.pdf")
+        val file = File(dir, "screna_ringkasan_${System.currentTimeMillis()}.pdf")
 
         val doc = PdfDocument()
         val titlePaint = Paint().apply {
@@ -114,7 +114,7 @@ object ScreeningPdfExporter {
         val timestamp = ZonedDateTime.now()
             .format(DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm z", Locale.forLanguageTag("id-ID")))
 
-        canvas.drawText("HEALIO — Ringkasan Skrining Awal", MARGIN, y, titlePaint)
+        canvas.drawText("SCRENA — Ringkasan Skrining Awal", MARGIN, y, titlePaint)
         y += 20f
         drawWrapped("Dicetak: $timestamp · Basis Pengetahuan v${result.kbVersion}", mutedPaint, 14f)
         drawWrapped(
@@ -141,7 +141,7 @@ object ScreeningPdfExporter {
         // Dugaan + CF
         drawWrapped("DUGAAN KONDISI (CERTAINTY FACTOR — BUKAN DIAGNOSIS):", sectionPaint, 16f)
         if (result.suspectedWithCf.isEmpty()) {
-            drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Healio.", bodyPaint)
+            drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Screna.", bodyPaint)
         } else {
             result.suspectedWithCf.forEachIndexed { i, d ->
                 drawWrapped("${i + 1}. ${d.name} — keyakinan ${d.cfPercent}%", bodyPaint)
@@ -190,7 +190,7 @@ object ScreeningPdfExporter {
     private fun generateDetailPdfFile(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): File {
         val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
-        val file = File(dir, "healio_riwayat_${detail.summary.id}_${System.currentTimeMillis()}.pdf")
+        val file = File(dir, "screna_riwayat_${detail.summary.id}_${System.currentTimeMillis()}.pdf")
 
         val doc = PdfDocument()
         val titlePaint = Paint().apply {
@@ -241,7 +241,7 @@ object ScreeningPdfExporter {
         }
 
         val r = detail.result
-        canvas.drawText("HEALIO — Ringkasan Riwayat Skrining", MARGIN, y, titlePaint)
+        canvas.drawText("SCRENA — Ringkasan Riwayat Skrining", MARGIN, y, titlePaint)
         y += 20f
         drawWrapped("ID Sesi: #${detail.summary.id} · Tanggal: ${detail.summary.createdAt} · KB v${detail.summary.kbVersion}", mutedPaint, 14f)
         drawWrapped("Keluhan Utama: ${detail.summary.keluhanUtama}", bodyPaint)
@@ -260,7 +260,7 @@ object ScreeningPdfExporter {
 
         drawWrapped("DUGAAN KONDISI (BUKAN DIAGNOSIS):", sectionPaint, 16f)
         if (r.suspectedDiseases.isEmpty()) {
-            drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Healio.", bodyPaint)
+            drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Screna.", bodyPaint)
         } else {
             r.suspectedDiseases.forEachIndexed { i, d ->
                 drawWrapped("${i + 1}. ${d.name} (${d.matchPercentage}%)", bodyPaint)

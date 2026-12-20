@@ -337,7 +337,7 @@ fun TriageResultScreen(
         SectionCard("Peringkat Dugaan (Certainty Factor)") {
             if (result.suspectedWithCf.isEmpty()) {
                 Text(
-                    "Kombinasi gejala Anda tidak mengarah spesifik ke 5 kondisi dalam cakupan Healio (R20). " +
+                    "Kombinasi gejala Anda tidak mengarah spesifik ke 5 kondisi dalam cakupan Screna (R20). " +
                         "Ikuti pemantauan umum dan konsultasikan ke dokter bila keluhan menetap atau memburuk.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -496,7 +496,7 @@ private fun YourAnswersCard(items: List<AnswerExplanationItem>) {
 private fun WhyThisResultCard(traces: List<HybridRuleTrace>, kb: KnowledgeBase?) {
     SectionCard("Mengapa hasil ini?") {
         Text(
-            "Healio memakai sistem pakar forward chaining hybrid (red flag & triase deterministik; peringkat dugaan memakai Certainty Factor):",
+            "Screna memakai sistem pakar forward chaining hybrid (red flag & triase deterministik; peringkat dugaan memakai Certainty Factor):",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

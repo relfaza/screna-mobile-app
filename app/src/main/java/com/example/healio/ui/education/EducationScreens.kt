@@ -225,7 +225,7 @@ fun EducationDetailScreen(
 
         Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Edukasi ini bersifat non-farmakologis dan tidak menggantikan pemeriksaan dokter. Healio tidak merekomendasikan obat atau dosis.",
+                "Edukasi ini bersifat non-farmakologis dan tidak menggantikan pemeriksaan dokter. Screna tidak merekomendasikan obat atau dosis.",
                 color = WarnText,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(12.dp),

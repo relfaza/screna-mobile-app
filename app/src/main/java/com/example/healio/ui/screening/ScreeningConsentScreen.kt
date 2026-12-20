@@ -62,7 +62,7 @@ fun ScreeningConsentScreen(
         }
 
         Text(
-            disclaimer ?: FALLBACK_DISCLAIMER,
+            disclaimer?.replace("Healio", "Screna") ?: FALLBACK_DISCLAIMER,
             style = MaterialTheme.typography.bodyMedium,
         )
 
@@ -81,7 +81,7 @@ fun ScreeningConsentScreen(
             checked = agreed,
             onChange = { agreed = it },
             title = "Saya menyetujui pemrosesan jawaban skrining ini",
-            desc = "Saya memahami Healio hanya memberi skrining awal & edukasi (bukan diagnosis), dan tidak merekomendasikan obat.",
+            desc = "Saya memahami Screna hanya memberi skrining awal & edukasi (bukan diagnosis), dan tidak merekomendasikan obat.",
         )
 
         Button(

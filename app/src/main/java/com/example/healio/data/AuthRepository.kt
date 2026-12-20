@@ -55,7 +55,7 @@ sealed interface AuthState {
 enum class BootResult { NO_SESSION, SIGNED_IN, OFFLINE_SESSION, EXPIRED }
 
 const val STAFF_ACCOUNT_MESSAGE =
-    "Akun ini akun staf (pakar atau admin). Aplikasi Android khusus pasien — silakan masuk lewat portal web Healio."
+    "Akun ini akun staf (pakar atau admin). Aplikasi Android khusus pasien — silakan masuk lewat portal web Screna."
 const val SESSION_ENDED_MESSAGE = "Sesi Anda berakhir. Silakan masuk kembali."
 
 /** Token akses dianggap habis sedikit lebih awal agar tidak kedaluwarsa di tengah permintaan. */
@@ -244,7 +244,7 @@ class AuthRepository(
 
     private suspend fun store(response: AuthResponseDto) {
         if (response.user.peran != "pasien") throw ApiException(403, STAFF_ACCOUNT_MESSAGE)
-        val refresh = response.refreshToken ?: throw ApiException(null, "Versi server Healio terlalu lama untuk aplikasi ini. Perbarui server.")
+        val refresh = response.refreshToken ?: throw ApiException(null, "Versi server Screna terlalu lama untuk aplikasi ini. Perbarui server.")
         notice.value = null
         val expiresAt = System.currentTimeMillis() + (response.accessExpiresIn ?: 1800) * 1000L
         context.authStore.edit {

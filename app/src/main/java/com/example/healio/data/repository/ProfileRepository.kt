@@ -61,7 +61,7 @@ class RemoteProfileRepository(
             if (e.status == 404) {
                 throw ApiException(
                     404,
-                    "Fitur ubah kata sandi memerlukan pembaruan endpoint PATCH /api/users/me/password di server Healio (T22).",
+                    "Fitur ubah kata sandi memerlukan pembaruan endpoint PATCH /api/users/me/password di server Screna (T22).",
                 )
             }
             throw e
@@ -113,7 +113,7 @@ class RemoteProfileRepository(
             if (e.status == 404) {
                 throw ApiException(
                     404,
-                    "Fitur hapus akun memerlukan pembaruan endpoint DELETE /api/users/me di server Healio (T22).",
+                    "Fitur hapus akun memerlukan pembaruan endpoint DELETE /api/users/me di server Screna (T22).",
                 )
             }
             throw e

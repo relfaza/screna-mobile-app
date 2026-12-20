@@ -207,7 +207,7 @@ fun HomeScreen(
             item(key = "disclaimer") {
                 Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Penting: Healio adalah alat bantu skrining awal dan edukasi, bukan pengganti pemeriksaan tenaga medis. Hasil skrining bukan diagnosis. Keadaan darurat: hubungi 119.",
+                        "Penting: Screna adalah alat bantu skrining awal dan edukasi, bukan pengganti pemeriksaan tenaga medis. Hasil skrining bukan diagnosis. Keadaan darurat: hubungi 119.",
                         color = WarnText,
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
