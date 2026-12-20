@@ -27,8 +27,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -87,19 +89,46 @@ class AuthRepository(
     private val notice = MutableStateFlow<String?>(null)
     private val refreshLock = Mutex()
 
-    override val state: Flow<AuthState> = combine(context.authStore.data, notice) { p, message ->
-        readSession(p)?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut(message)
+    /**
+     * Cache sesi di memori (PERF-03): menghindari 3x dekripsi Android Keystore AES-GCM
+     * dan parsing Gson berulang pada setiap panggilan API [current]/[authed].
+     */
+    @Volatile
+    private var cachedSession: Session? = null
+
+    @Volatile
+    private var cacheInitialized: Boolean = false
+
+    override val state: Flow<AuthState> = combine(
+        context.authStore.data.map { readSession(it) }.distinctUntilChanged(),
+        notice,
+    ) { session, message ->
+        session?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut(message)
     }.flowOn(Dispatchers.Default)
 
     private fun readSession(p: Preferences): Session? {
-        val token = p[Keys.access]?.let(SecureCipher::decrypt) ?: return null
-        val refresh = p[Keys.refresh]?.let(SecureCipher::decrypt) ?: return null
-        val user = p[Keys.user]?.let(SecureCipher::decrypt)
-            ?.let { runCatching { gson.fromJson(it, UserProfileDto::class.java) }.getOrNull() } ?: return null
-        return Session(token, refresh, p[Keys.accessExpiresAt] ?: 0L, user)
+        val token = p[Keys.access]?.let(SecureCipher::decrypt)
+        val refresh = if (token != null) p[Keys.refresh]?.let(SecureCipher::decrypt) else null
+        val user = if (refresh != null) {
+            p[Keys.user]?.let(SecureCipher::decrypt)
+                ?.let { runCatching { gson.fromJson(it, UserProfileDto::class.java) }.getOrNull() }
+        } else {
+            null
+        }
+        val session = if (token != null && refresh != null && user != null) {
+            Session(token, refresh, p[Keys.accessExpiresAt] ?: 0L, user)
+        } else {
+            null
+        }
+        cachedSession = session
+        cacheInitialized = true
+        return session
     }
 
-    suspend fun current(): Session? = (state.first() as? AuthState.SignedIn)?.session
+    suspend fun current(): Session? {
+        if (cacheInitialized) return cachedSession
+        return (state.first() as? AuthState.SignedIn)?.session
+    }
 
     private suspend fun requireSession(): Session = current() ?: throw ApiException(401, "Silakan masuk terlebih dahulu.")
 
@@ -237,6 +266,8 @@ class AuthRepository(
     }
 
     private suspend fun endSession(message: String?) {
+        cachedSession = null
+        cacheInitialized = true
         notice.value = message
         context.authStore.edit { it.clear() }
         onSessionEnded?.invoke()
@@ -253,6 +284,8 @@ class AuthRepository(
             it[Keys.accessExpiresAt] = expiresAt
             it[Keys.user] = SecureCipher.encrypt(gson.toJson(response.user))
         }
+        cachedSession = Session(response.token, refresh, expiresAt, response.user)
+        cacheInitialized = true
     }
 
     private suspend fun storeUser(user: UserProfileDto) {
@@ -261,5 +294,6 @@ class AuthRepository(
             return
         }
         context.authStore.edit { it[Keys.user] = SecureCipher.encrypt(gson.toJson(user)) }
+        cachedSession = cachedSession?.copy(user = user)
     }
 }

@@ -4,13 +4,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,13 +20,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,11 +39,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.healio.domain.model.Education
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningResult
+import com.example.healio.domain.model.TriageInfo
 import com.example.healio.ui.theme.DangerBg
 import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.hexColor
+import com.example.healio.ui.theme.DangerText
+import com.example.healio.ui.theme.HealioTealLight
+import com.example.healio.ui.theme.triageSurfaceColors
 
 /** Label manusiawi untuk kode fakta pada jejak inferensi (awalan ¬ = premis negatif). */
 fun factLabel(code: String, kb: KnowledgeBase?): String {
@@ -58,6 +63,7 @@ fun factLabel(code: String, kb: KnowledgeBase?): String {
         "F01" -> "Durasi gejala"
         "F02" -> "Kelompok rentan"
         "F03" -> "Tanda waspada"
+        "F04" -> "Faktor risiko obat (NSAID)"
         "NO_DIAGNOSIS" -> "Tidak ada dugaan"
         "NO_RED_FLAG" -> "Tidak ada red flag"
         else -> kb?.symptoms?.firstOrNull { it.code == code }?.label
@@ -82,9 +88,129 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Chip(text: String, container: Color = MaterialTheme.colorScheme.surfaceVariant, color: Color = MaterialTheme.colorScheme.onSurface) {
+fun Chip(
+    text: String,
+    container: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
     Surface(shape = RoundedCornerShape(50), color = container) {
-        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = color)
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+        )
+    }
+}
+
+/**
+ * Kartu ringkasan triase bersama untuk S6 dan S7 (CODE-01), adaptif Dark Mode (UX-01).
+ */
+@Composable
+fun TriageSummaryCard(
+    triageCode: String,
+    triage: TriageInfo,
+    notADiagnosisLabel: String = "Ini bukan diagnosis",
+    extraActions: (@Composable () -> Unit)? = null,
+) {
+    val (tBg, tColor) = triageSurfaceColors(triageCode, triage.colorHex, triage.bgHex)
+    val badgeBg = when (triageCode) {
+        "T1" -> DangerRed
+        "T2" -> Color(0xFFB26A00)
+        else -> Color(0xFF2E7D32)
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = tBg),
+        border = BorderStroke(2.dp, tColor),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Chip(triageCode, container = badgeBg, color = Color.White)
+                Chip(notADiagnosisLabel)
+            }
+            Text(triage.name, style = MaterialTheme.typography.headlineSmall, color = tColor, fontWeight = FontWeight.Bold)
+            Text("Waktu tindakan: ${triage.timeframe}", fontWeight = FontWeight.SemiBold)
+            Text(triage.recommendation)
+            extraActions?.invoke()
+        }
+    }
+}
+
+/**
+ * Tab Edukasi Non-Farmakologis bersama (Lakukan · Hindari · Ke Dokter) untuk S6 & S7 (CODE-01).
+ */
+@Composable
+fun EducationTabsCard(
+    education: Education?,
+    title: String = "Edukasi Non-Farmakologis",
+) {
+    var selectedEduTab by rememberSaveable(title) { mutableIntStateOf(0) }
+    SectionCard(title) {
+        val tabs = listOf("Lakukan", "Hindari", "Ke Dokter")
+        PrimaryTabRow(selectedTabIndex = selectedEduTab) {
+            tabs.forEachIndexed { i, label ->
+                Tab(selected = selectedEduTab == i, onClick = { selectedEduTab = i }, text = { Text(label) })
+            }
+        }
+        val bullets = when (selectedEduTab) {
+            0 -> education?.doList ?: listOf(
+                "Istirahat cukup dan jaga asupan cairan (air putih hangat / oralit bila diare).",
+                "Konsumsi makanan lunak dalam porsi kecil tetapi teratur.",
+                "Catat perkembangan gejala selama 24–48 jam ke depan.",
+            )
+            1 -> education?.avoidList ?: listOf(
+                "Hindari makanan terlalu pedas, asam, berlemak tinggi, dan minuman berkafein.",
+                "Jangan mengonsumsi obat antinyeri NSAID atau pencahar tanpa anjuran dokter.",
+            )
+            else -> education?.seeDoctorList ?: listOf(
+                "Muncul tanda bahaya: muntah darah, BAB hitam, nyeri perut hebat, atau demam tinggi.",
+                "Keluhan tidak membaik dalam 48–72 jam atau justru memburuk.",
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+            bullets.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+/** Item jejak aturan tunggal untuk panel "Mengapa hasil ini?" bersama di S5, S6, dan S7 (CODE-01). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RuleTraceItem(
+    step: Int,
+    code: String,
+    expression: String,
+    conclusionLabel: String,
+    explanation: String,
+    matchedFacts: List<String>,
+    kb: KnowledgeBase?,
+    cfResult: Double? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("$step.", fontWeight = FontWeight.Bold)
+            Chip(code)
+            cfResult?.let {
+                Chip("CF ${(it * 100).toInt()}%", container = HealioTealLight, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                expression,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+            )
+        }
+        Text("→ $conclusionLabel", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        if (explanation.isNotBlank()) {
+            Text(explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (matchedFacts.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                matchedFacts.forEach { Chip(factLabel(it, kb)) }
+            }
+        }
     }
 }
 
@@ -95,74 +221,48 @@ private fun Bullets(items: List<String>) {
     }
 }
 
-@Composable
-private fun Expandable(title: String, initiallyOpen: Boolean = false, items: List<String>) {
-    var open by remember { mutableStateOf(initiallyOpen) }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                (if (open) "▾ " else "▸ ") + title,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().clickable { open = !open },
-            )
-            if (open) {
-                Spacer(Modifier.padding(top = 6.dp))
-                Bullets(items)
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<String, Boolean>? = null) {
     val context = LocalContext.current
-    val tColor = hexColor(result.triage.colorHex)
-    val tBg = hexColor(result.triage.bgHex, Color.White)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        // Tingkat triase
-        Card(
-            colors = CardDefaults.cardColors(containerColor = tBg),
-            border = BorderStroke(2.dp, tColor),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Chip(result.triageCode, container = tColor, color = Color.White)
-                    Chip(result.notADiagnosisLabel)
-                }
-                Text(result.triage.name, style = MaterialTheme.typography.headlineSmall, color = tColor, fontWeight = FontWeight.Bold)
-                Text("Waktu tindakan: ${result.triage.timeframe}", fontWeight = FontWeight.SemiBold)
-                Text(result.triage.recommendation)
-                if (result.triageCode == "T1") {
+        // Tingkat triase bersama (adaptif Dark Mode)
+        TriageSummaryCard(
+            triageCode = result.triageCode,
+            triage = result.triage,
+            notADiagnosisLabel = result.notADiagnosisLabel,
+            extraActions = if (result.triageCode == "T1") {
+                {
                     Button(
-                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119"))) },
-                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
+                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119"))) } },
+                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("📞 Hubungi 119") }
+                    ) { Text("Hubungi 119") }
                     OutlinedButton(
                         onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            })
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("🏥 Cari IGD terdekat") }
+                    ) { Text("Cari IGD terdekat") }
                 }
-            }
-        }
+            } else {
+                null
+            },
+        )
 
         if (result.hasRedFlag) {
             Surface(color = DangerBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Tanda bahaya terdeteksi", fontWeight = FontWeight.Bold, color = DangerRed)
-                    result.triggeredRedFlagSymptoms.forEach { Text("•  ${it.label}") }
-                    result.redFlagReasons.forEach { Text(it.explanation, style = MaterialTheme.typography.bodySmall) }
+                    Text("Tanda bahaya terdeteksi", fontWeight = FontWeight.Bold, color = DangerText)
+                    result.triggeredRedFlagSymptoms.forEach { Text("•  ${it.label}", color = DangerText) }
+                    result.redFlagReasons.forEach { Text(it.explanation, style = MaterialTheme.typography.bodySmall, color = DangerText) }
                 }
             }
         }
@@ -188,13 +288,16 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         d.matchedSymptoms.forEach { Chip(it.label) }
                     }
-                    d.education?.let { e ->
-                        Expandable("✅ Yang dapat dilakukan", initiallyOpen = i == 0, items = e.doList)
-                        Expandable("🚫 Yang perlu dihindari", items = e.avoidList)
-                        Expandable("🩺 Segera ke dokter bila", items = e.seeDoctorList)
-                    }
                 }
             }
+        }
+
+        // Edukasi non-farmakologis memakai komponen tab bersama yang konsisten dengan S6
+        if (result.triageCode != "T1") {
+            EducationTabsCard(
+                education = result.primarySuspected?.education,
+                title = "Edukasi Non-Farmakologis",
+            )
         }
 
         SectionCard("Konteks yang dipertimbangkan") {
@@ -213,25 +316,15 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             result.firedRules.forEach { f ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${f.step}.", fontWeight = FontWeight.Bold)
-                        Chip(f.code)
-                        Text(
-                            f.expression,
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
-                        )
-                    }
-                    Text("→ ${f.conclusionLabel}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(f.explanation, style = MaterialTheme.typography.bodySmall)
-                    if (f.matchedFacts.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            f.matchedFacts.forEach { Chip(factLabel(it, kb)) }
-                        }
-                    }
-                }
+                RuleTraceItem(
+                    step = f.step,
+                    code = f.code,
+                    expression = f.expression,
+                    conclusionLabel = f.conclusionLabel,
+                    explanation = f.explanation,
+                    matchedFacts = f.matchedFacts,
+                    kb = kb,
+                )
             }
         }
 

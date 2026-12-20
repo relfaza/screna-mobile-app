@@ -1,5 +1,7 @@
 package com.example.healio.data
 
+import androidx.room.withTransaction
+import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.local.ScreeningDao
 import com.example.healio.data.local.ScreeningSessionEntity
 import com.example.healio.data.remote.CreateShareRequest
@@ -24,34 +26,54 @@ class ScreeningRepository(
     private val auth: AuthRepository,
     private val reminders: ReminderScheduler,
     private val screeningDao: ScreeningDao? = null,
+    private val database: HealioDatabase? = null,
 ) : ScreeningRepositoryContract {
 
     override suspend fun history(): List<SessionSummaryDto> {
         val remote = auth.authed { screenings(it) }
         screeningDao?.let { dao ->
-            val entities = remote.map { s ->
-                ScreeningSessionEntity(
-                    localId = "server_${s.id}",
-                    serverId = s.id,
-                    status = ScreeningSessionEntity.STATUS_FINAL,
-                    syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
-                    complaintCategory = s.keluhanUtama,
-                    triageCode = s.triageCode,
-                    triageName = s.triageName,
-                    triageColor = s.triageColor,
-                    isRedFlag = s.isRedFlag,
-                    primarySuspectedCode = s.dugaanUtama,
-                    primarySuspectedName = s.dugaanUtamaNama,
-                    kbVersion = s.kbVersion,
-                    draftPayloadJson = null,
-                    createdAtIso = s.createdAt,
-                    updatedAtEpochMs = runCatching { Instant.parse(s.createdAt).toEpochMilli() }
-                        .getOrElse { System.currentTimeMillis() },
-                    nextCheckAtIso = s.nextCheckAt,
-                    activeShares = s.activeShares,
-                )
+            val syncBlock: suspend () -> Unit = {
+                val cachedDetails = dao.getCachedDetails().associate { it.serverId to it.detailJson }
+                val entities = remote.map { s ->
+                    ScreeningSessionEntity(
+                        localId = "server_${s.id}",
+                        serverId = s.id,
+                        status = ScreeningSessionEntity.STATUS_FINAL,
+                        syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
+                        complaintCategory = s.keluhanUtama,
+                        triageCode = s.triageCode,
+                        triageName = s.triageName,
+                        triageColor = s.triageColor,
+                        isRedFlag = s.isRedFlag,
+                        primarySuspectedCode = s.dugaanUtama,
+                        primarySuspectedName = s.dugaanUtamaNama,
+                        kbVersion = s.kbVersion,
+                        draftPayloadJson = null,
+                        detailJson = cachedDetails[s.id],
+                        createdAtIso = s.createdAt,
+                        updatedAtEpochMs = runCatching { Instant.parse(s.createdAt).toEpochMilli() }
+                            .getOrElse { System.currentTimeMillis() },
+                        nextCheckAtIso = s.nextCheckAt,
+                        activeShares = s.activeShares,
+                    )
+                }
+                // FUNC-06: rekonsiliasi baris SYNCED yang telah dihapus di server (tanpa menyentuh DRAFT/PENDING).
+                if (remote.isEmpty()) {
+                    dao.deleteAllSynced()
+                } else {
+                    val activeIds = remote.map { it.id }
+                    if (activeIds.size <= 500) {
+                        dao.deleteSyncedNotIn(activeIds)
+                    } else {
+                        val activeLocalIds = activeIds.mapTo(HashSet(activeIds.size)) { "server_$it" }
+                        dao.getSyncedLocalIds().forEach { localId ->
+                            if (localId !in activeLocalIds) dao.deleteByLocalId(localId)
+                        }
+                    }
+                    dao.upsertAll(entities)
+                }
             }
-            if (entities.isNotEmpty()) dao.upsertAll(entities)
+            if (database != null) database.withTransaction { syncBlock() } else syncBlock()
         }
         return remote
     }

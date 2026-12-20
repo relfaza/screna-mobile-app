@@ -12,6 +12,13 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "healio_settings")
 
+/** Mode tampilan aplikasi: mengikuti pengaturan sistem, selalu terang, atau selalu gelap (UX-01). */
+enum class ThemeMode(val label: String) {
+    SYSTEM("Sistem"),
+    LIGHT("Terang"),
+    DARK("Gelap"),
+}
+
 /**
  * Pengaturan perangkat. Profil (tahun lahir, kelompok rentan, pengingat) dan persetujuan kini
  * tersimpan di akun server — lihat [AuthRepository].
@@ -29,6 +36,8 @@ data class Settings(
     val emergencyContactPhone: String? = null,
     /** Preferensi notifikasi catatan ahli pakar (PRD DataStore). */
     val expertNoteNotifEnabled: Boolean = true,
+    /** Preferensi tema tampilan aplikasi (default mengikuti sistem). */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -41,9 +50,13 @@ class SettingsRepository(private val context: Context) {
         val emergencyContactName = stringPreferencesKey("emergency_contact_name")
         val emergencyContactPhone = stringPreferencesKey("emergency_contact_phone")
         val expertNoteNotifEnabled = booleanPreferencesKey("expert_note_notif_enabled")
+        val themeMode = stringPreferencesKey("theme_mode")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
+        val mode = p[Keys.themeMode]?.let { raw ->
+            runCatching { ThemeMode.valueOf(raw) }.getOrNull()
+        } ?: ThemeMode.SYSTEM
         Settings(
             serverUrl = p[Keys.serverUrl] ?: BuildConfig.DEFAULT_SERVER_URL,
             lastSyncAt = p[Keys.lastSyncAt],
@@ -53,6 +66,7 @@ class SettingsRepository(private val context: Context) {
             emergencyContactName = SecureCipher.decryptColumn(p[Keys.emergencyContactName]),
             emergencyContactPhone = SecureCipher.decryptColumn(p[Keys.emergencyContactPhone]),
             expertNoteNotifEnabled = p[Keys.expertNoteNotifEnabled] ?: true,
+            themeMode = mode,
         )
     }
 
@@ -82,5 +96,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setExpertNoteNotifEnabled(enabled: Boolean) = context.dataStore.edit {
         it[Keys.expertNoteNotifEnabled] = enabled
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit {
+        it[Keys.themeMode] = mode.name
     }
 }

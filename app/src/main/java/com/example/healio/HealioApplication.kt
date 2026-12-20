@@ -14,11 +14,13 @@ import com.example.healio.data.observability.NoOpPushNotificationRegistrar
 import com.example.healio.data.observability.PushNotificationRegistrar
 import com.example.healio.data.remote.HealioClient
 import com.example.healio.ui.result.ScreeningPdfExporter
+import com.example.healio.data.repository.AuthGateway
 import com.example.healio.data.repository.HistoryRepository
 import com.example.healio.data.repository.HomeRepository
 import com.example.healio.data.repository.OfflineFirstHistoryRepository
 import com.example.healio.data.repository.OfflineFirstHomeRepository
 import com.example.healio.data.repository.ProfileRepository
+import com.example.healio.data.repository.RemoteAuthGateway
 import com.example.healio.data.repository.RemoteProfileRepository
 import com.example.healio.data.repository.RoomScreeningSessionStore
 import com.example.healio.data.repository.ScreeningSessionStore
@@ -39,7 +41,8 @@ class AppContainer(app: Application) {
     val reminders = ReminderScheduler(app)
     val client = HealioClient(settings, gson)
     val auth = AuthRepository(app, gson, client, settings)
-    val screenings = ScreeningRepository(auth, reminders, database.screeningDao())
+    val authGateway: AuthGateway = RemoteAuthGateway(auth)
+    val screenings = ScreeningRepository(auth, reminders, database.screeningDao(), database)
     val screeningStore: ScreeningSessionStore = RoomScreeningSessionStore(
         context = app,
         database = database,
@@ -59,6 +62,7 @@ class AppContainer(app: Application) {
         screeningDao = database.screeningDao(),
         screeningRepository = screenings,
         homeRepository = home,
+        gson = gson,
     )
     val pushRegistrar: PushNotificationRegistrar = NoOpPushNotificationRegistrar()
     val profile: ProfileRepository = RemoteProfileRepository(

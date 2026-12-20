@@ -63,9 +63,11 @@ import com.example.healio.ui.result.ResultContent
 import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.ui.theme.DangerBg
 import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 import com.example.healio.ui.theme.HealioTealLight
 import com.example.healio.ui.theme.WarnBg
 import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.triageSurfaceColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,11 +81,8 @@ fun parseIso(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it
 
 fun formatIso(iso: String?): String = parseIso(iso)?.let { formatTime(it.toEpochMilli()) } ?: "-"
 
-fun triageChipColors(code: String): Pair<Color, Color> = when (code) {
-    "T1" -> Color(0xFFFDECEA) to Color(0xFFC62828)
-    "T2" -> Color(0xFFFFF4E0) to Color(0xFFB26A00)
-    else -> Color(0xFFE8F5E9) to Color(0xFF2E7D32)
-}
+@Composable
+fun triageChipColors(code: String): Pair<Color, Color> = triageSurfaceColors(code)
 
 /**
  * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings):
@@ -94,6 +93,7 @@ fun triageChipColors(code: String): Pair<Color, Color> = when (code) {
 fun HistoryScreen(
     vm: HistoryListViewModel,
     onOpen: (Long) -> Unit,
+    onOpenLocal: (String) -> Unit = {},
     onNewScreening: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -229,7 +229,7 @@ fun HistoryScreen(
                     }
 
                     items(state.items, key = { it.localId }) { item ->
-                        HistoryItemCard(item = item, onOpen = onOpen)
+                        HistoryItemCard(item = item, onOpen = onOpen, onOpenLocal = onOpenLocal)
                     }
 
                     if (state.hasMore) {
@@ -249,12 +249,18 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryItemCard(item: HistorySessionItem, onOpen: (Long) -> Unit) {
+private fun HistoryItemCard(
+    item: HistorySessionItem,
+    onOpen: (Long) -> Unit,
+    onOpenLocal: (String) -> Unit,
+) {
     val (bg, fg) = triageChipColors(item.triageCode)
     val serverId = item.serverId
     Card(
-        onClick = { if (serverId != null && serverId > 0) onOpen(serverId) },
-        enabled = serverId != null && serverId > 0,
+        onClick = {
+            if (serverId != null && serverId > 0) onOpen(serverId)
+            else onOpenLocal(item.localId)
+        },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
@@ -269,11 +275,11 @@ private fun HistoryItemCard(item: HistorySessionItem, onOpen: (Long) -> Unit) {
                 formatIso(item.createdAtIso) + " · " +
                     if (item.isRedFlag) "Tanda bahaya" else (item.primarySuspectedName ?: "Tidak teridentifikasi spesifik"),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (item.isRedFlag) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (item.isRedFlag) DangerText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (item.isPendingSync) {
                 Text(
-                    "Menunggu sinkronisasi ke server · tarik ke bawah untuk sinkronkan",
+                    "Menunggu sinkronisasi server · ketuk untuk lihat salinan lokal atau tarik untuk sinkronkan",
                     style = MaterialTheme.typography.labelSmall,
                     color = WarnText,
                     fontWeight = FontWeight.SemiBold,
@@ -335,8 +341,8 @@ fun HistoryDetailScreen(
                 if (state.isForbidden) {
                     Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerRed)
-                            Text(state.error!!, color = DangerRed)
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerText)
+                            Text(state.error!!, color = DangerText)
                         }
                     }
                 } else {
@@ -373,10 +379,37 @@ fun HistoryDetailScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        state.offlineBanner?.let { banner ->
+            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
+                    Text(banner, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    if (!state.isLocalPending) {
+                        TextButton(onClick = { vm.onEvent(HistoryDetailEvent.Reload) }) { Text("Coba lagi") }
+                    }
+                }
+            }
+        }
+
         // Aksi Cepat Detail Sesi (S7 -> S8 Bagikan ke Dokter / Unduh PDF lokal)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = onOpenShareWizard,
+                enabled = !state.isLocalPending,
+                onClick = {
+                    if (state.isOfflineCache) {
+                        vm.onEvent(
+                            HistoryDetailEvent.SetActionMessage(
+                                "Berbagi ke dokter memerlukan koneksi internet. Anda tetap bisa mengunduh ringkasan PDF secara offline."
+                            )
+                        )
+                    } else {
+                        onOpenShareWizard()
+                    }
+                },
                 modifier = Modifier.weight(1f).height(50.dp),
             ) {
                 Icon(Icons.Filled.Share, contentDescription = null)
@@ -414,19 +447,21 @@ fun HistoryDetailScreen(
         ResultContent(detail.result, state.kb, answers)
 
         // Bagian Manajemen Izin & Catatan Dokter (Swimlane 4)
-        SharesManagementSection(
-            shares = detail.shares,
-            isBusy = state.isBusyAction,
-            onOpenShareWizard = onOpenShareWizard,
-            onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
-        )
+        if (!state.isLocalPending) {
+            SharesManagementSection(
+                shares = detail.shares,
+                isBusy = state.isBusyAction || state.isOfflineCache,
+                onOpenShareWizard = onOpenShareWizard,
+                onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
+            )
 
-        OutlinedButton(
-            onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
-            enabled = !state.isBusyAction,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
+            OutlinedButton(
+                onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
+                enabled = !state.isBusyAction && !state.isOfflineCache,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
+        }
     }
 
     // Dialog Konfirmasi Cabut Akses Seketika

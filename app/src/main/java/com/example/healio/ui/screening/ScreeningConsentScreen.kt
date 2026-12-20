@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
 import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 
 /**
  * S4 — Informed Consent Skrining (UU PDP No. 27/2022) sebelum pertanyaan skrining dimulai.
@@ -68,10 +68,10 @@ fun ScreeningConsentScreen(
 
         Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Tanda bahaya?", color = DangerRed, fontWeight = FontWeight.Bold)
+                Text("Tanda bahaya?", color = DangerText, fontWeight = FontWeight.Bold)
                 Text(
                     "Bila mengalami muntah darah, BAB hitam, nyeri perut hebat, atau sesak napas, jangan menunda — segera ke IGD atau hubungi 119.",
-                    color = DangerRed,
+                    color = DangerText,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

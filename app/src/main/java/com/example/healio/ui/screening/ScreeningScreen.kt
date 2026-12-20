@@ -130,6 +130,8 @@ fun ScreeningScreen(
                 savedServerId = state.savedServerId,
                 syncedOnline = state.syncedOnline,
                 syncNotice = state.syncNotice,
+                isSyncing = state.isCommitting,
+                onRetrySync = { vm.onEvent(ScreeningEvent.RetryCommitSync) },
                 onShareToDoctor = onOpenSaved,
                 onRestart = { vm.onEvent(ScreeningEvent.Restart) },
                 onExitToHome = onExit,
@@ -448,7 +450,13 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
         "14–20 hari" to 14,
         "≥ 21 hari" to 21,
     )
-    var custom by rememberSaveable { mutableStateOf("") }
+    val presetDays = remember { chips.map { it.second }.toSet() }
+    var custom by rememberSaveable(state.sessionUuid) {
+        mutableStateOf(state.durationDays?.takeIf { it !in presetDays }?.toString().orEmpty())
+    }
+    val visibleVulnerableOptions = remember(state.subject.gender) {
+        ContextFactorCatalog.vulnerableOptions.filter { !it.femaleOnly || state.subject.gender == "P" }
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -472,7 +480,7 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
                 onValueChange = { v ->
                     val digits = v.filter(Char::isDigit).take(3)
                     custom = digits
-                    if (digits.isNotEmpty()) vm.onEvent(ScreeningEvent.SetDuration(digits.toInt()))
+                    vm.onEvent(ScreeningEvent.SetDuration(digits.toIntOrNull()))
                 },
                 label = { Text("Atau isi jumlah hari (0–365)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -480,6 +488,8 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // F02 — Kelompok Rentan (usia otomatis terpisah sebagai banner read-only + pilihan spesifik)
+            Text("Kondisi Kelompok Rentan (F02)", fontWeight = FontWeight.SemiBold)
             if (state.subject.isVulnerableByAge) {
                 Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -490,27 +500,44 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
                     )
                 }
             }
+            if (state.isVulnerableManual && state.selectedVulnerableItems.isEmpty()) {
+                CheckRow(
+                    checked = true,
+                    onChange = { vm.onEvent(ScreeningEvent.SetVulnerableManual(it)) },
+                    title = "Kelompok rentan (dari pengaturan profil akun)",
+                    desc = "Hilangkan centang jika kondisi kelompok rentan sudah tidak berlaku untuk skrining ini.",
+                )
+            }
+            visibleVulnerableOptions.forEach { opt ->
+                CheckRow(
+                    checked = opt.id in state.selectedVulnerableItems,
+                    onChange = { vm.onEvent(ScreeningEvent.ToggleVulnerableItem(opt.id)) },
+                    title = opt.title,
+                    desc = opt.description,
+                )
+            }
 
-            CheckRow(
-                checked = state.effectiveVulnerable,
-                onChange = { vm.onEvent(ScreeningEvent.SetVulnerableManual(it)) },
-                title = "Kelompok rentan (F02)",
-                desc = "Sedang hamil, memiliki penyakit kronis (diabetes, jantung, ginjal), atau daya tahan tubuh rendah.",
-            )
+            // F03 — Tanda Waspada / Alarm Features (pilihan granular)
+            Text("Tanda Waspada / Alarm Features (F03)", fontWeight = FontWeight.SemiBold)
+            ContextFactorCatalog.alarmSignOptions.forEach { opt ->
+                CheckRow(
+                    checked = opt.id in state.selectedAlarmSigns,
+                    onChange = { vm.onEvent(ScreeningEvent.ToggleAlarmSign(opt.id)) },
+                    title = opt.title,
+                    desc = opt.description,
+                )
+            }
 
-            CheckRow(
-                checked = state.hasAlarmSigns,
-                onChange = { vm.onEvent(ScreeningEvent.SetAlarmSigns(it)) },
-                title = "Tanda waspada / Alarm features (F03)",
-                desc = "Sulit/nyeri menelan, berat badan turun tanpa sebab, muntah berulang, pucat ekstrem, atau perubahan pola BAB mendadak.",
-            )
-
-            CheckRow(
-                checked = state.hasDrugRiskFactor,
-                onChange = { vm.onEvent(ScreeningEvent.SetDrugRiskFactor(it)) },
-                title = "Faktor risiko obat / spesifik (F04)",
-                desc = "Rutin minum antinyeri golongan NSAID (ibuprofen, asam mefenamat, diklofenak, aspirin) atau nyeri ulu hati menjalar ke punggung.",
-            )
+            // F04 — Faktor Risiko Obat / Spesifik (pilihan granular)
+            Text("Faktor Risiko Obat & Keluhan Khusus (F04)", fontWeight = FontWeight.SemiBold)
+            ContextFactorCatalog.drugRiskOptions.forEach { opt ->
+                CheckRow(
+                    checked = opt.id in state.selectedDrugRiskItems,
+                    onChange = { vm.onEvent(ScreeningEvent.ToggleDrugRiskItem(opt.id)) },
+                    title = opt.title,
+                    desc = opt.description,
+                )
+            }
 
             Button(
                 onClick = { vm.onEvent(ScreeningEvent.ConfirmContext) },
@@ -624,11 +651,12 @@ private fun AdaptiveSymptomCard(
 
                 is AnswerType.BristolStool -> {
                     Text(
-                        "Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart):",
+                        "Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    answerType.options.forEach { opt ->
+                    answerType.options.forEachIndexed { idx, opt ->
+                        val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
                         val isHard = opt.cfUser >= 1.0
                         Card(
                             onClick = { onSelectOption(opt) },
@@ -636,19 +664,40 @@ private fun AdaptiveSymptomCard(
                             border = BorderStroke(1.dp, if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Surface(
-                                    color = if (isHard) HealioTealLight else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.small,
-                                ) {
+                            Row(
+                                Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                BristolStoolIllustration(typeNumber = typeNum)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            opt.label,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Surface(
+                                            color = if (isHard) HealioTealLight else MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                        ) {
+                                            Text(
+                                                bristolCategoryHint(typeNum),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        opt.label,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        opt.subtitle.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Text(opt.subtitle.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             }
                         }
                     }

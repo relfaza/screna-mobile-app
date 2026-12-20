@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -25,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.AppContainer
 import com.example.healio.data.AuthState
 import com.example.healio.data.SyncResult
+import com.example.healio.data.ThemeMode
 import com.example.healio.domain.isVulnerableByAge
 import com.example.healio.ui.history.formatIso
 import com.example.healio.ui.history.formatTime
@@ -81,8 +83,8 @@ fun AccountScreen(
     onOpenPolicy: () -> Unit,
     onOpenDeleteAccount: () -> Unit,
 ) {
-    val auth by container.auth.state.collectAsState(initial = null)
-    val settings by container.settings.settings.collectAsState(initial = null)
+    val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val state by vm.uiState.collectAsStateWithLifecycle()
     val user = (auth as? AuthState.SignedIn)?.session?.user ?: return
     val s = settings ?: return
@@ -164,6 +166,32 @@ fun AccountScreen(
                     ?: "Belum diatur (untuk tombol Hubungi Keluarga di S5)",
                 onClick = onOpenEmergencyContact,
             )
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Filled.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column {
+                        Text("Tampilan Aplikasi", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Pilih mode terang, gelap, atau ikuti pengaturan perangkat.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = s.themeMode == mode,
+                            onClick = { scope.launch { container.settings.setThemeMode(mode) } },
+                            label = { Text(mode.label) },
+                        )
+                    }
+                }
+            }
         }
 
         // 3. Privasi & Data UU PDP (Swimlane 4)

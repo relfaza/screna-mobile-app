@@ -121,9 +121,11 @@ class ShareWizardViewModel(
                 )
             }
             if (!networkMonitor.isOnline()) {
+                val cached = runCatching { repository.getCachedSessionDetail(sessionId) }.getOrNull()
                 _uiState.update {
                     it.copy(
                         step = ShareWizardStep.OFFLINE_BLOCKED,
+                        cachedDetailForPdf = cached,
                         error = "Berbagi ke ahli pakar membutuhkan koneksi internet. Anda tetap dapat mengunduh ringkasan PDF secara offline.",
                     )
                 }
@@ -145,10 +147,12 @@ class ShareWizardViewModel(
                     )
                 }
             } catch (e: ApiException) {
+                val cached = runCatching { repository.getCachedSessionDetail(sessionId) }.getOrNull()
                 if (e.isNetwork) {
                     _uiState.update {
                         it.copy(
                             step = ShareWizardStep.OFFLINE_BLOCKED,
+                            cachedDetailForPdf = cached,
                             error = "Tidak dapat terhubung ke server Screna. Gunakan PDF offline atau coba lagi.",
                         )
                     }
@@ -156,6 +160,7 @@ class ShareWizardViewModel(
                     _uiState.update {
                         it.copy(
                             step = ShareWizardStep.OFFLINE_BLOCKED,
+                            cachedDetailForPdf = cached,
                             error = e.message ?: "Gagal memuat daftar dokter terverifikasi.",
                         )
                     }

@@ -167,6 +167,9 @@ data class HistoryDetailUiState(
     val kb: KnowledgeBase? = null,
     val error: String? = null,
     val isForbidden: Boolean = false,
+    val isOfflineCache: Boolean = false,
+    val isLocalPending: Boolean = false,
+    val offlineBanner: String? = null,
     val actionMessage: String? = null,
     val isBusyAction: Boolean = false,
     val showDeleteDialog: Boolean = false,
@@ -191,6 +194,7 @@ sealed interface HistoryDetailEffect {
 class HistoryDetailViewModel(
     private val sessionId: Long,
     private val repository: HistoryRepository,
+    private val localId: String? = null,
     private val loadKnowledgeBase: suspend () -> KnowledgeBase,
 ) : ViewModel() {
 
@@ -222,6 +226,37 @@ class HistoryDetailViewModel(
             val hadData = _uiState.value.detail != null
             if (!hadData) _uiState.update { it.copy(isLoading = true, error = null, isForbidden = false) }
             val kb = runCatching { loadKnowledgeBase() }.getOrNull()
+
+            // Mode sesi lokal PENDING (belum tersinkron ke server) — tetap bisa dilihat & ekspor PDF offline.
+            if (sessionId <= 0L && !localId.isNullOrBlank()) {
+                val localDetail = runCatching { repository.getLocalSessionDetail(localId) }.getOrNull()
+                if (localDetail != null) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            detail = localDetail,
+                            kb = kb ?: it.kb,
+                            error = null,
+                            isForbidden = false,
+                            isOfflineCache = true,
+                            isLocalPending = true,
+                            offlineBanner = "Sesi ini masih tersimpan lokal (menunggu sinkronisasi server). " +
+                                "Anda tetap dapat meninjau hasil & mengunduh PDF secara offline.",
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            kb = kb ?: it.kb,
+                            error = "Salinan lokal detail sesi belum tersedia. Sinkronkan riwayat saat online.",
+                            isLocalPending = true,
+                        )
+                    }
+                }
+                return@launch
+            }
+
             try {
                 val detail = repository.getSessionDetail(sessionId)
                 _uiState.update {
@@ -231,16 +266,41 @@ class HistoryDetailViewModel(
                         kb = kb ?: it.kb,
                         error = null,
                         isForbidden = false,
+                        isOfflineCache = false,
+                        isLocalPending = false,
+                        offlineBanner = null,
                     )
                 }
             } catch (e: ApiException) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        kb = kb ?: it.kb,
-                        error = e.message ?: "Detail riwayat tidak dapat dimuat.",
-                        isForbidden = e.status == 403,
-                    )
+                // FUNC-05: fallback ke cache terenkripsi di Room saat offline / server bermasalah (kecuali 403 RBAC).
+                val cached = if (e.status != 403 && (e.isNetwork || (e.status != null && e.status >= 500))) {
+                    runCatching { repository.getCachedSessionDetail(sessionId) }.getOrNull()
+                } else {
+                    null
+                }
+                if (cached != null) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            detail = cached,
+                            kb = kb ?: it.kb,
+                            error = null,
+                            isForbidden = false,
+                            isOfflineCache = true,
+                            isLocalPending = false,
+                            offlineBanner = "Mode offline: menampilkan salinan tersimpan di perangkat. " +
+                                "Unduh PDF tetap tersedia; berbagi & hapus memerlukan koneksi internet.",
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            kb = kb ?: it.kb,
+                            error = e.message ?: "Detail riwayat tidak dapat dimuat.",
+                            isForbidden = e.status == 403,
+                        )
+                    }
                 }
             }
         }
