@@ -61,6 +61,9 @@ fun AccountScreen(container: AppContainer) {
     var profileError by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var contactName by remember(s.emergencyContactName) { mutableStateOf(s.emergencyContactName.orEmpty()) }
+    var contactPhone by remember(s.emergencyContactPhone) { mutableStateOf(s.emergencyContactPhone.orEmpty()) }
+    var contactSavedMsg by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { kbVersion = container.knowledgeBase.current().version }
 
     fun update(request: ProfileUpdateRequest, success: String) {
@@ -158,6 +161,39 @@ fun AccountScreen(container: AppContainer) {
             }
             profileMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
             profileError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+
+        SettingsCard("Kontak darurat keluarga") {
+            Text(
+                "Disimpan lokal di perangkat untuk tombol Hubungi Keluarga pada layar darurat (S5).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = contactName,
+                onValueChange = { contactName = it.take(50); contactSavedMsg = null },
+                label = { Text("Nama kontak (mis. Ibu / Kakak)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = contactPhone,
+                onValueChange = { contactPhone = it.filter { c -> c.isDigit() || c == '+' }.take(18); contactSavedMsg = null },
+                label = { Text("Nomor telepon darurat") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        container.settings.setEmergencyContact(contactName, contactPhone)
+                        contactSavedMsg = if (contactPhone.isBlank()) "Kontak darurat dihapus." else "Kontak darurat disimpan."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Simpan kontak darurat") }
+            contactSavedMsg?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
         }
 
         SettingsCard("Basis pengetahuan") {
