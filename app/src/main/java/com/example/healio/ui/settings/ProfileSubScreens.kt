@@ -1,5 +1,10 @@
 package com.example.healio.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.AppContainer
 import com.example.healio.data.AuthState
@@ -67,7 +74,10 @@ import com.example.healio.ui.screening.CheckRow
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
 import com.example.healio.ui.theme.DangerBg
 import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.DangerText
 import com.example.healio.ui.theme.HealioTealLight
+import com.example.healio.ui.theme.WarnBg
+import com.example.healio.ui.theme.WarnText
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -251,10 +261,39 @@ fun NotificationSettingsScreen(
     val s = settings ?: return
     val state by vm.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var osNotifGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> osNotifGranted = granted }
 
     DisposableEffect(Unit) { onDispose { vm.onEvent(ProfileEvent.ClearFeedback) } }
 
     SettingsSubPage(title = "Pengaturan Notifikasi", onBack = onBack) {
+        if (!osNotifGranted && Build.VERSION.SDK_INT >= 33) {
+            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Izin notifikasi sistem belum aktif. Izinkan agar pengingat cek ulang & catatan dokter dapat tampil.",
+                        color = WarnText,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                        Text("Izinkan")
+                    }
+                }
+            }
+        }
         SettingsCard("Preferensi Notifikasi") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -268,7 +307,12 @@ fun NotificationSettingsScreen(
                 Switch(
                     checked = user.pengingatAktif,
                     enabled = !state.busy,
-                    onCheckedChange = { vm.onEvent(ProfileEvent.ToggleFollowUpReminder(it)) },
+                    onCheckedChange = { enabled ->
+                        if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        vm.onEvent(ProfileEvent.ToggleFollowUpReminder(enabled))
+                    },
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -283,6 +327,9 @@ fun NotificationSettingsScreen(
                 Switch(
                     checked = s.expertNoteNotifEnabled,
                     onCheckedChange = { enabled ->
+                        if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                         scope.launch { container.settings.setExpertNoteNotifEnabled(enabled) }
                     },
                 )
@@ -528,13 +575,13 @@ fun DeleteAccountScreen(
         Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerRed)
-                    Text("Tindakan Permanen (UU PDP)", fontWeight = FontWeight.Bold, color = DangerRed)
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerText)
+                    Text("Tindakan Permanen (UU PDP)", fontWeight = FontWeight.Bold, color = DangerText)
                 }
                 Text(
                     "Akun Anda, token sesi, seluruh izin berbagi aktif, dan identitas pribadi akan dihapus permanen. " +
                         "Data statistik agregat yang dianonimkan dapat dipertahankan tanpa identitas Anda.",
-                    color = DangerRed,
+                    color = DangerText,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
