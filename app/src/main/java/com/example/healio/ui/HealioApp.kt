@@ -19,7 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -96,8 +97,8 @@ private val ROOT_TAB_ROUTES = setOf("home", "history", "education", "profile")
 fun HealioApp(container: AppContainer, openSessionId: Long?) {
     var booted by rememberSaveable { mutableStateOf(false) }
     var bootOnline by rememberSaveable { mutableStateOf(true) }
-    val auth by container.auth.state.collectAsState(initial = null)
-    val settings by container.settings.settings.collectAsState(initial = null)
+    val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val state = auth
     val ready = booted && state is AuthState.SignedIn && state.session.user.disclaimerDisetujui
@@ -144,7 +145,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             }
         }
     )
-    val settings by container.settings.settings.collectAsState(initial = null)
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
 
     // Sinkronkan KB berkala bila terakhir sinkron > 6 jam (Beranda sendiri juga menyinkronkan bila versi_kb naik).
@@ -235,6 +236,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                                 sessionStore = container.screeningStore,
                                 resumeDraftId = null,
                                 onSyncKnowledgeBase = { container.syncKnowledgeBase() },
+                                savedStateHandle = createSavedStateHandle(),
                             )
                         }
                     }
@@ -269,6 +271,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                                 sessionStore = container.screeningStore,
                                 resumeDraftId = draftId,
                                 onSyncKnowledgeBase = { container.syncKnowledgeBase() },
+                                savedStateHandle = createSavedStateHandle(),
                             )
                         }
                     }
@@ -298,7 +301,34 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                 HistoryScreen(
                     vm = vm,
                     onOpen = { nav.navigate("history/$it") },
+                    onOpenLocal = { localId -> nav.navigate("history/local/$localId") },
                     onNewScreening = { nav.navigate("screening/consent") },
+                )
+            }
+
+            composable(
+                "history/local/{localId}",
+                arguments = listOf(navArgument("localId") { type = NavType.StringType }),
+            ) { entry ->
+                val localId = entry.arguments?.getString("localId").orEmpty()
+                val vm: HistoryDetailViewModel = viewModel(
+                    key = "history_local_$localId",
+                    factory = viewModelFactory {
+                        initializer {
+                            HistoryDetailViewModel(
+                                sessionId = 0L,
+                                repository = container.history,
+                                loadKnowledgeBase = { container.knowledgeBase.current() },
+                                localId = localId,
+                            )
+                        }
+                    }
+                )
+                HistoryDetailScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenShareWizard = {},
+                    onDeleted = { nav.popBackStack() },
                 )
             }
 
@@ -319,7 +349,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                         }
                     }
                 )
-                val sharedFlag = entry.savedStateHandle.getStateFlow("share_updated", false).collectAsState()
+                val sharedFlag = entry.savedStateHandle.getStateFlow("share_updated", false).collectAsStateWithLifecycle()
                 LaunchedEffect(sharedFlag.value) {
                     if (sharedFlag.value) {
                         entry.savedStateHandle["share_updated"] = false

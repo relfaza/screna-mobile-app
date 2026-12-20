@@ -41,7 +41,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,7 +110,7 @@ fun EditProfileScreen(
     vm: ProfileViewModel,
     onBack: () -> Unit,
 ) {
-    val auth by container.auth.state.collectAsState(initial = null)
+    val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val user = (auth as? AuthState.SignedIn)?.session?.user ?: return
     val state by vm.uiState.collectAsStateWithLifecycle()
 
@@ -246,8 +245,8 @@ fun NotificationSettingsScreen(
     vm: ProfileViewModel,
     onBack: () -> Unit,
 ) {
-    val auth by container.auth.state.collectAsState(initial = null)
-    val settings by container.settings.settings.collectAsState(initial = null)
+    val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val user = (auth as? AuthState.SignedIn)?.session?.user ?: return
     val s = settings ?: return
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -345,7 +344,7 @@ fun EmergencyContactScreen(
     container: AppContainer,
     onBack: () -> Unit,
 ) {
-    val settings by container.settings.settings.collectAsState(initial = null)
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val s = settings ?: return
     val scope = rememberCoroutineScope()
 
@@ -484,7 +483,7 @@ fun PolicyPrivacyScreen(
     container: AppContainer,
     onBack: () -> Unit,
 ) {
-    val auth by container.auth.state.collectAsState(initial = null)
+    val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val user = (auth as? AuthState.SignedIn)?.session?.user
     var disclaimer by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull() }
