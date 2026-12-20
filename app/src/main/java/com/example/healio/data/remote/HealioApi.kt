@@ -12,6 +12,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -100,10 +101,21 @@ data class ConsentRequest(val disclaimerDisetujui: Boolean, val sumber: String =
 /** Hanya field yang tidak null yang dikirim; field lain tidak diubah server. */
 data class ProfileUpdateRequest(
     val nama: String? = null,
+    val noHp: String? = null,
+    val tanggalLahir: String? = null,
+    val jenisKelamin: String? = null,
     val tahunLahir: Int? = null,
     val kelompokRentanManual: Boolean? = null,
     val pengingatAktif: Boolean? = null,
 )
+
+data class ChangePasswordRequest(
+    val passwordLama: String,
+    val passwordBaru: String,
+    val konfirmasiPassword: String,
+)
+
+data class DeleteAccountRequest(val password: String)
 
 data class SaveScreeningRequest(
     val complaintCategory: String,
@@ -266,6 +278,12 @@ interface HealioApi {
     @PATCH("api/users/me")
     suspend fun updateProfile(@Header("Authorization") auth: String, @Body body: ProfileUpdateRequest): UserProfileDto
 
+    @PATCH("api/users/me/password")
+    suspend fun changePassword(@Header("Authorization") auth: String, @Body body: ChangePasswordRequest): OkResponse
+
+    @HTTP(method = "DELETE", path = "api/users/me", hasBody = true)
+    suspend fun deleteAccount(@Header("Authorization") auth: String, @Body body: DeleteAccountRequest): OkResponse
+
     @POST("api/screenings")
     suspend fun saveScreening(@Header("Authorization") auth: String, @Body body: SaveScreeningRequest): SaveScreeningResponse
 
@@ -281,11 +299,17 @@ interface HealioApi {
     @GET("api/doctors")
     suspend fun doctors(@Header("Authorization") auth: String): List<DoctorDto>
 
+    @GET("api/shares")
+    suspend fun allShares(@Header("Authorization") auth: String): List<ShareInfoDto>
+
     @POST("api/shares")
     suspend fun createShare(@Header("Authorization") auth: String, @Body body: CreateShareRequest): ShareInfoDto
 
     @POST("api/shares/{id}/revoke")
     suspend fun revokeShare(@Header("Authorization") auth: String, @Path("id") id: Long): ShareInfoDto
+
+    @POST("api/shares/revoke-all")
+    suspend fun revokeAllShares(@Header("Authorization") auth: String): OkResponse
 
     companion object {
         fun normalizeBaseUrl(raw: String): String {

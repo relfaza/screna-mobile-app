@@ -62,6 +62,14 @@ import com.example.healio.ui.screening.ScreeningConsentScreen
 import com.example.healio.ui.screening.ScreeningScreen
 import com.example.healio.ui.screening.ScreeningViewModel
 import com.example.healio.ui.settings.AccountScreen
+import com.example.healio.ui.settings.ActiveSharesScreen
+import com.example.healio.ui.settings.ChangePasswordScreen
+import com.example.healio.ui.settings.DeleteAccountScreen
+import com.example.healio.ui.settings.EditProfileScreen
+import com.example.healio.ui.settings.EmergencyContactScreen
+import com.example.healio.ui.settings.NotificationSettingsScreen
+import com.example.healio.ui.settings.PolicyPrivacyScreen
+import com.example.healio.ui.settings.ProfileViewModel
 import com.example.healio.ui.start.InitialDisclaimerScreen
 import com.example.healio.ui.start.OnboardingScreen
 import com.example.healio.ui.start.SplashScreen
@@ -124,6 +132,17 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
 
     val educationVm: EducationViewModel = viewModel(
         factory = viewModelFactory { initializer { EducationViewModel(container.home) } }
+    )
+    val profileVm: ProfileViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                ProfileViewModel(
+                    repository = container.profile,
+                    networkMonitor = container.networkMonitor,
+                    onCancelLocalReminders = { container.reminders.cancelAll() },
+                )
+            }
+        }
     )
     val settings by container.settings.settings.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
@@ -370,7 +389,45 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             }
 
             composable("profile") {
-                AccountScreen(container)
+                AccountScreen(
+                    container = container,
+                    vm = profileVm,
+                    onOpenEditProfile = { nav.navigate("profile/edit") },
+                    onOpenNotificationSettings = { nav.navigate("settings/notifications") },
+                    onOpenChangePassword = { nav.navigate("settings/password") },
+                    onOpenEmergencyContact = { nav.navigate("settings/emergency_contact") },
+                    onOpenActiveShares = { nav.navigate("privacy/shares") },
+                    onOpenPolicy = { nav.navigate("privacy/policy") },
+                    onOpenDeleteAccount = { nav.navigate("privacy/delete_account") },
+                )
+            }
+
+            composable("profile/edit") {
+                EditProfileScreen(container = container, vm = profileVm, onBack = { nav.popBackStack() })
+            }
+
+            composable("settings/notifications") {
+                NotificationSettingsScreen(container = container, vm = profileVm, onBack = { nav.popBackStack() })
+            }
+
+            composable("settings/password") {
+                ChangePasswordScreen(vm = profileVm, onBack = { nav.popBackStack() })
+            }
+
+            composable("settings/emergency_contact") {
+                EmergencyContactScreen(container = container, onBack = { nav.popBackStack() })
+            }
+
+            composable("privacy/shares") {
+                ActiveSharesScreen(vm = profileVm, onBack = { nav.popBackStack() })
+            }
+
+            composable("privacy/policy") {
+                PolicyPrivacyScreen(container = container, onBack = { nav.popBackStack() })
+            }
+
+            composable("privacy/delete_account") {
+                DeleteAccountScreen(vm = profileVm, onBack = { nav.popBackStack() })
             }
         }
     }

@@ -27,6 +27,8 @@ data class Settings(
     /** Kontak darurat keluarga (disimpan lokal untuk tombol Hubungi Keluarga di S5). */
     val emergencyContactName: String? = null,
     val emergencyContactPhone: String? = null,
+    /** Preferensi notifikasi catatan ahli pakar (PRD DataStore). */
+    val expertNoteNotifEnabled: Boolean = true,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -38,6 +40,7 @@ class SettingsRepository(private val context: Context) {
         val initialDisclaimerAt = longPreferencesKey("initial_disclaimer_at")
         val emergencyContactName = stringPreferencesKey("emergency_contact_name")
         val emergencyContactPhone = stringPreferencesKey("emergency_contact_phone")
+        val expertNoteNotifEnabled = booleanPreferencesKey("expert_note_notif_enabled")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -49,6 +52,7 @@ class SettingsRepository(private val context: Context) {
             initialDisclaimerAt = p[Keys.initialDisclaimerAt],
             emergencyContactName = p[Keys.emergencyContactName],
             emergencyContactPhone = p[Keys.emergencyContactPhone],
+            expertNoteNotifEnabled = p[Keys.expertNoteNotifEnabled] ?: true,
         )
     }
 
@@ -74,5 +78,9 @@ class SettingsRepository(private val context: Context) {
             it[Keys.emergencyContactName] = cleanName.ifBlank { "Keluarga" }
             it[Keys.emergencyContactPhone] = cleanPhone
         }
+    }
+
+    suspend fun setExpertNoteNotifEnabled(enabled: Boolean) = context.dataStore.edit {
+        it[Keys.expertNoteNotifEnabled] = enabled
     }
 }
