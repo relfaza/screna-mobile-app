@@ -6,6 +6,12 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+/** Proyeksi ringan untuk mempertahankan cache detail offline saat daftar riwayat disegarkan. */
+data class CachedDetailRef(
+    val serverId: Long,
+    val detailJson: String,
+)
+
 @Dao
 interface ScreeningDao {
     @Query(
@@ -51,11 +57,30 @@ interface ScreeningDao {
     @Query("UPDATE screening_session SET detailJson = :encryptedDetailJson WHERE serverId = :serverId")
     suspend fun updateDetailJson(serverId: Long, encryptedDetailJson: String)
 
+    @Query("SELECT serverId, detailJson FROM screening_session WHERE serverId IS NOT NULL AND detailJson IS NOT NULL")
+    suspend fun getCachedDetails(): List<CachedDetailRef>
+
+    @Query("SELECT localId FROM screening_session WHERE status = 'FINAL' AND syncStatus = 'SYNCED'")
+    suspend fun getSyncedLocalIds(): List<String>
+
     @Query("DELETE FROM screening_session WHERE status = 'DRAFT'")
     suspend fun deleteDrafts()
 
+    @Query("DELETE FROM screening_session WHERE localId = :localId")
+    suspend fun deleteByLocalId(localId: String)
+
     @Query("DELETE FROM screening_session WHERE serverId = :serverId")
     suspend fun deleteByServerId(serverId: Long)
+
+    @Query(
+        "DELETE FROM screening_session " +
+            "WHERE status = 'FINAL' AND syncStatus = 'SYNCED' " +
+            "AND (serverId IS NULL OR serverId NOT IN (:activeServerIds))"
+    )
+    suspend fun deleteSyncedNotIn(activeServerIds: List<Long>)
+
+    @Query("DELETE FROM screening_session WHERE status = 'FINAL' AND syncStatus = 'SYNCED'")
+    suspend fun deleteAllSynced()
 
     @Query("DELETE FROM screening_session")
     suspend fun clearAll()

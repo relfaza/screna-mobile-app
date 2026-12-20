@@ -215,9 +215,13 @@ class OfflineFirstHomeRepository(
                     syncDao.delete(item.clientUuid)
                     val existing = screeningDao.getByLocalId(item.clientUuid)
                     val nowMs = System.currentTimeMillis()
+                    // Gunakan kunci kanonik "server_<id>" agar tidak menduplikasi baris saat GET /screenings berjalan.
+                    if (existing != null && existing.localId != "server_${saved.id}") {
+                        screeningDao.deleteByLocalId(existing.localId)
+                    }
                     screeningDao.upsert(
                         ScreeningSessionEntity(
-                            localId = item.clientUuid,
+                            localId = "server_${saved.id}",
                             serverId = saved.id,
                             status = ScreeningSessionEntity.STATUS_FINAL,
                             syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
@@ -275,7 +279,10 @@ class OfflineFirstHomeRepository(
             val sessionEntity = home.sesiTerakhir?.toSessionEntity()
 
             database.withTransaction {
-                sessionEntity?.let { screeningDao.upsert(it) }
+                sessionEntity?.let { latest ->
+                    val existingDetail = latest.serverId?.let { screeningDao.getByServerId(it)?.detailJson }
+                    screeningDao.upsert(latest.copy(detailJson = existingDetail))
+                }
                 if (notificationEntities.isNotEmpty()) notificationDao.upsertAll(notificationEntities)
                 if (educationEntities.isNotEmpty()) educationDao.upsertAll(educationEntities)
             }
@@ -301,7 +308,25 @@ class OfflineFirstHomeRepository(
         val sessionEntities = sessions.map { it.toSessionEntity() }
 
         database.withTransaction {
-            if (sessionEntities.isNotEmpty()) screeningDao.upsertAll(sessionEntities)
+            val cachedDetails = screeningDao.getCachedDetails().associate { it.serverId to it.detailJson }
+            val mergedSessions = sessionEntities.map { entity ->
+                val detail = entity.serverId?.let { cachedDetails[it] }
+                if (detail != null) entity.copy(detailJson = detail) else entity
+            }
+            if (sessions.isEmpty()) {
+                screeningDao.deleteAllSynced()
+            } else {
+                val activeIds = sessions.map { it.id }
+                if (activeIds.size <= 500) {
+                    screeningDao.deleteSyncedNotIn(activeIds)
+                } else {
+                    val activeLocalIds = activeIds.mapTo(HashSet(activeIds.size)) { "server_$it" }
+                    screeningDao.getSyncedLocalIds().forEach { localId ->
+                        if (localId !in activeLocalIds) screeningDao.deleteByLocalId(localId)
+                    }
+                }
+                screeningDao.upsertAll(mergedSessions)
+            }
             if (educationEntities.isNotEmpty()) educationDao.upsertAll(educationEntities)
         }
         return kbUpdated
