@@ -1,8 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use(::load)
+}
+
+fun propOrDefault(key: String, defaultValue: String): String {
+    val fromLocal = localProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+    val fromGradle = (project.findProperty(key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    return fromLocal ?: fromGradle ?: defaultValue
+}
+
+val releaseServerUrl = propOrDefault("RELEASE_SERVER_URL", "https://CHANGE-ME.example.com/")
+val enableReleaseScreenProtection = propOrDefault("ENABLE_RELEASE_SCREEN_PROTECTION", "true").toBooleanStrictOrNull() ?: true
 
 android {
     namespace = "com.example.healio"
@@ -17,20 +33,29 @@ android {
         versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Server Healio (Elysia). 10.0.2.2 = localhost komputer dari emulator Android.
-        buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:3000/\"")
     }
 
     // Satu sumber kebenaran: basis pengetahuan bawaan dibaca langsung dari folder kb/ di root repositori ini.
     sourceSets {
         getByName("main") {
-            assets.srcDir("../kb")
+            assets.directories.add("../kb")
         }
     }
 
     buildTypes {
+        debug {
+            // Server pengembangan lokal (10.0.2.2 = localhost komputer dari emulator Android).
+            buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:3000/\"")
+            // Bebas screenshot/mirroring di build debug untuk dokumentasi dan demo expo.
+            buildConfigField("boolean", "ENABLE_SCREEN_PROTECTION", "false")
+        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // URL produksi/tunnel HTTPS dikonfigurasi lewat local.properties atau gradle.properties (RELEASE_SERVER_URL).
+            buildConfigField("String", "DEFAULT_SERVER_URL", "\"$releaseServerUrl\"")
+            // Aktif di release; dapat dimatikan lewat ENABLE_RELEASE_SCREEN_PROTECTION=false bila butuh demo/rekam layar.
+            buildConfigField("boolean", "ENABLE_SCREEN_PROTECTION", "$enableReleaseScreenProtection")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -51,6 +76,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

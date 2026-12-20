@@ -50,8 +50,8 @@ class SettingsRepository(private val context: Context) {
             lastSyncMessage = p[Keys.lastSyncMessage],
             onboardingDone = p[Keys.onboardingDone] ?: false,
             initialDisclaimerAt = p[Keys.initialDisclaimerAt],
-            emergencyContactName = p[Keys.emergencyContactName],
-            emergencyContactPhone = p[Keys.emergencyContactPhone],
+            emergencyContactName = SecureCipher.decryptColumn(p[Keys.emergencyContactName]),
+            emergencyContactPhone = SecureCipher.decryptColumn(p[Keys.emergencyContactPhone]),
             expertNoteNotifEnabled = p[Keys.expertNoteNotifEnabled] ?: true,
         )
     }
@@ -75,8 +75,8 @@ class SettingsRepository(private val context: Context) {
             it.remove(Keys.emergencyContactName)
             it.remove(Keys.emergencyContactPhone)
         } else {
-            it[Keys.emergencyContactName] = cleanName.ifBlank { "Keluarga" }
-            it[Keys.emergencyContactPhone] = cleanPhone
+            it[Keys.emergencyContactName] = SecureCipher.encryptColumn(cleanName.ifBlank { "Keluarga" })
+            it[Keys.emergencyContactPhone] = SecureCipher.encryptColumn(cleanPhone)
         }
     }
 

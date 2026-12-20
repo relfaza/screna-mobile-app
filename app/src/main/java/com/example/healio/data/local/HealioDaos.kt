@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ScreeningDao {
-    /** Sesi terakhir (FINAL) untuk kartu Beranda — O(log N) via indeks komposit + LIMIT 1. */
     @Query(
         "SELECT * FROM screening_session " +
             "WHERE status = 'FINAL' " +
@@ -16,7 +15,6 @@ interface ScreeningDao {
     )
     fun observeLatestFinal(): Flow<ScreeningSessionEntity?>
 
-    /** Draf aktif terbaru — O(log N) via indeks komposit + LIMIT 1. */
     @Query(
         "SELECT * FROM screening_session " +
             "WHERE status = 'DRAFT' " +
@@ -34,6 +32,9 @@ interface ScreeningDao {
     @Query("SELECT * FROM screening_session WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: String): ScreeningSessionEntity?
 
+    @Query("SELECT * FROM screening_session WHERE serverId = :serverId LIMIT 1")
+    suspend fun getByServerId(serverId: Long): ScreeningSessionEntity?
+
     @Query(
         "SELECT * FROM screening_session " +
             "WHERE status = 'FINAL' " +
@@ -47,6 +48,9 @@ interface ScreeningDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(sessions: List<ScreeningSessionEntity>)
 
+    @Query("UPDATE screening_session SET detailJson = :encryptedDetailJson WHERE serverId = :serverId")
+    suspend fun updateDetailJson(serverId: Long, encryptedDetailJson: String)
+
     @Query("DELETE FROM screening_session WHERE status = 'DRAFT'")
     suspend fun deleteDrafts()
 
@@ -59,11 +63,18 @@ interface ScreeningDao {
 
 @Dao
 interface SyncDao {
-    /** Ambil batch tertua secara FIFO (O(log N + K)) untuk mencegah lonjakan memori. */
-    @Query("SELECT * FROM pending_sync ORDER BY createdAtEpochMs ASC LIMIT :limit")
-    suspend fun getPendingBatch(limit: Int = 20): List<PendingSyncEntity>
+    /**
+     * Ambil batch tertua yang masih layak retry secara FIFO (O(log N + K)).
+     * Mengecualikan item gagal permanen atau yang melampaui [maxRetries] (mencegah poison pill).
+     */
+    @Query(
+        "SELECT * FROM pending_sync " +
+            "WHERE failedPermanent = 0 AND retryCount < :maxRetries " +
+            "ORDER BY createdAtEpochMs ASC LIMIT :limit"
+    )
+    suspend fun getPendingBatch(limit: Int = 20, maxRetries: Int = 5): List<PendingSyncEntity>
 
-    @Query("SELECT COUNT(*) FROM pending_sync")
+    @Query("SELECT COUNT(*) FROM pending_sync WHERE failedPermanent = 0")
     fun observePendingCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -75,6 +86,13 @@ interface SyncDao {
             "WHERE clientUuid = :clientUuid"
     )
     suspend fun recordFailure(clientUuid: String, error: String)
+
+    @Query(
+        "UPDATE pending_sync " +
+            "SET failedPermanent = 1, lastError = :error " +
+            "WHERE clientUuid = :clientUuid"
+    )
+    suspend fun markPermanentFailure(clientUuid: String, error: String)
 
     @Query("DELETE FROM pending_sync WHERE clientUuid = :clientUuid")
     suspend fun delete(clientUuid: String)

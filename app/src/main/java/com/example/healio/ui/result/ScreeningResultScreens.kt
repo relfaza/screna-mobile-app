@@ -51,8 +51,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,7 +98,9 @@ fun EmergencyResultScreen(
     onExitToHome: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showFamilyDialog by remember { mutableStateOf(false) }
+    var exportingPdf by remember { mutableStateOf(false) }
     var pdfStatus by remember { mutableStateOf<String?>(null) }
 
     val locationPermission = rememberLauncherForActivityResult(
@@ -173,15 +177,20 @@ fun EmergencyResultScreen(
             }
 
             OutlinedButton(
+                enabled = !exportingPdf,
                 onClick = {
-                    val ok = ScreeningPdfExporter.exportAndShare(context, result)
-                    pdfStatus = if (ok) "Ringkasan PDF siap untuk ditunjukkan ke petugas IGD." else "Gagal membuat PDF di perangkat ini."
+                    exportingPdf = true
+                    scope.launch {
+                        val ok = ScreeningPdfExporter.exportAndShare(context, result)
+                        pdfStatus = if (ok) "Ringkasan PDF siap untuk ditunjukkan ke petugas IGD." else "Gagal membuat PDF di perangkat ini."
+                        exportingPdf = false
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Ringkasan Cepat / PDF untuk Petugas IGD")
+                Text(if (exportingPdf) "Membuat PDF…" else "Ringkasan Cepat / PDF untuk Petugas IGD")
             }
 
             pdfStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
@@ -286,9 +295,11 @@ fun TriageResultScreen(
     onExitToHome: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tColor = hexColor(result.triage.colorHex)
     val tBg = hexColor(result.triage.bgHex, Color.White)
     var selectedEduTab by rememberSaveable { mutableIntStateOf(0) }
+    var exportingPdf by remember { mutableStateOf(false) }
     var actionNote by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -426,15 +437,20 @@ fun TriageResultScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
+                enabled = !exportingPdf,
                 onClick = {
-                    val ok = ScreeningPdfExporter.exportAndShare(context, result)
-                    actionNote = if (ok) "Ringkasan PDF berhasil dibuat secara offline." else "Gagal membuat PDF."
+                    exportingPdf = true
+                    scope.launch {
+                        val ok = ScreeningPdfExporter.exportAndShare(context, result)
+                        actionNote = if (ok) "Ringkasan PDF berhasil dibuat secara offline." else "Gagal membuat PDF."
+                        exportingPdf = false
+                    }
                 },
                 modifier = Modifier.weight(1f).height(48.dp),
             ) {
                 Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Unduh PDF")
+                Text(if (exportingPdf) "Membuat…" else "Unduh PDF")
             }
             OutlinedButton(
                 onClick = onRestart,

@@ -40,6 +40,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +79,8 @@ fun ShareWizardScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportingPdf by remember { mutableStateOf(false) }
 
     BackHandler(enabled = state.step in setOf(ShareWizardStep.STEP2_SCOPE_TTL, ShareWizardStep.STEP3_CONSENT)) {
         vm.onEvent(ShareWizardEvent.Back)
@@ -142,12 +149,19 @@ fun ShareWizardScreen(
                 }
                 state.cachedDetailForPdf?.let { detail ->
                     Button(
-                        onClick = { ScreeningPdfExporter.exportSessionDetail(context, detail, kb) },
+                        enabled = !exportingPdf,
+                        onClick = {
+                            exportingPdf = true
+                            scope.launch {
+                                ScreeningPdfExporter.exportSessionDetail(context, detail, kb)
+                                exportingPdf = false
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Unduh Ringkasan PDF (Offline)")
+                        Text(if (exportingPdf) "Membuat PDF…" else "Unduh Ringkasan PDF (Offline)")
                     }
                 }
                 OutlinedButton(

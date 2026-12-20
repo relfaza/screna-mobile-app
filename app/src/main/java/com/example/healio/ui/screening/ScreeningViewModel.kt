@@ -154,6 +154,7 @@ class ScreeningViewModel(
     private val loadSelfProfile: suspend () -> Pair<ScreeningSubject, Boolean>,
     private val sessionStore: ScreeningSessionStore,
     private val resumeDraftId: String? = null,
+    private val onSyncKnowledgeBase: (suspend () -> Unit)? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScreeningUiState())
@@ -467,13 +468,38 @@ class ScreeningViewModel(
                 )
             }.getOrNull()
 
+            val server = outcome?.serverResult
+            // FUNC-02 (K9): bila server menilai ulang dengan KB lebih baru & memberi triase/dugaan berbeda,
+            // hasil server yang otoritatif ditampilkan dan KB perangkat disinkronkan otomatis.
+            val serverChanged = server != null && (
+                server.triageCode != result.triageCode ||
+                    (server.primarySuspected?.code != null && server.primarySuspected.code != result.primarySuspected?.code)
+                )
+            val finalResult = if (serverChanged) result.copy(baseResult = server) else result
+            val finalNotice = if (serverChanged) {
+                "Basis pengetahuan server lebih baru (v${server.kbVersion}) dan memberi tingkat triase/dugaan berbeda. " +
+                    "Hasil di atas sudah diperbarui mengikuti penilaian server — ikuti hasil ini."
+            } else {
+                outcome?.notice
+            }
+
             _uiState.update {
                 it.copy(
                     isCommitting = false,
+                    result = finalResult,
                     savedServerId = outcome?.serverId,
                     syncedOnline = outcome?.syncedOnline ?: false,
-                    syncNotice = outcome?.notice,
+                    syncNotice = finalNotice,
                 )
+            }
+
+            if (server != null && server.kbVersion > result.kbVersion) {
+                runCatching {
+                    onSyncKnowledgeBase?.invoke()
+                    val latestKb = loadKnowledgeBase()
+                    evaluator = HybridScreeningEvaluator(latestKb)
+                    _uiState.update { it.copy(kb = latestKb) }
+                }
             }
         }
     }

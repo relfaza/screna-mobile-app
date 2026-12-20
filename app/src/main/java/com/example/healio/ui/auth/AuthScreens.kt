@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import com.example.healio.AppContainer
+import com.example.healio.BuildConfig
 import com.example.healio.data.remote.ApiException
 import com.example.healio.data.remote.OtpChallengeDto
 import com.example.healio.data.remote.RegisterStartRequest
@@ -198,8 +199,10 @@ private fun LandingScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(24.dp))
-        ServerAddress(container)
+        if (BuildConfig.DEBUG) {
+            Spacer(Modifier.height(24.dp))
+            ServerAddress(container)
+        }
     }
 }
 

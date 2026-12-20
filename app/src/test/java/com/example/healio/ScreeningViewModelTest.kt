@@ -166,4 +166,41 @@ class ScreeningViewModelTest {
         assertEquals(2, s.durationDays)
         assertTrue("G17" in s.answers)
     }
+
+    @Test
+    fun k9ServerReEvaluationOverridesLocalTriageAndTriggersKbSync() = runTest(testDispatcher) {
+        val store = FakeScreeningSessionStore()
+        val serverT2 = kb.triageLevels.first { it.code == "T2" }
+        store.nextServerResult = com.example.healio.domain.model.ScreeningResult(
+            kbVersion = kb.version + 1,
+            triageCode = "T2",
+            triage = serverT2,
+            allTriageFacts = listOf("T2"),
+            hasRedFlag = false,
+            redFlagReasons = emptyList(),
+            triggeredRedFlagSymptoms = emptyList(),
+            unidentified = false,
+            primarySuspected = null,
+            suspectedDiseases = emptyList(),
+            firedRules = emptyList(),
+            contextSummary = com.example.healio.domain.model.ContextSummary(2, false, false),
+        )
+        var syncedKb = false
+        val vm = ScreeningViewModel(
+            loadKnowledgeBase = { kb },
+            loadSelfProfile = { ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P") to false },
+            sessionStore = store,
+            onSyncKnowledgeBase = { syncedKb = true },
+        )
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+        vm.onEvent(ScreeningEvent.AnswerRedFlag(true))
+        vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
+        advanceUntilIdle()
+
+        assertEquals("T2", vm.uiState.value.result?.triageCode)
+        assertTrue(syncedKb)
+        assertNotNull(vm.uiState.value.syncNotice)
+    }
 }
