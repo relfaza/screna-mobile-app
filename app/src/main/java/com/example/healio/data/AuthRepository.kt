@@ -21,6 +21,7 @@ import com.example.healio.data.remote.RefreshRequest
 import com.example.healio.data.remote.RegisterStartRequest
 import com.example.healio.data.remote.ResetPasswordRequest
 import com.example.healio.data.remote.UserProfileDto
+import com.example.healio.data.repository.AuthSessionContract
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -70,7 +71,7 @@ class AuthRepository(
     private val gson: Gson,
     private val client: HealioClient,
     private val settings: SettingsRepository,
-) {
+) : AuthSessionContract {
     private object Keys {
         val access = stringPreferencesKey("access_enc")
         val refresh = stringPreferencesKey("refresh_enc")
@@ -86,7 +87,7 @@ class AuthRepository(
     private val notice = MutableStateFlow<String?>(null)
     private val refreshLock = Mutex()
 
-    val state: Flow<AuthState> = combine(context.authStore.data, notice) { p, message ->
+    override val state: Flow<AuthState> = combine(context.authStore.data, notice) { p, message ->
         readSession(p)?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut(message)
     }.flowOn(Dispatchers.Default)
 
@@ -216,12 +217,18 @@ class AuthRepository(
         storeUser(authed { me(it) })
     }
 
+    /** Memperbarui profil tersimpan dari respons agregat (mis. GET /api/home) dengan tetap menjaga role guard pasien. */
+    suspend fun updateCachedUser(user: UserProfileDto) {
+        if (current() == null) return
+        storeUser(user)
+    }
+
     suspend fun updateProfile(request: ProfileUpdateRequest) {
         storeUser(authed { updateProfile(it, request) })
     }
 
     /** Keluar: token lokal dihapus lebih dulu, lalu refresh token dicabut di server (bila terhubung). */
-    suspend fun signOut(message: String? = null) {
+    override suspend fun signOut(message: String?) {
         val refresh = current()?.refreshToken
         endSession(message)
         if (refresh != null) {

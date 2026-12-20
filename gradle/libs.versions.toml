@@ -1,8 +1,10 @@
 [versions]
 # Disamakan dengan repo screna-mobile-app (commit cded702 Farrel): AGP 9.4.0 dikenal semua
 # Android Studio tim. Jangan melebihi versi AGP yang dikenal Android Studio yang dipakai.
-agp = "9.4.0"
+agp = "9.4.1"
 kotlin = "2.3.20"
+ksp = "2.3.6"
+room = "2.8.4"
 coreKtx = "1.17.0"
 splashscreen = "1.0.1"
 lifecycle = "2.9.4"
@@ -39,6 +41,9 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 
 
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 
 retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
@@ -55,3 +60,4 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

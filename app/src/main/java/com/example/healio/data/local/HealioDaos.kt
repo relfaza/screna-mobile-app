@@ -1,0 +1,117 @@
+package com.example.healio.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ScreeningDao {
+    /** Sesi terakhir (FINAL) untuk kartu Beranda — O(log N) via indeks komposit + LIMIT 1. */
+    @Query(
+        "SELECT * FROM screening_session " +
+            "WHERE status = 'FINAL' " +
+            "ORDER BY updatedAtEpochMs DESC LIMIT 1"
+    )
+    fun observeLatestFinal(): Flow<ScreeningSessionEntity?>
+
+    /** Draf aktif terbaru — O(log N) via indeks komposit + LIMIT 1. */
+    @Query(
+        "SELECT * FROM screening_session " +
+            "WHERE status = 'DRAFT' " +
+            "ORDER BY updatedAtEpochMs DESC LIMIT 1"
+    )
+    fun observeActiveDraft(): Flow<ScreeningSessionEntity?>
+
+    @Query(
+        "SELECT * FROM screening_session " +
+            "WHERE status = 'DRAFT' " +
+            "ORDER BY updatedAtEpochMs DESC LIMIT 1"
+    )
+    suspend fun getActiveDraft(): ScreeningSessionEntity?
+
+    @Query("SELECT * FROM screening_session WHERE localId = :localId LIMIT 1")
+    suspend fun getByLocalId(localId: String): ScreeningSessionEntity?
+
+    @Query(
+        "SELECT * FROM screening_session " +
+            "WHERE status = 'FINAL' " +
+            "ORDER BY updatedAtEpochMs DESC"
+    )
+    fun observeFinalSessions(): Flow<List<ScreeningSessionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(session: ScreeningSessionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(sessions: List<ScreeningSessionEntity>)
+
+    @Query("DELETE FROM screening_session WHERE status = 'DRAFT'")
+    suspend fun deleteDrafts()
+
+    @Query("DELETE FROM screening_session WHERE serverId = :serverId")
+    suspend fun deleteByServerId(serverId: Long)
+
+    @Query("DELETE FROM screening_session")
+    suspend fun clearAll()
+}
+
+@Dao
+interface SyncDao {
+    /** Ambil batch tertua secara FIFO (O(log N + K)) untuk mencegah lonjakan memori. */
+    @Query("SELECT * FROM pending_sync ORDER BY createdAtEpochMs ASC LIMIT :limit")
+    suspend fun getPendingBatch(limit: Int = 20): List<PendingSyncEntity>
+
+    @Query("SELECT COUNT(*) FROM pending_sync")
+    fun observePendingCount(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(item: PendingSyncEntity)
+
+    @Query(
+        "UPDATE pending_sync " +
+            "SET retryCount = retryCount + 1, lastError = :error " +
+            "WHERE clientUuid = :clientUuid"
+    )
+    suspend fun recordFailure(clientUuid: String, error: String)
+
+    @Query("DELETE FROM pending_sync WHERE clientUuid = :clientUuid")
+    suspend fun delete(clientUuid: String)
+
+    @Query("DELETE FROM pending_sync")
+    suspend fun clearAll()
+}
+
+@Dao
+interface NotificationDao {
+    @Query("SELECT * FROM notification ORDER BY createdAtEpochMs DESC")
+    fun observeAll(): Flow<List<NotificationEntity>>
+
+    @Query("SELECT COUNT(*) FROM notification WHERE isRead = 0")
+    fun observeUnreadCount(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<NotificationEntity>)
+
+    @Query("UPDATE notification SET isRead = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
+    @Query("DELETE FROM notification")
+    suspend fun clearAll()
+}
+
+@Dao
+interface EducationDao {
+    @Query("SELECT * FROM education_cache ORDER BY diseaseCode ASC")
+    fun observeAll(): Flow<List<EducationEntity>>
+
+    @Query("SELECT * FROM education_cache WHERE diseaseCode = :diseaseCode LIMIT 1")
+    fun observeByCode(diseaseCode: String): Flow<EducationEntity?>
+
+    @Query("SELECT COUNT(*) FROM education_cache")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<EducationEntity>)
+}
