@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.example.healio.data.AuthRepository
 import com.example.healio.data.NetworkMonitor
 import com.example.healio.data.ScreeningSyncWorker
+import com.example.healio.data.SecureCipher
 import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.local.PendingSyncEntity
 import com.example.healio.data.local.ScreeningSessionEntity
@@ -100,7 +101,7 @@ class RoomScreeningSessionStore(
                 primarySuspectedCode = null,
                 primarySuspectedName = null,
                 kbVersion = 1,
-                draftPayloadJson = gson.toJson(payload),
+                draftPayloadJson = SecureCipher.encryptColumn(gson.toJson(payload)),
                 createdAtIso = payload.consentAtIso,
                 updatedAtEpochMs = nowMs,
                 nextCheckAtIso = null,
@@ -111,7 +112,7 @@ class RoomScreeningSessionStore(
 
     override suspend fun loadDraft(draftId: String): ScreeningDraftPayload? = withContext(Dispatchers.IO) {
         val entity = screeningDao.getByLocalId(draftId) ?: screeningDao.getActiveDraft() ?: return@withContext null
-        val json = entity.draftPayloadJson ?: return@withContext null
+        val json = SecureCipher.decryptColumn(entity.draftPayloadJson) ?: return@withContext null
         runCatching { gson.fromJson(json, ScreeningDraftPayload::class.java) }.getOrNull()
     }
 
@@ -169,7 +170,7 @@ class RoomScreeningSessionStore(
             syncDao.enqueue(
                 PendingSyncEntity(
                     clientUuid = sessionUuid,
-                    payloadJson = gson.toJson(request),
+                    payloadJson = SecureCipher.encryptColumn(gson.toJson(request)),
                     createdAtEpochMs = nowMs,
                 )
             )
@@ -267,6 +268,7 @@ class FakeScreeningSessionStore(
         private set
     var nextCommitServerId: Long? = 100L
     var nextCommitOnline: Boolean = true
+    var nextServerResult: ScreeningResult? = null
 
     override suspend fun saveDraft(payload: ScreeningDraftPayload) {
         saveDraftCalls++
@@ -297,6 +299,7 @@ class FakeScreeningSessionStore(
             localId = sessionUuid,
             serverId = if (nextCommitOnline) nextCommitServerId else null,
             syncedOnline = nextCommitOnline,
+            serverResult = if (nextCommitOnline) nextServerResult else null,
             notice = if (nextCommitOnline) null else "Tersimpan lokal (antrean offline).",
         )
     }

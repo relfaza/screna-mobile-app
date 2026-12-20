@@ -3,7 +3,9 @@ package com.example.healio.data.repository
 import androidx.room.withTransaction
 import com.example.healio.data.AuthRepository
 import com.example.healio.data.KnowledgeBaseRepository
+import com.example.healio.data.SecureCipher
 import com.example.healio.data.SyncResult
+import com.example.healio.data.observability.AppLogger
 import com.example.healio.data.local.EducationEntity
 import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.local.NotificationEntity
@@ -165,7 +167,7 @@ class OfflineFirstHomeRepository(
                 primarySuspectedCode = null,
                 primarySuspectedName = null,
                 kbVersion = kbVersion,
-                draftPayloadJson = draft.payloadJson,
+                draftPayloadJson = draft.payloadJson?.let(SecureCipher::encryptColumn),
                 createdAtIso = nowIso,
                 updatedAtEpochMs = draft.updatedAtEpochMs,
                 nextCheckAtIso = null,
@@ -196,11 +198,13 @@ class OfflineFirstHomeRepository(
         if (batch.isEmpty()) return 0
         var synced = 0
         for (item in batch) {
-            val request = runCatching {
-                gson.fromJson(item.payloadJson, SaveScreeningRequest::class.java)
-            }.getOrNull()
+            val decryptedPayload = SecureCipher.decryptColumn(item.payloadJson)
+            val request = decryptedPayload?.let { raw ->
+                runCatching { gson.fromJson(raw, SaveScreeningRequest::class.java) }.getOrNull()
+            }
             if (request == null) {
-                // Payload rusak tidak mungkin pulih — bersihkan agar antrean tidak macet.
+                // Payload rusak / kunci Keystore hilang — bersihkan agar antrean tidak macet.
+                AppLogger.current.w("HomeRepo", "Payload pending_sync tidak valid, dihapus dari antrean")
                 syncDao.delete(item.clientUuid)
                 continue
             }
@@ -226,6 +230,7 @@ class OfflineFirstHomeRepository(
                             primarySuspectedName = saved.result.primarySuspected?.name,
                             kbVersion = saved.result.kbVersion,
                             draftPayloadJson = null,
+                            detailJson = existing?.detailJson,
                             createdAtIso = existing?.createdAtIso ?: Instant.ofEpochMilli(nowMs).toString(),
                             updatedAtEpochMs = nowMs,
                             nextCheckAtIso = existing?.nextCheckAtIso,
@@ -236,8 +241,14 @@ class OfflineFirstHomeRepository(
                 synced++
             } catch (e: ApiException) {
                 if (e.status == 401) throw e
-                syncDao.recordFailure(item.clientUuid, e.message ?: "Gagal sinkronisasi")
-                if (e.isNetwork) break
+                // REL-02: bedakan galat permanen (400/422) vs transien agar tidak menjadi poison pill.
+                if (e.status == 400 || e.status == 422) {
+                    AppLogger.current.w("HomeRepo", "Pending sync ditolak permanen HTTP ${e.status}")
+                    syncDao.markPermanentFailure(item.clientUuid, e.message ?: "Data ditolak server (${e.status})")
+                } else {
+                    syncDao.recordFailure(item.clientUuid, e.message ?: "Gagal sinkronisasi")
+                    if (e.isNetwork) break
+                }
             }
         }
         return synced
@@ -362,8 +373,8 @@ class OfflineFirstHomeRepository(
         return NotificationEntity(
             id = id,
             type = tipe ?: "SYSTEM",
-            title = judul ?: "Pembaruan Screna",
-            message = pesan.orEmpty(),
+            title = SecureCipher.encryptColumn(judul ?: "Pembaruan Screna"),
+            message = SecureCipher.encryptColumn(pesan.orEmpty()),
             sessionId = sessionId,
             isRead = dibaca ?: false,
             createdAtIso = iso,
@@ -389,7 +400,7 @@ class OfflineFirstHomeRepository(
         localId = localId,
         complaintCategory = complaintCategory,
         updatedAtEpochMs = updatedAtEpochMs,
-        payloadJson = draftPayloadJson,
+        payloadJson = SecureCipher.decryptColumn(draftPayloadJson),
     )
 
     private fun EducationEntity.toEducationItem() = EducationItem(
@@ -406,8 +417,8 @@ class OfflineFirstHomeRepository(
     private fun NotificationEntity.toNotificationItem() = NotificationItem(
         id = id,
         type = type,
-        title = title,
-        message = message,
+        title = SecureCipher.decryptColumn(title) ?: "Pembaruan Screna",
+        message = SecureCipher.decryptColumn(message).orEmpty(),
         sessionId = sessionId,
         isRead = isRead,
         createdAtIso = createdAtIso,

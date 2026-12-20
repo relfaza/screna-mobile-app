@@ -7,10 +7,9 @@ import androidx.room.PrimaryKey
 /**
  * Cache sesi skrining (FINAL) dan draf berjalan (DRAFT) di Room.
  *
- * Indeks komposit:
- * - (status, updatedAtEpochMs): pencarian sesi terakhir & draf aktif O(log N) dengan LIMIT 1.
- * - (serverId) UNIQUE: upsert dari server O(log N) tanpa duplikasi.
- * - (syncStatus, updatedAtEpochMs): pembacaan sesi pending sinkronisasi O(log N).
+ * Keamanan (MASVS-STORAGE-1): kolom PHI sensitif ([draftPayloadJson], [detailJson]) dienkripsi per kolom
+ * menggunakan [com.example.healio.data.SecureCipher] (Android Keystore), sementara kolom metadata/indeks
+ * dibiarkan terindeks agar query O(log N) tetap cepat.
  */
 @Entity(
     tableName = "screening_session",
@@ -35,8 +34,10 @@ data class ScreeningSessionEntity(
     val primarySuspectedCode: String?,
     val primarySuspectedName: String?,
     val kbVersion: Int,
-    /** Payload JSON ringkas khusus status DRAFT untuk resume instan O(1). */
+    /** Payload JSON terenkripsi (enc:v1:...) khusus status DRAFT untuk resume instan O(1). */
     val draftPayloadJson: String?,
+    /** Snapshot JSON detail hasil/jawaban terenkripsi (enc:v1:...) untuk detail offline (v2). */
+    val detailJson: String? = null,
     val createdAtIso: String,
     val updatedAtEpochMs: Long,
     val nextCheckAtIso: String?,
@@ -54,8 +55,8 @@ data class ScreeningSessionEntity(
 
 /**
  * Antrean sinkronisasi sesi skrining offline.
- * Menggunakan [clientUuid] sebagai idempotency key sehingga retry tidak menggandakan data server.
- * Indeks pada [createdAtEpochMs] menjamin pembacaan FIFO O(log N + K).
+ * [payloadJson] dienkripsi per kolom lewat [com.example.healio.data.SecureCipher].
+ * [failedPermanent] mencegah item poison-pill (HTTP 400/422) mengulang tanpa batas (REL-02).
  */
 @Entity(
     tableName = "pending_sync",
@@ -67,11 +68,12 @@ data class PendingSyncEntity(
     val createdAtEpochMs: Long,
     val retryCount: Int = 0,
     val lastError: String? = null,
+    val failedPermanent: Boolean = false,
 )
 
 /**
  * Cache notifikasi pasien (catatan ahli pakar & pengingat cek ulang).
- * Indeks [isRead] mempercepat hitung badge belum dibaca; [createdAtEpochMs] untuk urutan terbaru.
+ * [title] & [message] dienkripsi per kolom lewat [com.example.healio.data.SecureCipher].
  */
 @Entity(
     tableName = "notification",
@@ -93,8 +95,7 @@ data class NotificationEntity(
 )
 
 /**
- * Cache edukasi non-farmakologis 5 gangguan pencernaan (P01–P05), siap offline.
- * Primary key [diseaseCode] memberi akses detail O(log N) / konstan (N = 5).
+ * Cache edukasi non-farmakologis 5 gangguan pencernaan (P01–P05), bersifat publik & siap offline.
  */
 @Entity(tableName = "education_cache")
 data class EducationEntity(
