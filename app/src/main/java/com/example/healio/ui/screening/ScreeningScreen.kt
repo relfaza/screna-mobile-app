@@ -374,7 +374,7 @@ private fun SubjectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
         onClick = {
             val selectedGender = gender
             if (mode == "SELF") vm.onEvent(ScreeningEvent.SelectSelfSubject)
-            else if (familyValid && age != null && selectedGender != null) {
+            else if (age != null && age in 0..120 && selectedGender != null) {
                 vm.onEvent(ScreeningEvent.SelectFamilySubject(age, selectedGender))
             }
         },

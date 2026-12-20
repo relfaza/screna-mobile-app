@@ -234,6 +234,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                                 loadSelfProfile = { container.loadSelfSubjectProfile() },
                                 sessionStore = container.screeningStore,
                                 resumeDraftId = null,
+                                onSyncKnowledgeBase = { container.syncKnowledgeBase() },
                             )
                         }
                     }
@@ -267,6 +268,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                                 loadSelfProfile = { container.loadSelfSubjectProfile() },
                                 sessionStore = container.screeningStore,
                                 resumeDraftId = draftId,
+                                onSyncKnowledgeBase = { container.syncKnowledgeBase() },
                             )
                         }
                     }

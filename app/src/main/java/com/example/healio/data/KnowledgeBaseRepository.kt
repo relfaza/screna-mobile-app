@@ -1,9 +1,13 @@
 package com.example.healio.data
 
 import android.content.Context
+import com.example.healio.data.observability.AppLogger
 import com.example.healio.data.remote.HealioApi
 import com.example.healio.domain.RED_FLAG_CODES
 import com.example.healio.domain.engine.ForwardChainingEngine
+import com.example.healio.domain.engine.HybridScreeningEvaluator
+import com.example.healio.domain.engine.HybridScreeningInput
+import com.example.healio.domain.engine.SymptomAnswer
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningInput
 import com.google.gson.Gson
@@ -75,17 +79,30 @@ class KnowledgeBaseRepository(
             mutex.withLock { cached = kb to ForwardChainingEngine(kb) }
             SyncResult.Updated(local.version, kb.version)
         } catch (e: Exception) {
+            AppLogger.current.w("KbRepo", "Sinkronisasi KB gagal (${e.javaClass.simpleName})")
             SyncResult.Failed("Tidak dapat terhubung ke server (${e.javaClass.simpleName}). Aplikasi tetap memakai basis pengetahuan offline.")
         }
     }
 
     companion object {
-        /** Setiap tanda bahaya tunggal wajib menghasilkan T1 (sensitivitas red flag 100%). */
+        private val ALL_RED_FLAG_CODES = listOf("G17", "G18", "G19", "G20", "G21", "G22")
+
+        /**
+         * Cek keselamatan klinis (K9 + FUNC-01):
+         * Setiap tanda bahaya tunggal G17–G20 wajib T1 pada ForwardChainingEngine v1,
+         * DAN setiap tanda bahaya G17–G22 wajib T1 pada HybridScreeningEvaluator (sensitivitas 100%).
+         */
         fun isSafe(kb: KnowledgeBase): Boolean = runCatching {
-            val engine = ForwardChainingEngine(kb)
-            RED_FLAG_CODES.all { code ->
-                engine.infer(ScreeningInput(mapOf(code to true), 1, false, false)).triageCode == "T1"
+            val legacyEngine = ForwardChainingEngine(kb)
+            val legacySafe = RED_FLAG_CODES.all { code ->
+                legacyEngine.infer(ScreeningInput(mapOf(code to true), 1, false, false)).triageCode == "T1"
             }
+            val hybridEvaluator = HybridScreeningEvaluator(kb)
+            val hybridSafe = ALL_RED_FLAG_CODES.all { code ->
+                val ans = mapOf(code to SymptomAnswer("yes", "Ya", cfUser = 1.0))
+                hybridEvaluator.evaluate(HybridScreeningInput(ans, 1, false, false)).triageCode == "T1"
+            }
+            legacySafe && hybridSafe
         }.getOrDefault(false)
     }
 }

@@ -184,9 +184,16 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         putIfAbsent("G22", ClinicalSupplement.G22_OBSTETRIC)
     }
     private val triageLevels = kb.triageLevels.associateBy { it.code }
+    private val redFlagRules: List<RuleDefinition> = kb.rules
+        .filter { it.type == "RED_FLAG" }
+        .sortedWith(compareBy<RuleDefinition> { it.priority }.thenBy { ruleOrder(it.code) })
     private val diagnosisRules: List<RuleDefinition> = kb.rules
         .filter { it.type == "DIAGNOSIS" }
         .sortedWith(compareBy<RuleDefinition> { it.priority }.thenBy { ruleOrder(it.code) })
+    private val triageRules: List<RuleDefinition> = kb.rules
+        .filter { it.type == "TRIAGE" }
+        .sortedWith(compareBy<RuleDefinition> { it.priority }.thenBy { ruleOrder(it.code) })
+    private val kbRuleCodes: Set<String> = kb.rules.mapTo(HashSet()) { it.code }
 
     fun evaluate(input: HybridScreeningInput): HybridScreeningResult {
         val duration = input.durationDays.coerceIn(0, 365)
@@ -233,37 +240,34 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             }
         }
 
-        // -------------------- 1. RED FLAG (Prioritas 1, deterministik, TANPA CF)
-        val g17 = answers["G17"]?.asBoolean == true
-        val g18 = answers["G18"]?.asBoolean == true
-        if (g17 || g18) {
-            val matched = buildList { if (g17) add("G17"); if (g18) add("G18") }
-            val expl = "Tanda perdarahan saluran cerna atas/bawah merupakan kondisi gawat darurat."
-            triageFacts.add("T1")
-            redFlagReasons.add(RedFlagReason("R01", "Red flag perdarahan", expl, matched))
-            recordTrace("R01", "RED_FLAG", 1, "G17 ∨ G18", "T1", "Gawat Darurat (Perdarahan)", expl, matched)
+        // -------------------- 1. RED FLAG (Prioritas 1, data-driven dari kb.rules + suplemen R02b/R02c bila KB v1)
+        for (rule in redFlagRules) {
+            val matched = evaluateDeterministicRule(
+                rule = rule,
+                answers = answers,
+                activeDiseases = emptySet(),
+                duration = duration,
+                f02 = effectiveVulnerable,
+                f03 = input.hasAlarmSigns,
+                f04 = input.hasDrugRiskFactor,
+                hasRedFlag = redFlagReasons.isNotEmpty(),
+            ) ?: continue
+            val triageTarget = rule.conclusion.ifBlank { "T1" }
+            val label = rule.conclusionLabel ?: "Red flag (${rule.code})"
+            val expl = rule.explanation.orEmpty()
+            triageFacts.add(triageTarget)
+            redFlagReasons.add(RedFlagReason(rule.code, label, expl, matched))
+            recordTrace(rule.code, "RED_FLAG", rule.priority, rule.expression.orEmpty(), triageTarget, label, expl, matched)
         }
 
-        val g19 = answers["G19"]?.asBoolean == true
-        val g20 = answers["G20"]?.asBoolean == true
-        if (g19 || g20) {
-            val matched = buildList { if (g19) add("G19"); if (g20) add("G20") }
-            val expl = "Dehidrasi berat atau tanda abdomen akut memerlukan penanganan IGD segera."
-            triageFacts.add("T1")
-            redFlagReasons.add(RedFlagReason("R02", "Red flag dehidrasi berat / abdomen akut", expl, matched))
-            recordTrace("R02", "RED_FLAG", 1, "G19 ∨ G20", "T1", "Gawat Darurat (Dehidrasi / Abdomen Akut)", expl, matched)
-        }
-
-        val g21 = answers["G21"]?.asBoolean == true
-        if (g21) {
+        if ("R02b" !in kbRuleCodes && answers["G21"]?.asBoolean == true) {
             val expl = "Nyeri dada berat yang menjalar atau disertai sesak/keringat dingin berisiko kegawatdaruratan jantung (kardiak)."
             triageFacts.add("T1")
             redFlagReasons.add(RedFlagReason("R02b", "Red flag kardiak", expl, listOf("G21")))
             recordTrace("R02b", "RED_FLAG", 1, "G21", "T1", "Gawat Darurat (Curiga Kardiak)", expl, listOf("G21"))
         }
 
-        val g22 = answers["G22"]?.asBoolean == true
-        if (g22) {
+        if ("R02c" !in kbRuleCodes && answers["G22"]?.asBoolean == true) {
             val expl = "Nyeri perut bawah hebat disertai curiga kehamilan atau perdarahan jalan lahir berisiko kegawatdaruratan obstetri."
             triageFacts.add("T1")
             redFlagReasons.add(RedFlagReason("R02c", "Red flag obstetri", expl, listOf("G22")))
@@ -299,98 +303,54 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         val activeDiseases = combinedCfByDisease
             .filterValues { it >= CertaintyFactor.THRESHOLD }
 
-        // -------------------- 3. TRIASE DETERMINISTIK (R13–R20, TANPA CF)
-        val hasP01 = "P01" in activeDiseases
-        val hasP02 = "P02" in activeDiseases
-        val hasP03 = "P03" in activeDiseases
-        val hasP04 = "P04" in activeDiseases
-        val hasP05 = "P05" in activeDiseases
-        val hasG11 = answers["G11"]?.asBoolean == true
+        // -------------------- 3. TRIASE DETERMINISTIK (data-driven dari kb.rules + suplemen F04 di R14/R15)
         val f02 = effectiveVulnerable
         val f03 = input.hasAlarmSigns
         val f04 = input.hasDrugRiskFactor
+        val activeDiseaseCodes = activeDiseases.keys
+        val kbHasF04InTriage = triageRules.any { r -> r.premises.orEmpty().any { it.factCode == "F04" } }
 
-        if (hasP05) {
-            triageFacts.add("T1")
+        for (rule in triageRules) {
+            // Bila KB masih v1 (belum memuat F04 pada R14/R15) dan pasien memiliki faktor risiko NSAID (F04),
+            // R15 (T3) tidak boleh aktif dan dieskalasi ke R14 (T2) sesuai Basis Aturan Klinis v1.0 (TC18).
+            if (!kbHasF04InTriage && rule.code == "R15" && f04) continue
+            val matched = evaluateDeterministicRule(
+                rule = rule,
+                answers = answers,
+                activeDiseases = activeDiseaseCodes,
+                duration = duration,
+                f02 = f02,
+                f03 = f03,
+                f04 = f04,
+                hasRedFlag = hasRedFlag,
+            ) ?: continue
+            val triageTarget = rule.conclusion.ifBlank { "T3" }
+            triageFacts.add(triageTarget)
             recordTrace(
-                "R13", "TRIAGE", 2, "P05", "T1", "Gawat Darurat (Curiga Apendisitis)",
-                "Dugaan apendisitis akut adalah kegawatdaruratan bedah yang wajib segera dievaluasi di IGD.",
-                listOf("P05"),
+                code = rule.code,
+                type = "TRIAGE",
+                priority = rule.priority,
+                expression = rule.expression.orEmpty(),
+                conclusion = triageTarget,
+                conclusionLabel = rule.conclusionLabel ?: triageLevels[triageTarget]?.name ?: triageTarget,
+                explanation = rule.explanation.orEmpty(),
+                matchedFacts = matched,
             )
         }
 
-        if (hasP01 || hasP02) {
-            val matchedP = buildList { if (hasP01) add("P01"); if (hasP02) add("P02") }
-            if (duration >= 14 || f02 || f03 || f04) {
-                val reasons = matchedP + buildList {
-                    if (duration >= 14) add("F01")
-                    if (f02) add("F02")
-                    if (f03) add("F03")
-                    if (f04) add("F04")
-                }
-                triageFacts.add("T2")
-                recordTrace(
-                    "R14", "TRIAGE", 4, "(P01 ∨ P02) ∧ (F01 ≥ 14 ∨ F02 ∨ F03 ∨ F04)", "T2", "Perlu Konsultasi Dokter",
-                    "Keluhan asam lambung/maag berlangsung ≥ 14 hari atau disertai faktor risiko/kelompok rentan/NSAID perlu evaluasi dokter.",
-                    reasons,
-                )
-            } else {
-                triageFacts.add("T3")
-                recordTrace(
-                    "R15", "TRIAGE", 5, "(P01 ∨ P02) ∧ F01 < 14 ∧ ¬F02 ∧ ¬F03 ∧ ¬F04", "T3", "Perawatan Mandiri",
-                    "Keluhan ringan < 14 hari tanpa faktor risiko dapat dipantau dengan edukasi non-farmakologis.",
-                    matchedP + listOf("¬F02", "¬F03", "¬F04"),
-                )
+        // Suplemen F04 (NSAID) bila KB masih v1 sehingga R14 di KB belum punya klausa F04 (TC18)
+        if (!kbHasF04InTriage && f04 && ("P01" in activeDiseaseCodes || "P02" in activeDiseaseCodes) && "T2" !in triageFacts) {
+            val matchedP = buildList {
+                if ("P01" in activeDiseaseCodes) add("P01")
+                if ("P02" in activeDiseaseCodes) add("P02")
+                add("F04")
             }
-        }
-
-        if (hasP03) {
-            if (duration >= 3 || hasG11 || f02 || f03) {
-                val reasons = buildList {
-                    add("P03")
-                    if (duration >= 3) add("F01")
-                    if (hasG11) add("G11")
-                    if (f02) add("F02")
-                    if (f03) add("F03")
-                }
-                triageFacts.add("T2")
-                recordTrace(
-                    "R16", "TRIAGE", 4, "P03 ∧ (F01 ≥ 3 ∨ G11 ∨ F02 ∨ F03)", "T2", "Perlu Konsultasi Dokter",
-                    "Diare ≥ 3 hari, disertai demam, atau pada kelompok rentan memerlukan konsultasi dokter.",
-                    reasons,
-                )
-            } else {
-                triageFacts.add("T3")
-                recordTrace(
-                    "R17", "TRIAGE", 5, "P03 ∧ F01 < 3 ∧ ¬G11 ∧ ¬F02 ∧ ¬F03", "T3", "Perawatan Mandiri",
-                    "Diare akut < 3 hari tanpa demam/risiko dapat ditangani dengan hidrasi oral dan pemantauan.",
-                    listOf("P03", "¬G11", "¬F02", "¬F03"),
-                )
-            }
-        }
-
-        if (hasP04) {
-            if (duration >= 21 || f02 || f03) {
-                val reasons = buildList {
-                    add("P04")
-                    if (duration >= 21) add("F01")
-                    if (f02) add("F02")
-                    if (f03) add("F03")
-                }
-                triageFacts.add("T2")
-                recordTrace(
-                    "R18", "TRIAGE", 4, "P04 ∧ (F01 ≥ 21 ∨ F02 ∨ F03)", "T2", "Perlu Konsultasi Dokter",
-                    "Konstipasi ≥ 21 hari atau disertai faktor risiko memerlukan evaluasi dokter.",
-                    reasons,
-                )
-            } else {
-                triageFacts.add("T3")
-                recordTrace(
-                    "R19", "TRIAGE", 5, "P04 ∧ F01 < 21 ∧ ¬F02 ∧ ¬F03", "T3", "Perawatan Mandiri",
-                    "Konstipasi < 21 hari tanpa tanda waspada dapat dimulai dengan perbaikan serat, cairan, dan aktivitas.",
-                    listOf("P04", "¬F02", "¬F03"),
-                )
-            }
+            triageFacts.add("T2")
+            recordTrace(
+                "R14", "TRIAGE", 4, "(P01 ∨ P02) ∧ (F01 ≥ 14 ∨ F02 ∨ F03 ∨ F04)", "T2", "Perlu Konsultasi Dokter",
+                "Keluhan asam lambung/maag disertai faktor risiko obat NSAID (F04) memerlukan evaluasi dokter.",
+                matchedP,
+            )
         }
 
         // R20 (Default — sesuai Basis Aturan v1.0 & TC21: T2 bila F02 ∨ F03, selain itu T3)
@@ -514,6 +474,72 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
     }
 
     private data class DiagnosisEval(val ruleCf: Double, val matchedFacts: List<String>)
+
+    /**
+     * Evaluasi aturan deterministik (RED_FLAG & TRIAGE) langsung dari kb.rules dalam format CNF:
+     * clauseGroup sama = OR, berbeda = AND. Menjamin pembaruan KB dari server langsung berpengaruh (FUNC-01).
+     */
+    private fun evaluateDeterministicRule(
+        rule: RuleDefinition,
+        answers: Map<String, SymptomAnswer>,
+        activeDiseases: Set<String>,
+        duration: Int,
+        f02: Boolean,
+        f03: Boolean,
+        f04: Boolean,
+        hasRedFlag: Boolean,
+    ): List<String>? {
+        val premises = rule.premises.orEmpty()
+        if (premises.isEmpty()) return null
+
+        fun factValue(code: String): Any? = when {
+            code == "F01" -> duration
+            code == "F02" -> f02
+            code == "F03" -> f03
+            code == "F04" -> f04
+            code == "NO_DIAGNOSIS" -> activeDiseases.isEmpty()
+            code == "NO_RED_FLAG" -> !hasRedFlag
+            code.startsWith("P") -> code in activeDiseases
+            code.startsWith("G") -> answers[code]?.asBoolean == true
+            else -> null
+        }
+
+        fun evalPremise(p: RulePremise): Boolean {
+            val actual = factValue(p.factCode)
+            val op = (p.operator ?: "EQ").uppercase()
+            val target = p.value
+            when (op) {
+                "EQ" -> return if (actual is Boolean) actual == target.equals("true", ignoreCase = true)
+                else actual.toString() == target
+                "NEQ" -> return if (actual is Boolean) actual != target.equals("true", ignoreCase = true)
+                else actual.toString() != target
+            }
+            val numActual = when (actual) {
+                is Int -> actual.toDouble()
+                is Boolean -> if (actual) 1.0 else 0.0
+                else -> null
+            } ?: return false
+            val numTarget = target.toDoubleOrNull() ?: return false
+            return when (op) {
+                "GTE" -> numActual >= numTarget
+                "GT" -> numActual > numTarget
+                "LTE" -> numActual <= numTarget
+                "LT" -> numActual < numTarget
+                else -> false
+            }
+        }
+
+        val grouped = premises.groupBy { if (it.clauseGroup == 0) 1 else it.clauseGroup }
+        val matches = grouped.values.all { group -> group.any(::evalPremise) }
+        if (!matches) return null
+
+        return premises.filter(::evalPremise).map { p ->
+            val op = (p.operator ?: "EQ").uppercase()
+            val v = p.value.lowercase()
+            val negated = (op == "EQ" && v == "false") || (op == "NEQ" && v == "true")
+            if (negated) "¬${p.factCode}" else p.factCode
+        }.distinct()
+    }
 
     /**
      * Evaluasi CNF aturan dugaan menggunakan Certainty Factor:
