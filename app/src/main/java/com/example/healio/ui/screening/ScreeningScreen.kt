@@ -651,11 +651,12 @@ private fun AdaptiveSymptomCard(
 
                 is AnswerType.BristolStool -> {
                     Text(
-                        "Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart):",
+                        "Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    answerType.options.forEach { opt ->
+                    answerType.options.forEachIndexed { idx, opt ->
+                        val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
                         val isHard = opt.cfUser >= 1.0
                         Card(
                             onClick = { onSelectOption(opt) },
@@ -663,19 +664,40 @@ private fun AdaptiveSymptomCard(
                             border = BorderStroke(1.dp, if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Surface(
-                                    color = if (isHard) HealioTealLight else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.small,
-                                ) {
+                            Row(
+                                Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                BristolStoolIllustration(typeNumber = typeNum)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            opt.label,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Surface(
+                                            color = if (isHard) HealioTealLight else MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                        ) {
+                                            Text(
+                                                bristolCategoryHint(typeNum),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        opt.label,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        opt.subtitle.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Text(opt.subtitle.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             }
                         }
                     }
