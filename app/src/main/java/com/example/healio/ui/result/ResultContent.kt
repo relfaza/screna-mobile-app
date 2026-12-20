@@ -2,27 +2,24 @@ package com.example.healio.ui.result
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,22 +28,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.healio.R
 import com.example.healio.domain.model.Education
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningResult
 import com.example.healio.domain.model.TriageInfo
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.DangerText
-import com.example.healio.ui.theme.HealioTealLight
+import com.example.healio.ui.components.ScrenaBadgeTone
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaProgressBar
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.theme.ScrenaTheme
+import com.example.healio.ui.theme.triageBadgeColor
 import com.example.healio.ui.theme.triageSurfaceColors
 
 /** Label manusiawi untuk kode fakta pada jejak inferensi (awalan ¬ = premis negatif). */
@@ -75,106 +82,174 @@ fun factLabel(code: String, kb: KnowledgeBase?): String {
 
 @Composable
 fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
-        }
+    ScrenaCard {
+        Text(
+            text = title,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        content()
     }
 }
 
 @Composable
 fun Chip(
     text: String,
-    container: Color = MaterialTheme.colorScheme.surfaceVariant,
-    color: Color = MaterialTheme.colorScheme.onSurface,
+    container: Color = ScrenaTheme.colors.surfaceSubtle,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    Surface(shape = RoundedCornerShape(50), color = container) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = color,
-        )
-    }
+    ScrenaPillBadge(
+        text = text,
+        containerColor = container,
+        contentColor = color,
+    )
 }
 
 /**
- * Kartu ringkasan triase bersama untuk S6 dan S7 (CODE-01), adaptif Dark Mode (UX-01).
+ * Kartu ringkasan triase bersama untuk S6 dan S7 (CODE-01), tenang & adaptif Light/Dark.
  */
 @Composable
 fun TriageSummaryCard(
     triageCode: String,
     triage: TriageInfo,
-    notADiagnosisLabel: String = "Ini bukan diagnosis",
+    notADiagnosisLabel: String = stringResource(R.string.label_not_diagnosis),
     extraActions: (@Composable () -> Unit)? = null,
 ) {
     val (tBg, tColor) = triageSurfaceColors(triageCode, triage.colorHex, triage.bgHex)
-    val badgeBg = when (triageCode) {
-        "T1" -> DangerRed
-        "T2" -> Color(0xFFB26A00)
-        else -> Color(0xFF2E7D32)
-    }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = tBg),
-        border = BorderStroke(2.dp, tColor),
-        modifier = Modifier.fillMaxWidth(),
+    val badgeBg = triageBadgeColor(triageCode)
+
+    ScrenaCard(
+        containerColor = tBg,
+        shadowElevation = 0.dp,
+        radius = ScrenaTheme.radius.heroCard,
+        contentPadding = ScrenaTheme.spacing.lg,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Chip(triageCode, container = badgeBg, color = Color.White)
-                Chip(notADiagnosisLabel)
-            }
-            Text(triage.name, style = MaterialTheme.typography.headlineSmall, color = tColor, fontWeight = FontWeight.Bold)
-            Text("Waktu tindakan: ${triage.timeframe}", fontWeight = FontWeight.SemiBold)
-            Text(triage.recommendation)
-            extraActions?.invoke()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScrenaPillBadge(text = triageCode, containerColor = badgeBg, contentColor = Color.White)
+            ScrenaPillBadge(
+                text = notADiagnosisLabel,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Text(
+            text = triage.name,
+            style = ScrenaTheme.textScale.title1,
+            color = tColor,
+        )
+        Text(
+            text = stringResource(R.string.result_timeframe, triage.timeframe),
+            style = ScrenaTheme.textScale.subheadline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = triage.recommendation,
+            style = ScrenaTheme.textScale.callout,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+        )
+        extraActions?.invoke()
     }
 }
 
 /**
- * Tab Edukasi Non-Farmakologis bersama (Lakukan · Hindari · Ke Dokter) untuk S6 & S7 (CODE-01).
+ * Tab Edukasi Non-Farmakologis bersama (Lakukan · Hindari · Ke Dokter) bergaya segmented pill ala Apple.
  */
 @Composable
 fun EducationTabsCard(
     education: Education?,
-    title: String = "Edukasi Non-Farmakologis",
+    title: String = stringResource(R.string.result_edu_title),
 ) {
     var selectedEduTab by rememberSaveable(title) { mutableIntStateOf(0) }
+    val tabs = listOf(
+        stringResource(R.string.result_edu_tab_do),
+        stringResource(R.string.result_edu_tab_avoid),
+        stringResource(R.string.result_edu_tab_doctor),
+    )
+
     SectionCard(title) {
-        val tabs = listOf("Lakukan", "Hindari", "Ke Dokter")
-        PrimaryTabRow(selectedTabIndex = selectedEduTab) {
-            tabs.forEachIndexed { i, label ->
-                Tab(selected = selectedEduTab == i, onClick = { selectedEduTab = i }, text = { Text(label) })
-            }
-        }
+        ScrenaSegmentedTabs(
+            tabs = tabs,
+            selectedIndex = selectedEduTab,
+            onSelect = { selectedEduTab = it },
+        )
         val bullets = when (selectedEduTab) {
             0 -> education?.doList ?: listOf(
-                "Istirahat cukup dan jaga asupan cairan (air putih hangat / oralit bila diare).",
-                "Konsumsi makanan lunak dalam porsi kecil tetapi teratur.",
-                "Catat perkembangan gejala selama 24–48 jam ke depan.",
+                stringResource(R.string.result_edu_default_do_1),
+                stringResource(R.string.result_edu_default_do_2),
+                stringResource(R.string.result_edu_default_do_3),
             )
             1 -> education?.avoidList ?: listOf(
-                "Hindari makanan terlalu pedas, asam, berlemak tinggi, dan minuman berkafein.",
-                "Jangan mengonsumsi obat antinyeri NSAID atau pencahar tanpa anjuran dokter.",
+                stringResource(R.string.result_edu_default_avoid_1),
+                stringResource(R.string.result_edu_default_avoid_2),
             )
             else -> education?.seeDoctorList ?: listOf(
-                "Muncul tanda bahaya: muntah darah, BAB hitam, nyeri perut hebat, atau demam tinggi.",
-                "Keluhan tidak membaik dalam 48–72 jam atau justru memburuk.",
+                stringResource(R.string.result_edu_default_doctor_1),
+                stringResource(R.string.result_edu_default_doctor_2),
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-            bullets.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            modifier = Modifier.padding(top = ScrenaTheme.spacing.xxs),
+        ) {
+            bullets.forEach {
+                Text(
+                    text = "•  $it",
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
 
-/** Item jejak aturan tunggal untuk panel "Mengapa hasil ini?" bersama di S5, S6, dan S7 (CODE-01). */
+/** Segmented control pill halus ala Apple untuk 2–3 tab edukasi. */
+@Composable
+fun ScrenaSegmentedTabs(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = ScrenaTheme.colors.surfaceSubtle,
+        shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEachIndexed { i, label ->
+                val active = i == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .clip(RoundedCornerShape(ScrenaTheme.radius.xs + 2.dp))
+                        .background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .semantics { selected = active }
+                        .clickable(role = Role.Tab) { onSelect(i) }
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = ScrenaTheme.textScale.caption1,
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Item jejak aturan tunggal untuk panel "Mengapa hasil ini?" bersama di S5, S6, dan S7. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RuleTraceItem(
@@ -187,27 +262,51 @@ fun RuleTraceItem(
     kb: KnowledgeBase?,
     cfResult: Double? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("$step.", fontWeight = FontWeight.Bold)
-            Chip(code)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs + 2.dp),
+        modifier = Modifier.padding(top = ScrenaTheme.spacing.xs),
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("$step.", style = ScrenaTheme.textScale.subheadline)
+            ScrenaPillBadge(text = code, tone = ScrenaBadgeTone.NEUTRAL)
             cfResult?.let {
-                Chip("CF ${(it * 100).toInt()}%", container = HealioTealLight, color = MaterialTheme.colorScheme.primary)
+                ScrenaPillBadge(
+                    text = stringResource(R.string.result_cf_badge, (it * 100).toInt()),
+                    tone = ScrenaBadgeTone.CYAN,
+                )
             }
+            Surface(
+                color = ScrenaTheme.colors.cyanTint,
+                shape = RoundedCornerShape(ScrenaTheme.radius.xs),
+            ) {
+                Text(
+                    text = expression,
+                    style = ScrenaTheme.textScale.mono,
+                    color = ScrenaTheme.colors.onCyanTint,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                )
+            }
+        }
+        Text(
+            text = "→ $conclusionLabel",
+            style = ScrenaTheme.textScale.subheadline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (explanation.isNotBlank()) {
             Text(
-                expression,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                text = explanation,
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text("→ $conclusionLabel", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        if (explanation.isNotBlank()) {
-            Text(explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         if (matchedFacts.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 matchedFacts.forEach { Chip(factLabel(it, kb)) }
             }
         }
@@ -216,8 +315,14 @@ fun RuleTraceItem(
 
 @Composable
 private fun Bullets(items: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs + 2.dp)) {
+        items.forEach {
+            Text(
+                text = "•  $it",
+                style = ScrenaTheme.textScale.callout,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
@@ -225,21 +330,28 @@ private fun Bullets(items: List<String>) {
 @Composable
 fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<String, Boolean>? = null) {
     val context = LocalContext.current
+    val yesLabel = stringResource(R.string.screening_answer_yes)
+    val noLabel = stringResource(R.string.screening_answer_no)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        // Tingkat triase bersama (adaptif Dark Mode)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
         TriageSummaryCard(
             triageCode = result.triageCode,
             triage = result.triage,
             notADiagnosisLabel = result.notADiagnosisLabel,
             extraActions = if (result.triageCode == "T1") {
                 {
-                    Button(
+                    ScrenaDestructiveButton(
+                        text = stringResource(R.string.action_call_119),
+                        solid = true,
+                        leadingIcon = Icons.Outlined.Call,
                         onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119"))) } },
-                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Hubungi 119") }
-                    OutlinedButton(
+                    )
+                    ScrenaSecondaryButton(
+                        text = stringResource(R.string.action_find_er),
+                        leadingIcon = Icons.Outlined.LocalHospital,
                         onClick = {
                             runCatching {
                                 context.startActivity(
@@ -249,8 +361,7 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Cari IGD terdekat") }
+                    )
                 }
             } else {
                 null
@@ -258,61 +369,88 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
         )
 
         if (result.hasRedFlag) {
-            Surface(color = DangerBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Tanda bahaya terdeteksi", fontWeight = FontWeight.Bold, color = DangerText)
-                    result.triggeredRedFlagSymptoms.forEach { Text("•  ${it.label}", color = DangerText) }
-                    result.redFlagReasons.forEach { Text(it.explanation, style = MaterialTheme.typography.bodySmall, color = DangerText) }
-                }
-            }
+            val rfLines = buildString {
+                result.triggeredRedFlagSymptoms.forEach { appendLine("•  ${it.label}") }
+                result.redFlagReasons.forEach { appendLine(it.explanation) }
+            }.trim()
+            ScrenaBanner(
+                title = stringResource(R.string.result_red_flag_detected),
+                message = rfLines,
+                tone = ScrenaBannerTone.DANGER,
+            )
         }
 
         result.triage.dontList?.takeIf { it.isNotEmpty() }?.let {
-            SectionCard("Yang tidak boleh dilakukan") { Bullets(it) }
+            SectionCard(stringResource(R.string.result_dont_title)) { Bullets(it) }
         }
 
-        SectionCard("Kemungkinan kondisi yang sesuai") {
+        SectionCard(stringResource(R.string.result_suspected_title)) {
             if (result.suspectedDiseases.isEmpty()) {
                 Text(
-                    if (result.hasRedFlag) "Penilaian kondisi dihentikan karena tanda bahaya diprioritaskan. Utamakan pertolongan medis segera."
-                    else "Kombinasi gejala tidak mengarah spesifik pada 5 kondisi dalam cakupan skrining Screna. Pantau gejala dan konsultasikan ke dokter bila menetap atau memburuk.",
+                    text = stringResource(
+                        if (result.hasRedFlag) R.string.result_suspected_empty_rf
+                        else R.string.result_suspected_empty_r20
+                    ),
+                    style = ScrenaTheme.textScale.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             result.suspectedDiseases.forEachIndexed { i, d ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = if (i > 0) 8.dp else 0.dp)) {
-                    Text((if (i == 0) "Dugaan utama: " else "") + d.name, fontWeight = FontWeight.Bold)
-                    Text("${d.matchPercentage}% gejala khas cocok", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    LinearProgressIndicator(progress = { d.matchPercentage / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text(d.shortDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                    modifier = Modifier.padding(top = if (i > 0) ScrenaTheme.spacing.xs else 0.dp),
+                ) {
+                    Text(
+                        text = if (i == 0) stringResource(R.string.result_suspected_primary_prefix, d.name) else d.name,
+                        style = ScrenaTheme.textScale.headline,
+                    )
+                    Text(
+                        text = stringResource(R.string.result_suspected_match_pct, d.matchPercentage),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    ScrenaProgressBar(progress = d.matchPercentage / 100f)
+                    Text(
+                        text = d.shortDescription,
+                        style = ScrenaTheme.textScale.footnote,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         d.matchedSymptoms.forEach { Chip(it.label) }
                     }
                 }
             }
         }
 
-        // Edukasi non-farmakologis memakai komponen tab bersama yang konsisten dengan S6
         if (result.triageCode != "T1") {
             EducationTabsCard(
                 education = result.primarySuspected?.education,
-                title = "Edukasi Non-Farmakologis",
+                title = stringResource(R.string.result_edu_title),
             )
         }
 
-        SectionCard("Konteks yang dipertimbangkan") {
+        SectionCard(stringResource(R.string.result_context_title)) {
             val c = result.contextSummary
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Durasi: ${if (c.durationDays <= 0) "< 1 hari" else "${c.durationDays} hari"}")
-                Chip("Kelompok rentan: ${if (c.isVulnerable) "Ya" else "Tidak"}")
-                Chip("Tanda waspada: ${if (c.hasAlarmSigns) "Ya" else "Tidak"}")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Chip(
+                    if (c.durationDays <= 0) stringResource(R.string.result_context_duration_lt1)
+                    else stringResource(R.string.result_context_duration_days, c.durationDays)
+                )
+                Chip(stringResource(R.string.result_context_vulnerable, if (c.isVulnerable) yesLabel else noLabel))
+                Chip(stringResource(R.string.result_context_alarm, if (c.hasAlarmSigns) yesLabel else noLabel))
             }
         }
 
-        SectionCard("Mengapa hasilnya seperti ini?") {
+        SectionCard(stringResource(R.string.result_why_title)) {
             Text(
-                "Screna memakai sistem pakar berbasis aturan (forward chaining). Aturan yang terpenuhi secara berurutan:",
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.result_why_intro_fc),
+                style = ScrenaTheme.textScale.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             result.firedRules.forEach { f ->
@@ -329,21 +467,28 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
         }
 
         answers?.takeIf { it.isNotEmpty() }?.let { a ->
-            SectionCard("Jawaban skrining") {
+            SectionCard(stringResource(R.string.result_answers_title)) {
                 a.toSortedMap().forEach { (code, value) ->
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(code, fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp))
-                        Text(factLabel(code, kb), modifier = Modifier.weight(1f))
-                        Text(if (value) "Ya" else "Tidak", fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(code, style = ScrenaTheme.textScale.caption1, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(44.dp))
+                        Text(factLabel(code, kb), style = ScrenaTheme.textScale.footnote, modifier = Modifier.weight(1f))
+                        Text(
+                            text = if (value) yesLabel else noLabel,
+                            style = ScrenaTheme.textScale.subheadline,
+                            color = if (value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
         }
 
         Text(
-            "Basis pengetahuan v${result.kbVersion} · Hasil ini adalah skrining awal, bukan diagnosis medis.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(R.string.result_kb_footer, result.kbVersion),
+            style = ScrenaTheme.textScale.caption1,
+            color = ScrenaTheme.colors.textTertiary,
         )
     }
 }

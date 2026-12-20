@@ -18,31 +18,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ContactPhone
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ContactPhone
+import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,38 +44,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.example.healio.R
 import com.example.healio.domain.engine.AnswerExplanationItem
 import com.example.healio.domain.engine.HybridRuleTrace
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.model.KnowledgeBase
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.DangerText
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.components.ScrenaBadgeTone
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaProgressBar
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaTextField
+import com.example.healio.ui.theme.ScrenaTheme
+import kotlinx.coroutines.launch
 
 /**
  * S5 — Layar Peringatan Gawat Darurat (T1: Red Flag atau Curiga P05 Apendisitis).
- * Sesuai K7 & PRD F-5:
- * - Header merah penuh #C62828
- * - Alasan red flag + dugaan beserta skor keyakinan CF
- * - Bagian "Jawaban Anda" dengan sorotan jawaban penentu
- * - Larangan tindakan (TANPA perawatan mandiri)
- * - Aksi cepat: Hubungi 119, Cari IGD, Hubungi Keluarga, Ringkasan Cepat / PDF.
+ * K7 & PRD F-5 tetap dipertahankan 100%.
  */
 @Composable
 fun EmergencyResultScreen(
@@ -99,6 +94,9 @@ fun EmergencyResultScreen(
     var exportingPdf by remember { mutableStateOf(false) }
     var pdfStatus by remember { mutableStateOf<String?>(null) }
 
+    val pdfSuccessMsg = stringResource(R.string.s5_pdf_success)
+    val pdfFailedMsg = stringResource(R.string.s5_pdf_failed)
+
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
@@ -106,57 +104,86 @@ fun EmergencyResultScreen(
     }
 
     Column(
-        Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .semantics { liveRegion = LiveRegionMode.Assertive },
     ) {
-        // Banner merah penuh S5
-        Surface(color = DangerRed, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = Color.White)
-                    Chip("T1 · GAWAT DARURAT", container = Color.White, color = DangerRed)
+        // Header merah darurat tegas dengan sudut bawah lembut
+        Surface(
+            color = ScrenaTheme.colors.dangerSolid,
+            shape = RoundedCornerShape(
+                bottomStart = ScrenaTheme.radius.heroCard,
+                bottomEnd = ScrenaTheme.radius.heroCard,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = ScrenaTheme.spacing.screenHorizontal,
+                    vertical = ScrenaTheme.spacing.xl,
+                ),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                    )
+                    ScrenaPillBadge(
+                        text = stringResource(R.string.s5_badge_emergency),
+                        containerColor = Color.White,
+                        contentColor = ScrenaTheme.colors.dangerSolid,
+                    )
                 }
                 Text(
-                    "Kondisi Anda Memerlukan Pertolongan Segera",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = stringResource(R.string.s5_headline),
+                    style = ScrenaTheme.textScale.title1,
                     color = Color.White,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    result.triage.recommendation,
-                    color = Color.White.copy(alpha = 0.95f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = result.triage.recommendation,
+                    style = ScrenaTheme.textScale.callout,
+                    color = Color.White.copy(alpha = 0.92f),
                 )
             }
         }
 
         Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.lg,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
-            // Aksi Cepat S5 (prioritas paling atas agar langsung terjangkau)
-            Button(
+            // Aksi Cepat S5
+            ScrenaDestructiveButton(
+                text = stringResource(R.string.s5_call_119_local),
+                solid = true,
+                leadingIcon = Icons.Outlined.Call,
+                height = 56.dp,
                 onClick = { dialNumber(context, "119") },
-                colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Icon(Icons.Filled.Call, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Hubungi 119 Sekarang (100% Lokal)", fontWeight = FontWeight.Bold)
-            }
+            )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ScrenaSecondaryButton(
+                    text = stringResource(R.string.s5_find_er),
+                    leadingIcon = Icons.Outlined.LocalHospital,
                     onClick = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                ) {
-                    Icon(Icons.Filled.LocalHospital, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Cari IGD")
-                }
-                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                )
+                ScrenaSecondaryButton(
+                    text = emergencyContactName?.take(12) ?: stringResource(R.string.s5_family_default),
+                    leadingIcon = Icons.Outlined.ContactPhone,
                     onClick = {
                         if (!emergencyContactPhone.isNullOrBlank()) {
                             dialNumber(context, emergencyContactPhone)
@@ -164,96 +191,100 @@ fun EmergencyResultScreen(
                             showFamilyDialog = true
                         }
                     },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                ) {
-                    Icon(Icons.Filled.ContactPhone, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(emergencyContactName?.take(12) ?: "Keluarga")
-                }
+                    modifier = Modifier.weight(1f),
+                )
             }
 
-            OutlinedButton(
-                enabled = !exportingPdf,
+            ScrenaSecondaryButton(
+                text = stringResource(if (exportingPdf) R.string.s5_pdf_generating else R.string.s5_pdf_btn),
+                loading = exportingPdf,
+                leadingIcon = Icons.Outlined.PictureAsPdf,
                 onClick = {
                     exportingPdf = true
                     scope.launch {
                         val ok = ScreeningPdfExporter.exportAndShare(context, result)
-                        pdfStatus = if (ok) "Ringkasan PDF siap untuk ditunjukkan ke petugas IGD." else "Gagal membuat PDF di perangkat ini."
+                        pdfStatus = if (ok) pdfSuccessMsg else pdfFailedMsg
                         exportingPdf = false
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (exportingPdf) "Membuat PDF…" else "Ringkasan Cepat / PDF untuk Petugas IGD")
-            }
-
-            pdfStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-            syncNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-
-            // Alasan Red Flag
-            if (result.hasRedFlag) {
-                Surface(color = DangerBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Tanda Bahaya yang Anda Laporkan", fontWeight = FontWeight.Bold, color = DangerText)
-                        result.triggeredRedFlagSymptoms.forEach {
-                            Text("•  Anda menjawab Ya pada: ${it.label}", color = DangerText, fontWeight = FontWeight.SemiBold)
-                        }
-                        result.redFlagReasons.forEach {
-                            Text(it.explanation, style = MaterialTheme.typography.bodySmall, color = DangerText)
-                        }
-                    }
-                }
-            }
-
-            // Dugaan + Skor CF (K7: tetap ditampilkan di S5 bila ada)
-            if (result.suspectedWithCf.isNotEmpty()) {
-                SectionCard("Dugaan Kondisi (Bukan Diagnosis)") {
-                    result.suspectedWithCf.forEachIndexed { idx, match ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = if (idx > 0) 8.dp else 0.dp)) {
-                            Text(
-                                (if (idx == 0) "Curiga utama: " else "Gejala penyerta: ") +
-                                    "${match.name} (keyakinan ${match.cfPercent}%)",
-                                fontWeight = FontWeight.Bold,
-                                color = if (match.code == "P05") DangerText else MaterialTheme.colorScheme.onSurface,
-                            )
-                            LinearProgressIndicator(
-                                progress = { match.cfScore.toFloat().coerceIn(0f, 1f) },
-                                color = if (match.code == "P05") DangerText else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(match.shortDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-
-            // Larangan Tindakan (TANPA perawatan mandiri)
-            val donts = result.triage.dontList?.takeIf { it.isNotEmpty() } ?: listOf(
-                "Jangan menunda keberangkatan ke IGD atau menunggu gejala reda sendiri.",
-                "Jangan makan atau minum bila dicurigai radang usus buntu (apendisitis).",
-                "Jangan minum obat pencahar atau antinyeri tanpa arahan tenaga medis.",
             )
-            SectionCard("Larangan Tindakan (Tanpa Perawatan Mandiri)") {
-                donts.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, color = DangerText) }
+
+            pdfStatus?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.INFO) }
+            syncNotice?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
+
+            if (result.hasRedFlag) {
+                val rfBody = buildString {
+                    result.triggeredRedFlagSymptoms.forEach {
+                        appendLine("•  " + it.label)
+                    }
+                    result.redFlagReasons.forEach { appendLine(it.explanation) }
+                }.trim()
+                ScrenaBanner(
+                    title = stringResource(R.string.s5_rf_reported_title),
+                    message = rfBody,
+                    tone = ScrenaBannerTone.DANGER,
+                )
             }
 
-            // Bagian "Jawaban Anda" (K7)
-            YourAnswersCard(result.answerExplanations)
+            if (result.suspectedWithCf.isNotEmpty()) {
+                SectionCard(stringResource(R.string.s5_suspected_title)) {
+                    result.suspectedWithCf.forEachIndexed { idx, match ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                            modifier = Modifier.padding(top = if (idx > 0) ScrenaTheme.spacing.xs else 0.dp),
+                        ) {
+                            Text(
+                                text = if (idx == 0) {
+                                    stringResource(R.string.s5_suspected_primary, match.name, match.cfPercent)
+                                } else {
+                                    stringResource(R.string.s5_suspected_secondary, match.name, match.cfPercent)
+                                },
+                                style = ScrenaTheme.textScale.headline,
+                                color = if (match.code == "P05") ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurface,
+                            )
+                            ScrenaProgressBar(
+                                progress = match.cfScore.toFloat().coerceIn(0f, 1f),
+                                color = if (match.code == "P05") ScrenaTheme.colors.dangerSolid else MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = match.shortDescription,
+                                style = ScrenaTheme.textScale.footnote,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
 
-            // Panel "Mengapa hasil ini?"
+            val donts = result.triage.dontList?.takeIf { it.isNotEmpty() } ?: listOf(
+                stringResource(R.string.s5_dont_default_1),
+                stringResource(R.string.s5_dont_default_2),
+                stringResource(R.string.s5_dont_default_3),
+            )
+            SectionCard(stringResource(R.string.s5_dont_title)) {
+                donts.forEach {
+                    Text(
+                        text = "•  $it",
+                        style = ScrenaTheme.textScale.callout,
+                        color = ScrenaTheme.colors.dangerFg,
+                    )
+                }
+            }
+
+            YourAnswersCard(result.answerExplanations)
             WhyThisResultCard(result.ruleTraces, kb)
 
             Text(
-                "Hasil skrining ini BUKAN diagnosis medis dan tidak memuat rekomendasi obat. Segera cari pertolongan medis darurat.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.s5_disclaimer_footer),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
             )
 
-            TextButton(onClick = onExitToHome, modifier = Modifier.fillMaxWidth()) {
-                Text("Kembali ke Beranda")
-            }
+            ScrenaTertiaryButton(
+                text = stringResource(R.string.s6_back_home),
+                onClick = onExitToHome,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
@@ -271,12 +302,6 @@ fun EmergencyResultScreen(
 
 /**
  * S6 — Halaman Hasil Triase & Edukasi (T2 Perlu Konsultasi Dokter / T3 Perawatan Mandiri / R20).
- * Sesuai K7 & PRD F-6:
- * - Kartu warna triase + batas waktu
- * - Peringkat dugaan + skor CF (≥ 20%) + label "Ini bukan diagnosis"
- * - Tab Edukasi Non-Farmakologis (Lakukan · Hindari · Segera ke Dokter/IGD)
- * - Panel "Mengapa hasil ini?" & bagian "Jawaban Anda"
- * - Aksi: Bagikan ke Dokter, Unduh PDF, Skrining Ulang, Kembali ke Beranda.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -297,7 +322,11 @@ fun TriageResultScreen(
     var exportingPdf by remember { mutableStateOf(false) }
     var actionNote by remember { mutableStateOf<String?>(null) }
 
-    // UX-02: Permintaan izin POST_NOTIFICATIONS kontekstual saat pengingat T2 (12 jam) / T3 (24 jam) dijadwalkan.
+    val notifGrantedMsg = stringResource(R.string.s6_notif_granted)
+    val shareOfflineMsg = stringResource(R.string.s6_share_offline_note)
+    val pdfOkMsg = stringResource(R.string.s6_pdf_ok)
+    val pdfFailMsg = stringResource(R.string.s6_pdf_fail)
+
     var needsNotifPermission by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT >= 33 &&
@@ -308,108 +337,104 @@ fun TriageResultScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         needsNotifPermission = false
-        if (granted) actionNote = "Pengingat cek ulang aktif. Screna akan mengingatkan Anda memantau gejala."
+        if (granted) actionNote = notifGrantedMsg
     }
 
     Column(
-        Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.lg,
+            )
             .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
     ) {
         Text(
-            "Hasil Skrining",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            text = stringResource(R.string.result_title),
+            style = ScrenaTheme.textScale.largeTitle,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
 
-        // Kartu warna triase bersama (adaptif Dark Mode)
         TriageSummaryCard(
             triageCode = result.triageCode,
             triage = result.triage,
         )
 
         if (needsNotifPermission) {
-            Surface(color = HealioTealLight, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Aktifkan pengingat cek ulang?", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            "Izinkan notifikasi agar Screna mengingatkan Anda memantau gejala dalam ${if (result.triageCode == "T2") "12" else "24"} jam.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            ScrenaBanner(
+                title = stringResource(R.string.s6_notif_title),
+                message = stringResource(R.string.s6_notif_body, if (result.triageCode == "T2") "12" else "24"),
+                tone = ScrenaBannerTone.INFO,
+                icon = Icons.Outlined.NotificationsActive,
+                actionLabel = stringResource(R.string.s6_notif_allow),
+                onAction = {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                    TextButton(onClick = { needsNotifPermission = false }) { Text("Nanti") }
-                    TextButton(
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= 33) {
-                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                    ) { Text("Izinkan") }
-                }
-            }
+                },
+            )
         }
 
-        // Status sinkronisasi (FUNC-04: tombol Sinkronkan saat offline/pending agar bisa lanjut berbagi ke dokter)
-        Surface(color = if (syncedOnline) HealioTealLight else WarnBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    syncNotice ?: if (syncedOnline) "Hasil otomatis tersimpan & tersinkron ke riwayat akun Anda."
-                    else "Hasil tersimpan di perangkat dan akan disinkronkan saat online.",
-                    color = if (syncedOnline) MaterialTheme.colorScheme.primary else WarnText,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!syncedOnline && onRetrySync != null) {
-                    TextButton(
-                        enabled = !isSyncing,
-                        onClick = onRetrySync,
-                    ) {
-                        Text(if (isSyncing) "Menyinkronkan…" else "Sinkronkan")
-                    }
-                }
-            }
-        }
+        ScrenaBanner(
+            message = syncNotice ?: stringResource(
+                if (syncedOnline) R.string.s6_sync_ok_default else R.string.s6_sync_offline_default
+            ),
+            tone = if (syncedOnline) ScrenaBannerTone.SUCCESS else ScrenaBannerTone.WARNING,
+            actionLabel = if (!syncedOnline && onRetrySync != null) {
+                stringResource(if (isSyncing) R.string.s6_syncing else R.string.action_sync)
+            } else {
+                null
+            },
+            onAction = onRetrySync,
+            actionEnabled = !isSyncing,
+        )
 
-        // Peringkat dugaan + skor CF
-        SectionCard("Peringkat Dugaan (Certainty Factor)") {
+        SectionCard(stringResource(R.string.s6_ranking_title)) {
             if (result.suspectedWithCf.isEmpty()) {
                 Text(
-                    "Kombinasi gejala Anda tidak mengarah spesifik ke 5 kondisi dalam cakupan Screna (R20). " +
-                        "Ikuti pemantauan umum dan konsultasikan ke dokter bila keluhan menetap atau memburuk.",
+                    text = stringResource(R.string.s6_ranking_empty),
+                    style = ScrenaTheme.textScale.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 result.suspectedWithCf.forEachIndexed { idx, match ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = if (idx > 0) 10.dp else 0.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                        modifier = Modifier.padding(top = if (idx > 0) ScrenaTheme.spacing.sm else 0.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                (if (idx == 0) "Dugaan utama: " else "${idx + 1}. ") + match.name,
-                                fontWeight = FontWeight.Bold,
+                                text = if (idx == 0) {
+                                    stringResource(R.string.result_suspected_primary_prefix, match.name)
+                                } else {
+                                    "${idx + 1}. ${match.name}"
+                                },
+                                style = ScrenaTheme.textScale.headline,
                                 modifier = Modifier.weight(1f),
                             )
-                            Chip("Keyakinan ${match.cfPercent}%", container = HealioTealLight, color = MaterialTheme.colorScheme.primary)
+                            ScrenaPillBadge(
+                                text = stringResource(R.string.result_confidence_badge, match.cfPercent),
+                                tone = ScrenaBadgeTone.CYAN,
+                            )
                         }
-                        LinearProgressIndicator(
-                            progress = { match.cfScore.toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
+                        ScrenaProgressBar(progress = match.cfScore.toFloat().coerceIn(0f, 1f))
+                        Text(
+                            text = match.shortDescription,
+                            style = ScrenaTheme.textScale.footnote,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(match.shortDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (match.matchedSymptoms.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 match.matchedSymptoms.forEach { Chip(it.label) }
                             }
                         }
@@ -418,100 +443,101 @@ fun TriageResultScreen(
             }
         }
 
-        // Tab Edukasi Non-Farmakologis bersama (atau pemantauan umum bila R20)
         EducationTabsCard(education = result.primarySuspected?.education)
-
-        // Bagian "Jawaban Anda" (K7)
         YourAnswersCard(result.answerExplanations)
-
-        // Panel "Mengapa hasil ini?"
         WhyThisResultCard(result.ruleTraces, kb)
 
-        actionNote?.let {
-            Surface(color = WarnBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(it, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
-        }
+        actionNote?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.INFO) }
 
-        // Aksi Lanjutan S6
-        Button(
+        Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+
+        ScrenaPrimaryButton(
+            text = stringResource(R.string.action_share_doctor),
+            leadingIcon = Icons.Outlined.Share,
             onClick = {
                 if (savedServerId != null && savedServerId > 0) {
                     onShareToDoctor(savedServerId)
                 } else {
-                    actionNote = "Berbagi ke dokter memerlukan koneksi internet. Anda tetap bisa mengunduh ringkasan PDF secara offline."
+                    actionNote = shareOfflineMsg
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Icon(Icons.Filled.Share, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Bagikan ke Dokter")
-        }
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                enabled = !exportingPdf,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ScrenaSecondaryButton(
+                text = stringResource(if (exportingPdf) R.string.s6_pdf_making else R.string.action_download_pdf),
+                loading = exportingPdf,
+                leadingIcon = Icons.Outlined.PictureAsPdf,
                 onClick = {
                     exportingPdf = true
                     scope.launch {
                         val ok = ScreeningPdfExporter.exportAndShare(context, result)
-                        actionNote = if (ok) "Ringkasan PDF berhasil dibuat secara offline." else "Gagal membuat PDF."
+                        actionNote = if (ok) pdfOkMsg else pdfFailMsg
                         exportingPdf = false
                     }
                 },
-                modifier = Modifier.weight(1f).height(48.dp),
-            ) {
-                Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(if (exportingPdf) "Membuat…" else "Unduh PDF")
-            }
-            OutlinedButton(
+                modifier = Modifier.weight(1f),
+            )
+            ScrenaSecondaryButton(
+                text = stringResource(R.string.s6_restart),
+                leadingIcon = Icons.Outlined.Refresh,
                 onClick = onRestart,
-                modifier = Modifier.weight(1f).height(48.dp),
-            ) {
-                Icon(Icons.Filled.Refresh, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Ulangi")
-            }
+                modifier = Modifier.weight(1f),
+            )
         }
 
-        TextButton(onClick = onExitToHome, modifier = Modifier.fillMaxWidth()) {
-            Text("Kembali ke Beranda")
-        }
+        ScrenaTertiaryButton(
+            text = stringResource(R.string.s6_back_home),
+            onClick = onExitToHome,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 @Composable
 private fun YourAnswersCard(items: List<AnswerExplanationItem>) {
     if (items.isEmpty()) return
-    SectionCard("Jawaban Anda") {
+    SectionCard(stringResource(R.string.result_your_answers_title)) {
         items.forEach { item ->
             val highlightBg = when {
-                item.isRedFlag && item.cfUser > 0.0 -> DangerBg
-                item.isTriggering -> HealioTealLight
+                item.isRedFlag && item.cfUser > 0.0 -> ScrenaTheme.colors.dangerBg
+                item.isTriggering -> ScrenaTheme.colors.surfaceTinted
                 else -> Color.Transparent
             }
-            Surface(color = highlightBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Surface(
+                color = highlightBg,
+                shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = ScrenaTheme.spacing.sm, vertical = ScrenaTheme.spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            "${item.code} · ${item.label}",
-                            fontWeight = if (item.isTriggering) FontWeight.Bold else FontWeight.Medium,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "${item.code} · ${item.label}",
+                            style = if (item.isTriggering) ScrenaTheme.textScale.subheadline else ScrenaTheme.textScale.footnote,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            item.rawAnswer,
-                            fontWeight = FontWeight.Bold,
-                            color = if (item.isRedFlag && item.cfUser > 0.0) DangerText else MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = item.rawAnswer,
+                            style = ScrenaTheme.textScale.caption1,
+                            color = if (item.isRedFlag && item.cfUser > 0.0) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary,
                         )
                     }
                     if (item.triggeringRules.isNotEmpty()) {
                         Text(
-                            "Memicu aturan: ${item.triggeringRules.joinToString(", ")}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = stringResource(R.string.result_triggered_rules, item.triggeringRules.joinToString(", ")),
+                            style = ScrenaTheme.textScale.caption2,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -523,10 +549,10 @@ private fun YourAnswersCard(items: List<AnswerExplanationItem>) {
 
 @Composable
 private fun WhyThisResultCard(traces: List<HybridRuleTrace>, kb: KnowledgeBase?) {
-    SectionCard("Mengapa hasil ini?") {
+    SectionCard(stringResource(R.string.result_why_title)) {
         Text(
-            "Screna memakai sistem pakar forward chaining hybrid (red flag & triase deterministik; peringkat dugaan memakai Certainty Factor):",
-            style = MaterialTheme.typography.bodySmall,
+            text = stringResource(R.string.result_why_intro_hybrid),
+            style = ScrenaTheme.textScale.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         traces.forEach { t ->
@@ -552,41 +578,48 @@ private fun QuickEmergencyContactDialog(
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     val cleanDigits = phone.filter(Char::isDigit)
+    val defaultName = stringResource(R.string.s5_family_default)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Kontak Darurat Keluarga") },
+        shape = RoundedCornerShape(ScrenaTheme.radius.dialog),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(stringResource(R.string.s5_quick_contact_title), style = ScrenaTheme.textScale.title3)
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
                 Text(
-                    "Simpan nomor keluarga secara lokal di perangkat ini agar bisa langsung dihubungi saat kondisi darurat.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.s5_quick_contact_desc),
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                ScrenaTextField(
                     value = name,
                     onValueChange = { name = it.take(50) },
-                    label = { Text("Nama kontak (mis. Ibu / Kakak)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.s5_quick_contact_name_label),
                 )
-                OutlinedTextField(
+                ScrenaTextField(
                     value = phone,
                     onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(18) },
-                    label = { Text("Nomor telepon") },
+                    label = stringResource(R.string.s5_quick_contact_phone_label),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            Button(
+            ScrenaTertiaryButton(
+                text = stringResource(R.string.s5_quick_contact_save_call),
                 enabled = cleanDigits.length >= 8,
-                onClick = { onSaveAndCall(name.ifBlank { "Keluarga" }, phone) },
-            ) { Text("Simpan & Hubungi") }
+                onClick = { onSaveAndCall(name.ifBlank { defaultName }, phone) },
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            ScrenaTertiaryButton(
+                text = stringResource(R.string.action_cancel),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = onDismiss,
+            )
         },
     )
 }

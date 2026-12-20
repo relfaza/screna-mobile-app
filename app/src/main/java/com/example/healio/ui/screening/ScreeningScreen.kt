@@ -4,8 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,38 +22,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FamilyRestroom
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,24 +57,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healio.R
 import com.example.healio.domain.COMPLAINT_CATEGORIES
 import com.example.healio.domain.engine.AnswerOption
 import com.example.healio.domain.engine.AnswerType
 import com.example.healio.domain.model.SymptomInfo
+import com.example.healio.ui.components.ScrenaBadgeTone
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaCheckRow
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaDialog
+import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaIconButton
+import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaProgressBar
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaTextField
+import com.example.healio.ui.components.ScrenaTintedCard
 import com.example.healio.ui.result.EmergencyResultScreen
 import com.example.healio.ui.result.TriageResultScreen
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.HealioTealLight
+import com.example.healio.ui.theme.ScrenaTheme
+import com.example.healio.ui.theme.rememberReducedMotion
 
 @Composable
 fun ScreeningScreen(
@@ -87,6 +104,8 @@ fun ScreeningScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
+    val reducedMotion = rememberReducedMotion()
+    val motion = ScrenaTheme.motion
 
     LaunchedEffect(vm) {
         vm.effects.collect { effect ->
@@ -100,13 +119,14 @@ fun ScreeningScreen(
         scroll.scrollTo(0)
     }
 
-    BackHandler(enabled = state.step != ScreeningStep.RESULT) {
-        if (state.step == ScreeningStep.SUBJECT) vm.onEvent(ScreeningEvent.Back)
-        else vm.onEvent(ScreeningEvent.Back)
+    BackHandler {
+        vm.onEvent(ScreeningEvent.Back)
     }
 
     if (state.kb == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
         return
     }
 
@@ -141,37 +161,45 @@ fun ScreeningScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(scroll)
+            .padding(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.md,
+            ),
+        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
     ) {
         // Header tahap & tombol Batal
         Row(
-            Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val stageLabel = when (state.stageNumber) {
-                1 -> "Tahap 1/3 · Tanda Bahaya"
-                2 -> "Tahap 2/3 · Informasi Umum"
-                else -> "Tahap 3/3 · Gejala"
-            }
-            Text(
-                stageLabel,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+            val stageLabel = stringResource(
+                when (state.stageNumber) {
+                    1 -> R.string.screening_stage_1
+                    2 -> R.string.screening_stage_2
+                    else -> R.string.screening_stage_3
+                }
             )
-            IconButton(
+            ScrenaPillBadge(text = stageLabel, tone = ScrenaBadgeTone.CYAN)
+            ScrenaIconButton(
+                icon = Icons.Outlined.Close,
+                contentDescription = stringResource(R.string.screening_cd_cancel),
+                tintedBackground = true,
                 onClick = {
                     if (state.step == ScreeningStep.SUBJECT) onExit()
                     else vm.onEvent(ScreeningEvent.RequestCancel)
-                }
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = "Batalkan skrining")
-            }
+                },
+            )
         }
 
-        LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+        ScrenaProgressBar(
+            progress = state.progress,
+            color = if (state.hasReportedRedFlag) ScrenaTheme.colors.dangerSolid else MaterialTheme.colorScheme.primary,
+        )
 
         // K6: Banner merah darurat menetap di setiap layar setelah red flag pertama dilaporkan
         if (state.hasReportedRedFlag) {
@@ -182,9 +210,21 @@ fun ScreeningScreen(
 
         AnimatedContent(
             targetState = Triple(state.step, state.redFlagIndex, state.symptomIndex),
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(motion.standardTween(true)) togetherWith fadeOut(motion.exitTween(true))
+                } else {
+                    (fadeIn(motion.standardTween(false)) +
+                        slideInHorizontally(motion.standardTween(false)) { it / 16 })
+                        .togetherWith(
+                            fadeOut(motion.fastTween(false)) +
+                                slideOutHorizontally(motion.fastTween(false)) { -it / 24 }
+                        )
+                }
+            },
             label = "screening_step_transition",
         ) { (step, _, _) ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md)) {
                 when (step) {
                     ScreeningStep.SUBJECT -> SubjectStep(state, vm)
                     ScreeningStep.RED_FLAG -> state.currentRedFlag?.let { q ->
@@ -212,76 +252,102 @@ fun ScreeningScreen(
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { vm.onEvent(ScreeningEvent.Back) }) {
-                Text(if (state.step == ScreeningStep.SUBJECT) "← Beranda" else "← Kembali")
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScrenaTertiaryButton(
+                text = stringResource(if (state.step == ScreeningStep.SUBJECT) R.string.screening_nav_home else R.string.screening_nav_back),
+                leadingIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = { vm.onEvent(ScreeningEvent.Back) },
+            )
             if (state.step != ScreeningStep.SUBJECT) {
-                TextButton(onClick = { vm.onEvent(ScreeningEvent.RequestCancel) }) {
-                    Text("Batal", color = DangerRed)
-                }
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.action_cancel),
+                    contentColor = ScrenaTheme.colors.dangerFg,
+                    onClick = { vm.onEvent(ScreeningEvent.RequestCancel) },
+                )
             }
         }
     }
 
     // Dialog Batal: Simpan draf atau Buang (sesuai diagram & T10)
     if (state.showCancelDialog) {
-        AlertDialog(
+        ScrenaDialog(
             onDismissRequest = { vm.onEvent(ScreeningEvent.DismissCancelDialog) },
-            title = { Text("Batalkan skrining?") },
-            text = { Text("Anda dapat menyimpan jawaban sejauh ini sebagai draf untuk dilanjutkan nanti, atau membuangnya.") },
-            confirmButton = {
-                Button(onClick = { vm.onEvent(ScreeningEvent.SaveDraftAndExit) }) {
-                    Text("Simpan draf")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.onEvent(ScreeningEvent.DiscardDraftAndExit) }) {
-                    Text("Buang", color = DangerRed)
-                }
-            },
+            title = stringResource(R.string.screening_cancel_dialog_title),
+            message = stringResource(R.string.screening_cancel_dialog_body),
+            confirmLabel = stringResource(R.string.screening_cancel_save_draft),
+            onConfirm = { vm.onEvent(ScreeningEvent.SaveDraftAndExit) },
+            dismissLabel = stringResource(R.string.screening_cancel_discard),
+            onDismiss = { vm.onEvent(ScreeningEvent.DiscardDraftAndExit) },
         )
     }
 }
 
-/** K6: Banner merah menetap dengan tombol 119 + "Lewati sisa pertanyaan & lihat hasil". */
+/** K6: Banner merah menetap dengan tombol 119 + "Lewati & lihat hasil". */
 @Composable
 private fun RedFlagPersistentBanner(onSkipToResult: () -> Unit) {
     val context = LocalContext.current
     Surface(
-        color = DangerRed,
-        shape = MaterialTheme.shapes.medium,
+        color = ScrenaTheme.colors.dangerSolid,
+        shape = RoundedCornerShape(ScrenaTheme.radius.card),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Color.White)
+        Column(
+            modifier = Modifier.padding(ScrenaTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
                 Text(
-                    "Anda melaporkan tanda bahaya. Jangan menunda: Hubungi 119.",
+                    text = stringResource(R.string.screening_k6_banner_msg),
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = ScrenaTheme.textScale.subheadline,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119"))) }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = DangerRed),
-                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ScrenaTheme.colors.dangerSolid),
+                    modifier = Modifier.weight(1f).height(ScrenaTheme.spacing.compactButtonHeight),
                 ) {
-                    Icon(Icons.Filled.Call, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Hubungi 119", fontWeight = FontWeight.Bold)
+                    Icon(Icons.Outlined.Call, contentDescription = null, modifier = Modifier.size(ScrenaTheme.iconSize.xs))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_call_119),
+                        style = ScrenaTheme.textScale.caption1,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 OutlinedButton(
                     onClick = onSkipToResult,
-                    border = BorderStroke(1.dp, Color.White),
+                    shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(ScrenaTheme.spacing.compactButtonHeight),
                 ) {
-                    Text("Lewati & lihat hasil", maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.screening_k6_skip_btn),
+                        style = ScrenaTheme.textScale.caption1,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -297,82 +363,147 @@ private fun SubjectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
 
     val age = ageInput.toIntOrNull()
     val familyValid = age != null && age in 0..120 && gender != null
+    val maleLabel = stringResource(R.string.screening_subject_gender_m)
+    val femaleLabel = stringResource(R.string.screening_subject_gender_f)
+    val selfBase = stringResource(R.string.screening_subject_self_base)
+    val ageSuffix = state.selfProfileSubject.ageYears?.let { stringResource(R.string.screening_subject_age_suffix, it) }.orEmpty()
+    val genderSuffix = state.selfProfileSubject.gender?.let { " · " + if (it == "L") maleLabel else femaleLabel }.orEmpty()
 
-    Text(
-        "Skrining ini untuk siapa?",
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.semantics { heading() },
-    )
-    Text(
-        "Usia dan jenis kelamin subjek membantu menyesuaikan pertanyaan tanda bahaya dan faktor usia rentan.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
+        Text(
+            text = stringResource(R.string.screening_subject_title),
+            style = ScrenaTheme.textScale.title1,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.screening_subject_subtitle),
+            style = ScrenaTheme.textScale.footnote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
-    Card(
-        onClick = { mode = "SELF" },
-        colors = CardDefaults.cardColors(
-            containerColor = if (mode == "SELF") HealioTealLight else MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(if (mode == "SELF") 2.dp else 1.dp, if (mode == "SELF") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                Text("Diri sendiri", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                val info = buildString {
-                    append("Memakai data profil akun Anda")
-                    state.selfProfileSubject.ageYears?.let { append(" · Usia $it tahun") }
-                    state.selfProfileSubject.gender?.let { append(if (it == "L") " · Laki-laki" else " · Perempuan") }
-                }
-                Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val selfSelected = mode == "SELF"
+    val selfContent: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (selfSelected) MaterialTheme.colorScheme.primary else ScrenaTheme.colors.cyanTint),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Person,
+                    contentDescription = null,
+                    tint = if (selfSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.screening_subject_self_title),
+                    style = ScrenaTheme.textScale.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = selfBase + ageSuffix + genderSuffix,
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selfSelected) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                )
             }
         }
     }
+    if (selfSelected) ScrenaTintedCard(onClick = { mode = "SELF" }) { selfContent() }
+    else ScrenaCard(onClick = { mode = "SELF" }) { selfContent() }
 
-    Card(
-        onClick = { mode = "FAMILY" },
-        colors = CardDefaults.cardColors(
-            containerColor = if (mode == "FAMILY") HealioTealLight else MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(if (mode == "FAMILY") 2.dp else 1.dp, if (mode == "FAMILY") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.FamilyRestroom, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column {
-                    Text("Anggota keluarga / Anak", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Isi usia & jenis kelamin subjek yang mengalami keluhan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val familySelected = mode == "FAMILY"
+    val familyContent: @Composable () -> Unit = {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (familySelected) MaterialTheme.colorScheme.primary else ScrenaTheme.colors.cyanTint),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.FamilyRestroom,
+                    contentDescription = null,
+                    tint = if (familySelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                )
             }
-            if (mode == "FAMILY") {
-                OutlinedTextField(
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.screening_subject_family_title),
+                    style = ScrenaTheme.textScale.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.screening_subject_family_desc),
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (familySelected) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                )
+            }
+        }
+        AnimatedVisibility(visible = familySelected) {
+            Column(
+                modifier = Modifier.padding(top = ScrenaTheme.spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                ScrenaTextField(
                     value = ageInput,
                     onValueChange = { ageInput = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Usia subjek (tahun, 0–120)") },
+                    label = stringResource(R.string.screening_subject_age_label),
+                    placeholder = stringResource(R.string.screening_subject_age_placeholder),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Row(Modifier.selectableGroup()) {
-                    listOf("L" to "Laki-laki", "P" to "Perempuan").forEach { (code, label) ->
-                        Row(
-                            Modifier.selectable(selected = gender == code, role = Role.RadioButton, onClick = { gender = code })
-                                .padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = gender == code, onClick = null)
-                            Text(label, modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+                    ScrenaFilterChip(
+                        label = maleLabel,
+                        selected = gender == "L",
+                        onClick = { gender = "L" },
+                    )
+                    ScrenaFilterChip(
+                        label = femaleLabel,
+                        selected = gender == "P",
+                        onClick = { gender = "P" },
+                    )
                 }
             }
         }
     }
+    if (familySelected) ScrenaTintedCard(onClick = { mode = "FAMILY" }) { familyContent() }
+    else ScrenaCard(onClick = { mode = "FAMILY" }) { familyContent() }
 
-    Button(
+    Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+
+    ScrenaPrimaryButton(
+        text = stringResource(R.string.screening_subject_start_btn),
+        enabled = mode == "SELF" || familyValid,
         onClick = {
             val selectedGender = gender
             if (mode == "SELF") vm.onEvent(ScreeningEvent.SelectSelfSubject)
@@ -380,11 +511,7 @@ private fun SubjectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
                 vm.onEvent(ScreeningEvent.SelectFamilySubject(age, selectedGender))
             }
         },
-        enabled = mode == "SELF" || familyValid,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-    ) {
-        Text("Mulai Pemeriksaan Tanda Bahaya")
-    }
+    )
 }
 
 @Composable
@@ -396,45 +523,44 @@ private fun RedFlagQuestionCard(
     onNo: () -> Unit,
 ) {
     var explain by remember(question.code) { mutableStateOf(false) }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "Tanda Bahaya · $index/$total",
-                style = MaterialTheme.typography.labelMedium,
-                color = DangerRed,
-                fontWeight = FontWeight.Bold,
+
+    ScrenaCard(contentPadding = ScrenaTheme.spacing.lg) {
+        ScrenaPillBadge(
+            text = stringResource(R.string.screening_rf_badge, index, total),
+            tone = ScrenaBadgeTone.DANGER,
+        )
+        Text(
+            text = question.question,
+            style = ScrenaTheme.textScale.title2,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        ScrenaTertiaryButton(
+            text = stringResource(if (explain) R.string.screening_explain_hide else R.string.screening_explain_show),
+            leadingIcon = Icons.AutoMirrored.Outlined.HelpOutline,
+            onClick = { explain = !explain },
+        )
+        AnimatedVisibility(visible = explain) {
+            ScrenaBanner(
+                message = question.explanation.orEmpty(),
+                tone = ScrenaBannerTone.DANGER,
             )
-            Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                if (explain) "Sembunyikan penjelasan" else "Apa maksudnya?",
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable { explain = !explain },
+        }
+        Spacer(Modifier.height(ScrenaTheme.spacing.xs))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            ScrenaDestructiveButton(
+                text = stringResource(R.string.screening_answer_yes),
+                solid = true,
+                onClick = onYes,
+                modifier = Modifier.weight(1f),
             )
-            if (explain) {
-                Surface(color = DangerBg, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        question.explanation.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onYes,
-                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(54.dp),
-                ) { Text("Ya", fontWeight = FontWeight.Bold) }
-                OutlinedButton(
-                    onClick = onNo,
-                    modifier = Modifier.weight(1f).height(54.dp),
-                ) { Text("Tidak") }
-            }
+            ScrenaSecondaryButton(
+                text = stringResource(R.string.screening_answer_no),
+                onClick = onNo,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -444,13 +570,13 @@ private fun RedFlagQuestionCard(
 @Composable
 private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
     val chips = listOf(
-        "< 3 hari" to 1,
-        "3–6 hari" to 4,
-        "7–13 hari" to 10,
-        "14–20 hari" to 14,
-        "≥ 21 hari" to 21,
+        stringResource(R.string.screening_duration_lt3) to 1,
+        stringResource(R.string.screening_duration_3_6) to 4,
+        stringResource(R.string.screening_duration_7_13) to 10,
+        stringResource(R.string.screening_duration_14_20) to 14,
+        stringResource(R.string.screening_duration_ge21) to 21,
     )
-    val presetDays = remember { chips.map { it.second }.toSet() }
+    val presetDays = remember { setOf(1, 4, 10, 14, 21) }
     var custom by rememberSaveable(state.sessionUuid) {
         mutableStateOf(state.durationDays?.takeIf { it !in presetDays }?.toString().orEmpty())
     }
@@ -458,142 +584,173 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
         ContextFactorCatalog.vulnerableOptions.filter { !it.femaleOnly || state.subject.gender == "P" }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Informasi Umum & Faktor Risiko", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Sejak kapan keluhan ini dirasakan? (F01)", fontWeight = FontWeight.SemiBold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                chips.forEach { (label, days) ->
-                    FilterChip(
-                        selected = custom.isEmpty() && state.durationDays == days,
-                        onClick = { custom = ""; vm.onEvent(ScreeningEvent.SetDuration(days)) },
-                        label = { Text(label) },
-                    )
-                }
+    Text(
+        text = stringResource(R.string.screening_context_title),
+        style = ScrenaTheme.textScale.title1,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.semantics { heading() },
+    )
+
+    // F01 Durasi
+    ScrenaCard {
+        Text(
+            text = stringResource(R.string.screening_context_duration_title),
+            style = ScrenaTheme.textScale.headline,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+        ) {
+            chips.forEach { (label, days) ->
+                ScrenaFilterChip(
+                    label = label,
+                    selected = custom.isEmpty() && state.durationDays == days,
+                    onClick = { custom = ""; vm.onEvent(ScreeningEvent.SetDuration(days)) },
+                )
             }
-            OutlinedTextField(
-                value = custom,
-                onValueChange = { v ->
-                    val digits = v.filter(Char::isDigit).take(3)
-                    custom = digits
-                    vm.onEvent(ScreeningEvent.SetDuration(digits.toIntOrNull()))
-                },
-                label = { Text("Atau isi jumlah hari (0–365)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+        }
+        ScrenaTextField(
+            value = custom,
+            onValueChange = { v ->
+                val digits = v.filter(Char::isDigit).take(3)
+                custom = digits
+                vm.onEvent(ScreeningEvent.SetDuration(digits.toIntOrNull()))
+            },
+            label = stringResource(R.string.screening_duration_custom_label),
+            placeholder = stringResource(R.string.screening_duration_custom_placeholder),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+    }
+
+    // F02 Kelompok Rentan
+    ScrenaCard {
+        Text(
+            text = stringResource(R.string.screening_context_f02_title),
+            style = ScrenaTheme.textScale.headline,
+        )
+        if (state.subject.isVulnerableByAge) {
+            ScrenaBanner(
+                message = stringResource(R.string.screening_context_f02_age_auto, state.subject.ageYears ?: 0),
+                tone = ScrenaBannerTone.INFO,
             )
-
-            // F02 — Kelompok Rentan (usia otomatis terpisah sebagai banner read-only + pilihan spesifik)
-            Text("Kondisi Kelompok Rentan (F02)", fontWeight = FontWeight.SemiBold)
-            if (state.subject.isVulnerableByAge) {
-                Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "Usia subjek (${state.subject.ageYears} tahun) otomatis tercatat sebagai kelompok rentan (F02).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
-            }
-            if (state.isVulnerableManual && state.selectedVulnerableItems.isEmpty()) {
-                CheckRow(
-                    checked = true,
-                    onChange = { vm.onEvent(ScreeningEvent.SetVulnerableManual(it)) },
-                    title = "Kelompok rentan (dari pengaturan profil akun)",
-                    desc = "Hilangkan centang jika kondisi kelompok rentan sudah tidak berlaku untuk skrining ini.",
-                )
-            }
-            visibleVulnerableOptions.forEach { opt ->
-                CheckRow(
-                    checked = opt.id in state.selectedVulnerableItems,
-                    onChange = { vm.onEvent(ScreeningEvent.ToggleVulnerableItem(opt.id)) },
-                    title = opt.title,
-                    desc = opt.description,
-                )
-            }
-
-            // F03 — Tanda Waspada / Alarm Features (pilihan granular)
-            Text("Tanda Waspada / Alarm Features (F03)", fontWeight = FontWeight.SemiBold)
-            ContextFactorCatalog.alarmSignOptions.forEach { opt ->
-                CheckRow(
-                    checked = opt.id in state.selectedAlarmSigns,
-                    onChange = { vm.onEvent(ScreeningEvent.ToggleAlarmSign(opt.id)) },
-                    title = opt.title,
-                    desc = opt.description,
-                )
-            }
-
-            // F04 — Faktor Risiko Obat / Spesifik (pilihan granular)
-            Text("Faktor Risiko Obat & Keluhan Khusus (F04)", fontWeight = FontWeight.SemiBold)
-            ContextFactorCatalog.drugRiskOptions.forEach { opt ->
-                CheckRow(
-                    checked = opt.id in state.selectedDrugRiskItems,
-                    onChange = { vm.onEvent(ScreeningEvent.ToggleDrugRiskItem(opt.id)) },
-                    title = opt.title,
-                    desc = opt.description,
-                )
-            }
-
-            Button(
-                onClick = { vm.onEvent(ScreeningEvent.ConfirmContext) },
-                enabled = state.durationDays != null,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Lanjut Pilih Keluhan Utama") }
+        }
+        if (state.isVulnerableManual && state.selectedVulnerableItems.isEmpty()) {
+            ScrenaCheckRow(
+                checked = true,
+                onCheckedChange = { vm.onEvent(ScreeningEvent.SetVulnerableManual(it)) },
+                title = stringResource(R.string.screening_context_f02_profile_title),
+                subtitle = stringResource(R.string.screening_context_f02_profile_desc),
+            )
+        }
+        visibleVulnerableOptions.forEach { opt ->
+            ScrenaCheckRow(
+                checked = opt.id in state.selectedVulnerableItems,
+                onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleVulnerableItem(opt.id)) },
+                title = opt.title,
+                subtitle = opt.description,
+            )
         }
     }
+
+    // F03 Tanda Waspada
+    ScrenaCard {
+        Text(
+            text = stringResource(R.string.screening_context_f03_title),
+            style = ScrenaTheme.textScale.headline,
+        )
+        ContextFactorCatalog.alarmSignOptions.forEach { opt ->
+            ScrenaCheckRow(
+                checked = opt.id in state.selectedAlarmSigns,
+                onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleAlarmSign(opt.id)) },
+                title = opt.title,
+                subtitle = opt.description,
+            )
+        }
+    }
+
+    // F04 Risiko Obat
+    ScrenaCard {
+        Text(
+            text = stringResource(R.string.screening_context_f04_title),
+            style = ScrenaTheme.textScale.headline,
+        )
+        ContextFactorCatalog.drugRiskOptions.forEach { opt ->
+            ScrenaCheckRow(
+                checked = opt.id in state.selectedDrugRiskItems,
+                onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleDrugRiskItem(opt.id)) },
+                title = opt.title,
+                subtitle = opt.description,
+            )
+        }
+    }
+
+    ScrenaPrimaryButton(
+        text = stringResource(R.string.screening_context_next_btn),
+        enabled = state.durationDays != null,
+        onClick = { vm.onEvent(ScreeningEvent.ConfirmContext) },
+    )
 }
 
 /** Pilih Keluhan Utama (Multi-Select sesuai diagram). */
 @Composable
 private fun ComplaintMultiSelectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
-    Text(
-        "Keluhan utama apa yang dirasakan?",
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.semantics { heading() },
-    )
-    Text(
-        "Anda dapat memilih lebih dari satu keluhan yang sesuai.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
+        Text(
+            text = stringResource(R.string.screening_complaint_title),
+            style = ScrenaTheme.textScale.title1,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.screening_complaint_subtitle),
+            style = ScrenaTheme.textScale.footnote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 
     COMPLAINT_CATEGORIES.forEach { cat ->
         val selected = cat.code in state.selectedCategories
-        Card(
-            onClick = { vm.onEvent(ScreeningEvent.ToggleComplaint(cat.code)) },
-            colors = CardDefaults.cardColors(
-                containerColor = if (selected) HealioTealLight else MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(
-                if (selected) 2.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("${cat.icon}  ${cat.label}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(cat.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val rowContent: @Composable () -> Unit = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${cat.icon}  ${cat.label}",
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = cat.hint,
+                        style = ScrenaTheme.textScale.footnote,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (selected) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = "Dipilih", tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = stringResource(R.string.screening_complaint_cd_selected),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                    )
                 }
             }
         }
+        if (selected) {
+            ScrenaTintedCard(onClick = { vm.onEvent(ScreeningEvent.ToggleComplaint(cat.code)) }) { rowContent() }
+        } else {
+            ScrenaCard(onClick = { vm.onEvent(ScreeningEvent.ToggleComplaint(cat.code)) }) { rowContent() }
+        }
     }
 
-    Button(
-        onClick = { vm.onEvent(ScreeningEvent.ConfirmComplaints) },
+    Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+
+    ScrenaPrimaryButton(
+        text = stringResource(R.string.screening_complaint_next_btn, state.selectedCategories.size),
         enabled = state.selectedCategories.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-    ) {
-        Text("Lanjut ke Pertanyaan Gejala (${state.selectedCategories.size} dipilih)")
-    }
+        onClick = { vm.onEvent(ScreeningEvent.ConfirmComplaints) },
+    )
 }
 
 /** Tahap 3: Pertanyaan Gejala Adaptif sesuai K5 (Ya/Tidak, Frekuensi, Intensitas 3 tingkat, Suhu, Bristol 1–7). */
@@ -607,119 +764,128 @@ private fun AdaptiveSymptomCard(
 ) {
     var explain by remember(question.code) { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScrenaCard(contentPadding = ScrenaTheme.spacing.lg) {
+        ScrenaPillBadge(
+            text = stringResource(R.string.screening_symptom_badge, index, total, question.code),
+            tone = ScrenaBadgeTone.CYAN,
+        )
+        Text(
+            text = question.question,
+            style = ScrenaTheme.textScale.title2,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (answerType is AnswerType.Frequency) {
             Text(
-                "Gejala · $index/$total (${question.code})",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
+                text = answerType.promptHint,
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (answerType is AnswerType.Frequency) {
-                Text(answerType.promptHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!question.explanation.isNullOrBlank()) {
-                Text(
-                    if (explain) "Sembunyikan penjelasan" else "Apa maksudnya?",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { explain = !explain },
+        }
+        if (!question.explanation.isNullOrBlank()) {
+            ScrenaTertiaryButton(
+                text = stringResource(if (explain) R.string.screening_explain_hide else R.string.screening_explain_show),
+                leadingIcon = Icons.AutoMirrored.Outlined.HelpOutline,
+                onClick = { explain = !explain },
+            )
+            AnimatedVisibility(visible = explain) {
+                ScrenaBanner(
+                    message = question.explanation,
+                    tone = ScrenaBannerTone.INFO,
                 )
-                if (explain) {
-                    Text(question.explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+
+        when (answerType) {
+            is AnswerType.YesNo -> {
+                val yesOpt = answerType.options.first()
+                val noOpt = answerType.options.last()
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ScrenaPrimaryButton(
+                        text = yesOpt.label,
+                        onClick = { onSelectOption(yesOpt) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ScrenaSecondaryButton(
+                        text = noOpt.label,
+                        onClick = { onSelectOption(noOpt) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 
-            when (answerType) {
-                is AnswerType.YesNo -> {
-                    val yesOpt = answerType.options.first()
-                    val noOpt = answerType.options.last()
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { onSelectOption(yesOpt) }, modifier = Modifier.weight(1f).height(54.dp)) {
-                            Text(yesOpt.label)
-                        }
-                        OutlinedButton(onClick = { onSelectOption(noOpt) }, modifier = Modifier.weight(1f).height(54.dp)) {
-                            Text(noOpt.label)
-                        }
-                    }
-                }
-
-                is AnswerType.BristolStool -> {
-                    Text(
-                        "Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    answerType.options.forEachIndexed { idx, opt ->
-                        val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
-                        val isHard = opt.cfUser >= 1.0
-                        Card(
-                            onClick = { onSelectOption(opt) },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth(),
+            is AnswerType.BristolStool -> {
+                Text(
+                    text = stringResource(R.string.screening_bristol_prompt),
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                answerType.options.forEachIndexed { idx, opt ->
+                    val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
+                    val isHard = opt.cfUser >= 1.0
+                    ScrenaCard(
+                        onClick = { onSelectOption(opt) },
+                        containerColor = if (isHard) ScrenaTheme.colors.surfaceTinted else ScrenaTheme.colors.surfaceSubtle,
+                        shadowElevation = 0.dp,
+                        contentPadding = ScrenaTheme.spacing.sm,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
                         ) {
-                            Row(
-                                Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                BristolStoolIllustration(typeNumber = typeNum)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            opt.label,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Surface(
-                                            color = if (isHard) HealioTealLight else MaterialTheme.colorScheme.surfaceVariant,
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                        ) {
-                                            Text(
-                                                bristolCategoryHint(typeNum),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
+                            BristolStoolIllustration(typeNumber = typeNum)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                                ) {
                                     Text(
-                                        opt.subtitle.orEmpty(),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = opt.label,
+                                        style = ScrenaTheme.textScale.subheadline,
+                                        color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    ScrenaPillBadge(
+                                        text = bristolCategoryHint(typeNum),
+                                        tone = if (isHard) ScrenaBadgeTone.CYAN else ScrenaBadgeTone.NEUTRAL,
                                     )
                                 }
+                                Text(
+                                    text = opt.subtitle.orEmpty(),
+                                    style = ScrenaTheme.textScale.caption1,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                is AnswerType.Frequency,
-                is AnswerType.Intensity3Level,
-                is AnswerType.Temperature,
-                -> {
-                    answerType.options.forEach { opt ->
-                        Card(
-                            onClick = { onSelectOption(opt) },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(opt.label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                                opt.subtitle?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+            is AnswerType.Frequency,
+            is AnswerType.Intensity3Level,
+            is AnswerType.Temperature,
+            -> {
+                answerType.options.forEach { opt ->
+                    ScrenaCard(
+                        onClick = { onSelectOption(opt) },
+                        containerColor = ScrenaTheme.colors.surfaceSubtle,
+                        shadowElevation = 0.dp,
+                        contentPadding = ScrenaTheme.spacing.md,
+                    ) {
+                        Text(
+                            text = opt.label,
+                            style = ScrenaTheme.textScale.headline,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        opt.subtitle?.let {
+                            Text(
+                                text = it,
+                                style = ScrenaTheme.textScale.footnote,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -728,16 +894,13 @@ private fun AdaptiveSymptomCard(
     }
 }
 
+/** Alias bersama untuk layar lain yang mengimpor CheckRow (mendelegasikan langsung ke ScrenaCheckRow). */
 @Composable
 fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, title: String, desc: String) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) },
-        verticalAlignment = Alignment.Top,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
-        Column(Modifier.padding(top = 12.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+    ScrenaCheckRow(
+        title = title,
+        subtitle = desc.takeIf { it.isNotBlank() },
+        checked = checked,
+        onCheckedChange = onChange,
+    )
 }
