@@ -1,14 +1,17 @@
 package com.example.healio.data.remote
 
+import com.example.healio.BuildConfig
 import com.example.healio.data.SettingsRepository
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningResult
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import kotlinx.coroutines.flow.first
+import okhttp3.OkHttpClient
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -312,14 +315,38 @@ interface HealioApi {
     suspend fun revokeAllShares(@Header("Authorization") auth: String): OkResponse
 
     companion object {
-        fun normalizeBaseUrl(raw: String): String {
+        /** Shared OkHttpClient singleton dengan timeout eksplisit (hemat thread & connection pool). */
+        val sharedHttpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
+
+        fun normalizeBaseUrl(raw: String, allowCleartext: Boolean = BuildConfig.DEBUG): String {
             val trimmed = raw.trim()
-            val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+            require(trimmed.isNotEmpty()) { "Alamat server tidak boleh kosong." }
+            val withScheme = when {
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+                trimmed.startsWith("http://", ignoreCase = true) -> {
+                    if (!allowCleartext) throw IllegalArgumentException("Rilis mewajibkan koneksi HTTPS.")
+                    trimmed
+                }
+                else -> if (allowCleartext) "http://$trimmed" else "https://$trimmed"
+            }
             return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
         }
 
-        fun create(baseUrl: String, gson: Gson): HealioApi = Retrofit.Builder()
+        fun create(
+            baseUrl: String,
+            gson: Gson,
+            httpClient: OkHttpClient = sharedHttpClient,
+        ): HealioApi = Retrofit.Builder()
             .baseUrl(normalizeBaseUrl(baseUrl))
+            .client(httpClient)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
             .create(HealioApi::class.java)
