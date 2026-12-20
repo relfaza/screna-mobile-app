@@ -1,35 +1,53 @@
 package com.example.healio
 
 import android.app.Application
+import com.example.healio.data.AndroidNetworkMonitor
 import com.example.healio.data.AuthRepository
 import com.example.healio.data.KbSyncScheduler
 import com.example.healio.data.KnowledgeBaseRepository
+import com.example.healio.data.NetworkMonitor
 import com.example.healio.data.ScreeningRepository
 import com.example.healio.data.SettingsRepository
 import com.example.healio.data.SyncResult
+import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.remote.HealioClient
+import com.example.healio.data.repository.HomeRepository
+import com.example.healio.data.repository.OfflineFirstHomeRepository
 import com.example.healio.reminder.ReminderScheduler
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
 
-/** Kontainer dependensi sederhana (tanpa framework DI). */
+/** Kontainer dependensi manual berbasis kontrak interface (tanpa framework DI eksternal). */
 class AppContainer(app: Application) {
     val gson = Gson()
     val settings = SettingsRepository(app)
+    val database = HealioDatabase.create(app)
+    val networkMonitor: NetworkMonitor = AndroidNetworkMonitor(app)
     val knowledgeBase = KnowledgeBaseRepository(app, gson)
     val reminders = ReminderScheduler(app)
     val client = HealioClient(settings, gson)
     val auth = AuthRepository(app, gson, client, settings)
-    val screenings = ScreeningRepository(auth, reminders)
+    val screenings = ScreeningRepository(auth, reminders, database.screeningDao())
+    val home: HomeRepository = OfflineFirstHomeRepository(
+        database = database,
+        auth = auth,
+        knowledgeBase = knowledgeBase,
+        gson = gson,
+        onSyncKnowledgeBase = ::syncKnowledgeBase,
+    )
 
     init {
-        // Sesi berakhir (keluar, refresh ditolak, akun dinonaktifkan) → pengingat kontrol akun ini dibatalkan.
-        auth.onSessionEnded = { reminders.cancelAll() }
+        // Sesi berakhir (keluar, refresh ditolak, akun nonaktif):
+        // batalkan pengingat dan hapus cache sensitif Room agar data tidak bocor antar akun (UU PDP).
+        auth.onSessionEnded = {
+            reminders.cancelAll()
+            database.clearSensitiveUserData()
+        }
     }
 
     suspend fun signOut(message: String? = null) = auth.signOut(message)
 
-    /** Mengunduh basis pengetahuan terbit terbaru dari server dan mencatat hasilnya. */
+    /** Mengunduh basis pengetahuan terbit terbaru dari server (dengan cek keselamatan K9) dan mencatat hasilnya. */
     suspend fun syncKnowledgeBase(): SyncResult {
         val result = knowledgeBase.sync(settings.settings.first().serverUrl)
         settings.setLastSync(
