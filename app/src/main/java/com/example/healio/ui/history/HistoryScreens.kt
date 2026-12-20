@@ -6,47 +6,62 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.healio.AppContainer
-import com.example.healio.data.remote.ApiException
-import com.example.healio.data.remote.SessionDetailDto
-import com.example.healio.data.remote.SessionSummaryDto
-import com.example.healio.domain.model.KnowledgeBase
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healio.data.repository.HistorySessionItem
 import com.example.healio.ui.result.Chip
 import com.example.healio.ui.result.ResultContent
+import com.example.healio.ui.result.ScreeningPdfExporter
+import com.example.healio.ui.theme.DangerBg
 import com.example.healio.ui.theme.DangerRed
+import com.example.healio.ui.theme.HealioTealLight
 import com.example.healio.ui.theme.WarnBg
 import com.example.healio.ui.theme.WarnText
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -66,70 +81,163 @@ fun triageChipColors(code: String): Pair<Color, Color> = when (code) {
     else -> Color(0xFFE8F5E9) to Color(0xFF2E7D32)
 }
 
-/** Status pemuatan data dari server. */
-sealed interface Load<out T> {
-    data object Loading : Load<Nothing>
-    data class Failed(val message: String) : Load<Nothing>
-    data class Ok<T>(val data: T) : Load<T>
-}
-
+/**
+ * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings):
+ * Filter triase (T1/T2/T3), filter periode (7/30 hari), pagination, pull-to-refresh, & empty state CTA.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(container: AppContainer, onOpen: (Long) -> Unit, onNewScreening: () -> Unit) {
-    var state by remember { mutableStateOf<Load<List<SessionSummaryDto>>>(Load.Loading) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
-        state = Load.Loading
-        state = try {
-            Load.Ok(container.screenings.history())
-        } catch (e: ApiException) {
-            Load.Failed(e.message ?: "Riwayat tidak dapat dimuat.")
-        }
-    }
+fun HistoryScreen(
+    vm: HistoryListViewModel,
+    onOpen: (Long) -> Unit,
+    onNewScreening: () -> Unit,
+) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
     val now = remember { Instant.now() }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { vm.onEvent(HistoryListEvent.Refresh) },
         modifier = Modifier.fillMaxSize(),
     ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Riwayat skrining", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Button(onClick = onNewScreening) { Text("+ Skrining") }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "header") {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Riwayat skrining",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Button(onClick = onNewScreening) { Text("+ Skrining") }
+                }
             }
-        }
-        when (val s = state) {
-            Load.Loading -> item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+
+            if (state.syncBanner != null) {
+                item(key = "sync_banner") {
+                    Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
+                            Text(state.syncBanner!!, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { vm.onEvent(HistoryListEvent.Refresh) }) { Text("Coba lagi") }
+                        }
+                    }
+                }
             }
-            is Load.Failed -> item { ErrorCard(s.message, onRetry = { attempt++ }) }
-            is Load.Ok -> {
-                val list = s.data
-                list.filter { it.triageCode != "T1" && parseIso(it.nextCheckAt)?.isBefore(now) == true }.take(3).forEach { due ->
-                    item(key = "due-${due.id}") {
-                        Card(colors = CardDefaults.cardColors(containerColor = WarnBg), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    "Waktunya cek ulang keluhan ${due.keluhanUtama} (${formatIso(due.createdAt)}). Apakah membaik?",
-                                    color = WarnText,
-                                )
-                                TextButton(onClick = onNewScreening) { Text("Skrining ulang") }
+
+            // Filter Triase (T1 / T2 / T3)
+            item(key = "triage_filters") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(TriageFilter.entries, key = { it.name }) { filter ->
+                        FilterChip(
+                            selected = state.triageFilter == filter,
+                            onClick = { vm.onEvent(HistoryListEvent.SelectTriage(filter)) },
+                            label = { Text(filter.label) },
+                        )
+                    }
+                }
+            }
+
+            // Filter Periode (7 hari / 30 hari)
+            item(key = "period_filters") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PeriodFilter.entries, key = { it.name }) { filter ->
+                        FilterChip(
+                            selected = state.periodFilter == filter,
+                            onClick = { vm.onEvent(HistoryListEvent.SelectPeriod(filter)) },
+                            label = { Text(filter.label) },
+                        )
+                    }
+                }
+            }
+
+            when {
+                state.isInitialLoading -> item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                state.totalCachedCount == 0 -> item(key = "empty_all") {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.HealthAndSafety, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text("Belum ada riwayat skrining", fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                "Hasil skrining yang Anda lakukan akan tersimpan otomatis di perangkat dan akun Anda untuk pemantauan maupun berbagi ke dokter.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(onClick = onNewScreening, modifier = Modifier.fillMaxWidth()) {
+                                Text("Mulai Skrining Pertama")
                             }
                         }
                     }
                 }
-                if (list.isEmpty()) {
-                    item {
+
+                state.items.isEmpty() -> item(key = "empty_filtered") {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Belum ada hasil skrining di akun Anda. Hasil yang Anda simpan setelah skrining akan muncul di sini.",
+                            "Tidak ada riwayat yang cocok dengan filter yang dipilih.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp),
                         )
+                        OutlinedButton(onClick = {
+                            vm.onEvent(HistoryListEvent.SelectTriage(TriageFilter.ALL))
+                            vm.onEvent(HistoryListEvent.SelectPeriod(PeriodFilter.ALL))
+                        }) { Text("Reset filter") }
                     }
                 }
-                items(list, key = { it.id }) { item -> HistoryItem(item, onOpen) }
-                item {
-                    TextButton(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) { Text("Muat ulang") }
+
+                else -> {
+                    val dueItems = state.items.filter {
+                        it.triageCode != "T1" && parseIso(it.nextCheckAtIso)?.isBefore(now) == true
+                    }.take(2)
+                    dueItems.forEach { due ->
+                        item(key = "due-${due.localId}") {
+                            Card(colors = CardDefaults.cardColors(containerColor = WarnBg), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "Waktunya cek ulang keluhan ${due.complaintCategory} (${formatIso(due.createdAtIso)}). Apakah membaik?",
+                                        color = WarnText,
+                                    )
+                                    TextButton(onClick = onNewScreening) { Text("Skrining ulang") }
+                                }
+                            }
+                        }
+                    }
+
+                    items(state.items, key = { it.localId }) { item ->
+                        HistoryItemCard(item = item, onOpen = onOpen)
+                    }
+
+                    if (state.hasMore) {
+                        item(key = "load_more") {
+                            OutlinedButton(
+                                onClick = { vm.onEvent(HistoryListEvent.LoadMore) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Muat lebih banyak (${state.items.size}/${state.totalMatchedCount})")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -137,32 +245,42 @@ fun HistoryScreen(container: AppContainer, onOpen: (Long) -> Unit, onNewScreenin
 }
 
 @Composable
-private fun HistoryItem(s: SessionSummaryDto, onOpen: (Long) -> Unit) {
-    val (bg, fg) = triageChipColors(s.triageCode)
+private fun HistoryItemCard(item: HistorySessionItem, onOpen: (Long) -> Unit) {
+    val (bg, fg) = triageChipColors(item.triageCode)
+    val serverId = item.serverId
     Card(
-        onClick = { onOpen(s.id) },
+        onClick = { if (serverId != null && serverId > 0) onOpen(serverId) },
+        enabled = serverId != null && serverId > 0,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.keluhanUtama, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Chip(s.triageCode, container = bg, color = fg)
+                Text(item.complaintCategory, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Chip(item.triageCode, container = bg, color = fg)
             }
-            Text(s.triageName, style = MaterialTheme.typography.labelLarge, color = fg)
+            Text(item.triageName, style = MaterialTheme.typography.labelLarge, color = fg)
             Text(
-                formatIso(s.createdAt) + " · " +
-                    if (s.isRedFlag) "Tanda bahaya" else (s.dugaanUtamaNama ?: "Tidak teridentifikasi spesifik"),
+                formatIso(item.createdAtIso) + " · " +
+                    if (item.isRedFlag) "Tanda bahaya" else (item.primarySuspectedName ?: "Tidak teridentifikasi spesifik"),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (s.isRedFlag) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (item.isRedFlag) DangerRed else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            s.nextCheckAt?.let {
+            if (item.isPendingSync) {
+                Text(
+                    "Menunggu sinkronisasi ke server · tarik ke bawah untuk sinkronkan",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = WarnText,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            item.nextCheckAtIso?.let {
                 Text("Cek ulang: ${formatIso(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            if (s.activeShares > 0) {
+            if (item.activeShares > 0) {
                 Text(
-                    "Dibagikan ke dokter (${s.activeShares} akses aktif)",
+                    "Dibagikan ke dokter (${item.activeShares} akses aktif)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -172,101 +290,179 @@ private fun HistoryItem(s: SessionSummaryDto, onOpen: (Long) -> Unit) {
     }
 }
 
+/**
+ * S7 — Detail Sesi Riwayat:
+ * Jawaban, Skor/Dugaan, Jejak Aturan, Catatan Dokter, Status Berbagi + Cabut Akses seketika,
+ * Unduh PDF lokal (offline), Bagikan ke Dokter (masuk S8 Wizard), dan Hapus Sesi.
+ */
 @Composable
-fun HistoryDetailScreen(container: AppContainer, id: Long, onDeleted: () -> Unit) {
-    var state by remember { mutableStateOf<Load<SessionDetailDto>>(Load.Loading) }
-    var kb by remember { mutableStateOf<KnowledgeBase?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var deleteError by remember { mutableStateOf<String?>(null) }
-    var sharing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+fun HistoryDetailScreen(
+    vm: HistoryDetailViewModel,
+    onBack: () -> Unit,
+    onOpenShareWizard: () -> Unit,
+    onDeleted: () -> Unit,
+) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
-    LaunchedEffect(id, attempt) {
-        kb = container.knowledgeBase.current()
-        // Saat memuat ulang setelah berbagi/mencabut, tampilan lama dipertahankan agar tidak berkedip.
-        if (state !is Load.Ok) state = Load.Loading
-        state = try {
-            Load.Ok(container.screenings.detail(id))
-        } catch (e: ApiException) {
-            Load.Failed(e.message ?: "Data skrining tidak dapat dimuat.")
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                HistoryDetailEffect.Deleted -> onDeleted()
+            }
         }
     }
 
-    val detail = when (val s = state) {
-        Load.Loading -> {
+    when {
+        state.isLoading -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return
         }
-        is Load.Failed -> {
-            Column(Modifier.padding(16.dp)) { ErrorCard(s.message, onRetry = { attempt++ }) }
+        state.error != null && state.detail == null -> {
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                    Text("Detail Riwayat", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                if (state.isForbidden) {
+                    Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerRed)
+                            Text(state.error!!, color = DangerRed)
+                        }
+                    }
+                } else {
+                    ErrorCard(state.error!!, onRetry = { vm.onEvent(HistoryDetailEvent.Reload) })
+                }
+            }
             return
         }
-        is Load.Ok -> s.data
     }
+
+    val detail = state.detail ?: return
     val answers = remember(detail) { detail.answers.associate { it.code to it.answer } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(detail.summary.keluhanUtama, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+            }
+            Text(
+                detail.summary.keluhanUtama,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+        }
+
         Text(
             "${formatIso(detail.summary.createdAt)} · selesai dalam ${detail.durationSeconds} detik · basis pengetahuan v${detail.summary.kbVersion}" +
                 (detail.summary.nextCheckAt?.let { " · cek ulang ${formatIso(it)}" } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ResultContent(detail.result, kb, answers)
-        SharesSection(
-            container = container,
+
+        // Aksi Cepat Detail Sesi (S7 -> S8 Bagikan ke Dokter / Unduh PDF lokal)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onOpenShareWizard,
+                modifier = Modifier.weight(1f).height(50.dp),
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Bagikan")
+            }
+            OutlinedButton(
+                onClick = {
+                    val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
+                    vm.onEvent(
+                        HistoryDetailEvent.SetActionMessage(
+                            if (ok) "Ringkasan PDF lokal berhasil dibuat." else "Gagal membuat file PDF."
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f).height(50.dp),
+            ) {
+                Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Unduh PDF")
+            }
+        }
+
+        state.actionMessage?.let { msg ->
+            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+                Text(msg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+            }
+        }
+
+        ResultContent(detail.result, state.kb, answers)
+
+        // Bagian Manajemen Izin & Catatan Dokter (Swimlane 4)
+        SharesManagementSection(
             shares = detail.shares,
-            onShare = { sharing = true },
-            onChanged = { attempt++ },
+            isBusy = state.isBusyAction,
+            onOpenShareWizard = onOpenShareWizard,
+            onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
         )
-        deleteError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
         OutlinedButton(
-            onClick = { confirmDelete = true },
-            enabled = !deleting,
+            onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
+            enabled = !state.isBusyAction,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (deleting) "Menghapus…" else "Hapus data skrining ini") }
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
     }
 
-    if (sharing) {
-        ShareDialog(
-            container = container,
-            sessionId = id,
-            onDismiss = { sharing = false },
-            onShared = { attempt++ },
+    // Dialog Konfirmasi Cabut Akses Seketika
+    if (state.pendingRevokeShareId != null) {
+        val target = detail.shares.firstOrNull { it.id == state.pendingRevokeShareId }
+        AlertDialog(
+            onDismissRequest = { if (!state.isBusyAction) vm.onEvent(HistoryDetailEvent.DismissRevoke) },
+            title = { Text("Cabut akses dokter?") },
+            text = {
+                Text(
+                    "${target?.doctorName ?: "Dokter dengan kode akses ini"} tidak akan bisa membuka hasil skrining ini lagi (status dicabut seketika). " +
+                        "Catatan yang sudah ditulis dokter tetap tersimpan."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !state.isBusyAction,
+                    onClick = { vm.onEvent(HistoryDetailEvent.ConfirmRevoke) },
+                ) { Text(if (state.isBusyAction) "Mencabut…" else "Cabut akses", color = DangerRed) }
+            },
+            dismissButton = {
+                TextButton(enabled = !state.isBusyAction, onClick = { vm.onEvent(HistoryDetailEvent.DismissRevoke) }) {
+                    Text("Batal")
+                }
+            },
         )
     }
 
-    if (confirmDelete) {
+    // Dialog Konfirmasi Hapus Permanen
+    if (state.showDeleteDialog) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+            onDismissRequest = { vm.onEvent(HistoryDetailEvent.DismissDelete) },
             title = { Text("Hapus data skrining?") },
             text = {
                 Text(
                     "Jawaban, hasil, jejak penalaran, pengingat, dan semua akses berbagi ke dokter untuk skrining ini " +
-                        "akan dihapus permanen dari akun Anda. Tindakan ini tidak dapat dibatalkan."
+                        "akan dihapus permanen dari akun Anda dan perangkat. Tindakan ini tidak dapat dibatalkan."
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    deleting = true
-                    deleteError = null
-                    scope.launch {
-                        try {
-                            container.screenings.delete(id)
-                            onDeleted()
-                        } catch (e: ApiException) {
-                            deleteError = e.message
-                            deleting = false
-                        }
-                    }
-                }) { Text("Hapus permanen", color = DangerRed) }
+                TextButton(onClick = { vm.onEvent(HistoryDetailEvent.ConfirmDelete) }) {
+                    Text("Hapus permanen", color = DangerRed)
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } },
+            dismissButton = {
+                TextButton(onClick = { vm.onEvent(HistoryDetailEvent.DismissDelete) }) { Text("Batal") }
+            },
         )
     }
 }
