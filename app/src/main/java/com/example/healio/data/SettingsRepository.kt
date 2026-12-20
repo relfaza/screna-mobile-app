@@ -24,6 +24,9 @@ data class Settings(
     val onboardingDone: Boolean,
     /** Waktu persetujuan disclaimer awal di perangkat (epoch ms), null bila belum. */
     val initialDisclaimerAt: Long?,
+    /** Kontak darurat keluarga (disimpan lokal untuk tombol Hubungi Keluarga di S5). */
+    val emergencyContactName: String? = null,
+    val emergencyContactPhone: String? = null,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -33,6 +36,8 @@ class SettingsRepository(private val context: Context) {
         val lastSyncMessage = stringPreferencesKey("last_sync_message")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val initialDisclaimerAt = longPreferencesKey("initial_disclaimer_at")
+        val emergencyContactName = stringPreferencesKey("emergency_contact_name")
+        val emergencyContactPhone = stringPreferencesKey("emergency_contact_phone")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -42,6 +47,8 @@ class SettingsRepository(private val context: Context) {
             lastSyncMessage = p[Keys.lastSyncMessage],
             onboardingDone = p[Keys.onboardingDone] ?: false,
             initialDisclaimerAt = p[Keys.initialDisclaimerAt],
+            emergencyContactName = p[Keys.emergencyContactName],
+            emergencyContactPhone = p[Keys.emergencyContactPhone],
         )
     }
 
@@ -55,5 +62,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLastSync(message: String) = context.dataStore.edit {
         it[Keys.lastSyncAt] = System.currentTimeMillis()
         it[Keys.lastSyncMessage] = message
+    }
+
+    suspend fun setEmergencyContact(name: String, phone: String) = context.dataStore.edit {
+        val cleanPhone = phone.filter { c -> c.isDigit() || c == '+' }.take(20)
+        val cleanName = name.trim().take(60)
+        if (cleanPhone.isBlank()) {
+            it.remove(Keys.emergencyContactName)
+            it.remove(Keys.emergencyContactPhone)
+        } else {
+            it[Keys.emergencyContactName] = cleanName.ifBlank { "Keluarga" }
+            it[Keys.emergencyContactPhone] = cleanPhone
+        }
     }
 }

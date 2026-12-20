@@ -120,6 +120,8 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
     val educationVm: EducationViewModel = viewModel(
         factory = viewModelFactory { initializer { EducationViewModel(container.home) } }
     )
+    val settings by container.settings.settings.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
 
     // Sinkronkan KB berkala bila terakhir sinkron > 6 jam (Beranda sendiri juga menyinkronkan bila versi_kb naik).
     LaunchedEffect(Unit) {
@@ -200,9 +202,25 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             }
 
             composable("screening") {
-                val vm: ScreeningViewModel = viewModel(factory = viewModelFactory { initializer { ScreeningViewModel(container) } })
+                val vm: ScreeningViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            ScreeningViewModel(
+                                loadKnowledgeBase = { container.knowledgeBase.current() },
+                                loadSelfProfile = { container.loadSelfSubjectProfile() },
+                                sessionStore = container.screeningStore,
+                                resumeDraftId = null,
+                            )
+                        }
+                    }
+                )
                 ScreeningScreen(
                     vm = vm,
+                    emergencyContactName = settings?.emergencyContactName,
+                    emergencyContactPhone = settings?.emergencyContactPhone,
+                    onSaveEmergencyContact = { name, phone ->
+                        scope.launch { container.settings.setEmergencyContact(name, phone) }
+                    },
                     onOpenSaved = { id ->
                         nav.navigate("history/$id") {
                             popUpTo("home") { saveState = false }
@@ -215,10 +233,27 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             composable(
                 "screening/resume/{draftId}",
                 arguments = listOf(navArgument("draftId") { type = NavType.StringType }),
-            ) {
-                val vm: ScreeningViewModel = viewModel(factory = viewModelFactory { initializer { ScreeningViewModel(container) } })
+            ) { entry ->
+                val draftId = entry.arguments?.getString("draftId")
+                val vm: ScreeningViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            ScreeningViewModel(
+                                loadKnowledgeBase = { container.knowledgeBase.current() },
+                                loadSelfProfile = { container.loadSelfSubjectProfile() },
+                                sessionStore = container.screeningStore,
+                                resumeDraftId = draftId,
+                            )
+                        }
+                    }
+                )
                 ScreeningScreen(
                     vm = vm,
+                    emergencyContactName = settings?.emergencyContactName,
+                    emergencyContactPhone = settings?.emergencyContactPhone,
+                    onSaveEmergencyContact = { name, phone ->
+                        scope.launch { container.settings.setEmergencyContact(name, phone) }
+                    },
                     onOpenSaved = { id ->
                         nav.navigate("history/$id") {
                             popUpTo("home") { saveState = false }

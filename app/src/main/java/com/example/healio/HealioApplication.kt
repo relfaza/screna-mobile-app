@@ -13,9 +13,14 @@ import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.remote.HealioClient
 import com.example.healio.data.repository.HomeRepository
 import com.example.healio.data.repository.OfflineFirstHomeRepository
+import com.example.healio.data.repository.RoomScreeningSessionStore
+import com.example.healio.data.repository.ScreeningSessionStore
+import com.example.healio.domain.engine.ScreeningSubject
 import com.example.healio.reminder.ReminderScheduler
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.Period
 
 /** Kontainer dependensi manual berbasis kontrak interface (tanpa framework DI eksternal). */
 class AppContainer(app: Application) {
@@ -28,6 +33,14 @@ class AppContainer(app: Application) {
     val client = HealioClient(settings, gson)
     val auth = AuthRepository(app, gson, client, settings)
     val screenings = ScreeningRepository(auth, reminders, database.screeningDao())
+    val screeningStore: ScreeningSessionStore = RoomScreeningSessionStore(
+        context = app,
+        database = database,
+        auth = auth,
+        reminders = reminders,
+        networkMonitor = networkMonitor,
+        gson = gson,
+    )
     val home: HomeRepository = OfflineFirstHomeRepository(
         database = database,
         auth = auth,
@@ -46,6 +59,23 @@ class AppContainer(app: Application) {
     }
 
     suspend fun signOut(message: String? = null) = auth.signOut(message)
+
+    /** Menghitung profil subjek "Diri sendiri" dari akun pasien aktif untuk S4 (T09). */
+    suspend fun loadSelfSubjectProfile(): Pair<ScreeningSubject, Boolean> {
+        val user = auth.current()?.user ?: return ScreeningSubject() to false
+        val age = user.tanggalLahir?.let { raw ->
+            runCatching { Period.between(LocalDate.parse(raw), LocalDate.now()).years.coerceIn(0, 120) }.getOrNull()
+        } ?: user.tahunLahir?.let { year ->
+            (LocalDate.now().year - year).coerceIn(0, 120)
+        }
+        val subject = ScreeningSubject(
+            isSelf = true,
+            label = user.nama.ifBlank { "Diri sendiri" },
+            ageYears = age,
+            gender = user.jenisKelamin,
+        )
+        return subject to user.kelompokRentanManual
+    }
 
     /** Mengunduh basis pengetahuan terbit terbaru dari server (dengan cek keselamatan K9) dan mencatat hasilnya. */
     suspend fun syncKnowledgeBase(): SyncResult {

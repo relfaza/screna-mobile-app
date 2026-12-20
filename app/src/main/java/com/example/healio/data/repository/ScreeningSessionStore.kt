@@ -1,0 +1,303 @@
+package com.example.healio.data.repository
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.example.healio.data.AuthRepository
+import com.example.healio.data.NetworkMonitor
+import com.example.healio.data.ScreeningSyncWorker
+import com.example.healio.data.local.HealioDatabase
+import com.example.healio.data.local.PendingSyncEntity
+import com.example.healio.data.local.ScreeningSessionEntity
+import com.example.healio.data.remote.ApiException
+import com.example.healio.data.remote.SaveScreeningRequest
+import com.example.healio.domain.complaintLabel
+import com.example.healio.domain.engine.HybridScreeningResult
+import com.example.healio.domain.engine.ScreeningSubject
+import com.example.healio.domain.engine.SymptomAnswer
+import com.example.healio.domain.model.ScreeningResult
+import com.example.healio.reminder.ReminderScheduler
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+
+/** Payload serialisasi draf skrining di Room untuk auto-save & resume instan O(1). */
+data class ScreeningDraftPayload(
+    val sessionUuid: String,
+    val consentAtIso: String,
+    val stepName: String,
+    val subject: ScreeningSubject,
+    val selectedCategories: List<String>,
+    val redFlagIndex: Int,
+    val symptomIndex: Int,
+    val durationDays: Int?,
+    val isVulnerable: Boolean,
+    val hasAlarmSigns: Boolean,
+    val hasDrugRiskFactor: Boolean,
+    val answers: Map<String, SymptomAnswer>,
+    val startedAtEpochMs: Long,
+)
+
+data class CommitOutcome(
+    val localId: String,
+    val serverId: Long?,
+    val syncedOnline: Boolean,
+    val serverResult: ScreeningResult? = null,
+    val notice: String? = null,
+)
+
+/**
+ * Kontrak persistensi lokal (Room) & sinkronisasi latar belakang untuk alur S4–S6 (T08, T10, T12).
+ */
+interface ScreeningSessionStore {
+    suspend fun saveDraft(payload: ScreeningDraftPayload)
+    suspend fun loadDraft(draftId: String): ScreeningDraftPayload?
+    suspend fun discardDrafts()
+
+    /**
+     * Transaksi atomik Room (< 20 ms): hapus draf, simpan sesi final + pending_sync,
+     * jadwalkan FollowUpReminderWorker (T2 12 jam / T3 24 jam), dan picu background sync non-blocking.
+     */
+    suspend fun commitFinalSession(
+        sessionUuid: String,
+        consentAtIso: String,
+        primaryCategory: String,
+        answersBoolean: Map<String, Boolean>,
+        durationDays: Int,
+        isVulnerable: Boolean,
+        hasAlarmSigns: Boolean,
+        durationSeconds: Int,
+        result: HybridScreeningResult,
+    ): CommitOutcome
+}
+
+class RoomScreeningSessionStore(
+    private val context: Context,
+    private val database: HealioDatabase,
+    private val auth: AuthRepository,
+    private val reminders: ReminderScheduler,
+    private val networkMonitor: NetworkMonitor,
+    private val gson: Gson,
+) : ScreeningSessionStore {
+
+    private val screeningDao = database.screeningDao()
+    private val syncDao = database.syncDao()
+
+    override suspend fun saveDraft(payload: ScreeningDraftPayload) = withContext(Dispatchers.IO) {
+        val nowMs = System.currentTimeMillis()
+        val label = payload.selectedCategories.firstOrNull()?.let(::complaintLabel) ?: "Draf Skrining"
+        screeningDao.upsert(
+            ScreeningSessionEntity(
+                localId = payload.sessionUuid,
+                serverId = null,
+                status = ScreeningSessionEntity.STATUS_DRAFT,
+                syncStatus = ScreeningSessionEntity.SYNC_DRAFT,
+                complaintCategory = label,
+                triageCode = null,
+                triageName = null,
+                triageColor = null,
+                isRedFlag = payload.answers.any { (k, v) -> k in RED_FLAG_SET && v.asBoolean },
+                primarySuspectedCode = null,
+                primarySuspectedName = null,
+                kbVersion = 1,
+                draftPayloadJson = gson.toJson(payload),
+                createdAtIso = payload.consentAtIso,
+                updatedAtEpochMs = nowMs,
+                nextCheckAtIso = null,
+                activeShares = 0,
+            )
+        )
+    }
+
+    override suspend fun loadDraft(draftId: String): ScreeningDraftPayload? = withContext(Dispatchers.IO) {
+        val entity = screeningDao.getByLocalId(draftId) ?: screeningDao.getActiveDraft() ?: return@withContext null
+        val json = entity.draftPayloadJson ?: return@withContext null
+        runCatching { gson.fromJson(json, ScreeningDraftPayload::class.java) }.getOrNull()
+    }
+
+    override suspend fun discardDrafts() = withContext(Dispatchers.IO) {
+        screeningDao.deleteDrafts()
+    }
+
+    override suspend fun commitFinalSession(
+        sessionUuid: String,
+        consentAtIso: String,
+        primaryCategory: String,
+        answersBoolean: Map<String, Boolean>,
+        durationDays: Int,
+        isVulnerable: Boolean,
+        hasAlarmSigns: Boolean,
+        durationSeconds: Int,
+        result: HybridScreeningResult,
+    ): CommitOutcome = withContext(Dispatchers.IO) {
+        val nowMs = System.currentTimeMillis()
+        val nowIso = Instant.ofEpochMilli(nowMs).toString()
+        val request = SaveScreeningRequest(
+            complaintCategory = primaryCategory,
+            answers = answersBoolean,
+            durationDays = durationDays,
+            isVulnerable = isVulnerable,
+            hasAlarmSigns = hasAlarmSigns,
+            durationSeconds = durationSeconds,
+            consent = true,
+            clientUuid = sessionUuid,
+        )
+
+        // 1. Transaksi atomik Room (< 20 ms): hapus draf + simpan FINAL + antrekan pending_sync.
+        val localEntity = ScreeningSessionEntity(
+            localId = sessionUuid,
+            serverId = null,
+            status = ScreeningSessionEntity.STATUS_FINAL,
+            syncStatus = ScreeningSessionEntity.SYNC_PENDING,
+            complaintCategory = complaintLabel(primaryCategory),
+            triageCode = result.triageCode,
+            triageName = result.triage.name,
+            triageColor = result.triage.colorHex,
+            isRedFlag = result.hasRedFlag,
+            primarySuspectedCode = result.primarySuspected?.code,
+            primarySuspectedName = result.primarySuspected?.name,
+            kbVersion = result.kbVersion,
+            draftPayloadJson = null,
+            createdAtIso = nowIso,
+            updatedAtEpochMs = nowMs,
+            nextCheckAtIso = null,
+            activeShares = 0,
+        )
+        database.withTransaction {
+            screeningDao.deleteDrafts()
+            screeningDao.upsert(localEntity)
+            syncDao.enqueue(
+                PendingSyncEntity(
+                    clientUuid = sessionUuid,
+                    payloadJson = gson.toJson(request),
+                    createdAtEpochMs = nowMs,
+                )
+            )
+        }
+
+        // 2. Jadwalkan FollowUpReminderWorker untuk T2 (12 jam) atau T3/R20 (24 jam).
+        val reminderHours = when (result.triageCode) {
+            "T2" -> 12L
+            "T3" -> 24L
+            else -> null
+        }
+        val reminderActive = auth.current()?.user?.pengingatAktif == true
+        if (reminderActive && reminderHours != null) {
+            reminders.schedule(
+                sessionId = sessionUuid.hashCode().toLong().and(0x7fffffffL).coerceAtLeast(1L),
+                complaint = complaintLabel(primaryCategory),
+                hours = reminderHours,
+            )
+        }
+
+        // 3. Jika offline, daftarkan WorkManager agar sinkron otomatis saat online.
+        if (!networkMonitor.isOnline()) {
+            ScreeningSyncWorker.enqueue(context)
+            return@withContext CommitOutcome(
+                localId = sessionUuid,
+                serverId = null,
+                syncedOnline = false,
+                notice = "Hasil tersimpan aman di perangkat dan akan disinkronkan otomatis saat terhubung ke internet.",
+            )
+        }
+
+        // 4. Online: coba kirim idempoten segera; bila gagal tetap aman di pending_sync + WorkManager.
+        try {
+            val saved = auth.authed { saveScreening(it, request) }
+            database.withTransaction {
+                syncDao.delete(sessionUuid)
+                screeningDao.upsert(
+                    localEntity.copy(
+                        serverId = saved.id,
+                        syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
+                        triageCode = saved.result.triageCode,
+                        triageName = saved.result.triage.name,
+                        triageColor = saved.result.triage.colorHex,
+                        isRedFlag = saved.result.hasRedFlag,
+                        primarySuspectedCode = saved.result.primarySuspected?.code ?: result.primarySuspected?.code,
+                        primarySuspectedName = saved.result.primarySuspected?.name ?: result.primarySuspected?.name,
+                        kbVersion = saved.result.kbVersion,
+                    )
+                )
+            }
+            // Jadwalkan ulang pengingat memakai serverId agar deep-link notifikasi membuka detail server.
+            if (reminderActive && reminderHours != null) {
+                reminders.schedule(saved.id, complaintLabel(primaryCategory), reminderHours)
+            }
+            val server = saved.result
+            val kbNote = if (server.kbVersion > result.kbVersion) {
+                "Tersinkron dengan server (KB v${server.kbVersion})."
+            } else {
+                null
+            }
+            CommitOutcome(
+                localId = sessionUuid,
+                serverId = saved.id,
+                syncedOnline = true,
+                serverResult = server,
+                notice = kbNote,
+            )
+        } catch (_: ApiException) {
+            ScreeningSyncWorker.enqueue(context)
+            CommitOutcome(
+                localId = sessionUuid,
+                serverId = null,
+                syncedOnline = false,
+                notice = "Hasil tersimpan lokal. Sinkronisasi ke server sedang menunggu koneksi stabil.",
+            )
+        }
+    }
+
+    companion object {
+        private val RED_FLAG_SET = setOf("G17", "G18", "G19", "G20", "G21", "G22")
+    }
+}
+
+/** Implementasi Fake in-memory untuk unit test ScreeningViewModel (T12). */
+class FakeScreeningSessionStore(
+    initialDraft: ScreeningDraftPayload? = null,
+) : ScreeningSessionStore {
+    var storedDraft: ScreeningDraftPayload? = initialDraft
+        private set
+    var saveDraftCalls: Int = 0
+        private set
+    var discardDraftCalls: Int = 0
+        private set
+    var commitCalls: Int = 0
+        private set
+    var nextCommitServerId: Long? = 100L
+    var nextCommitOnline: Boolean = true
+
+    override suspend fun saveDraft(payload: ScreeningDraftPayload) {
+        saveDraftCalls++
+        storedDraft = payload
+    }
+
+    override suspend fun loadDraft(draftId: String): ScreeningDraftPayload? = storedDraft
+
+    override suspend fun discardDrafts() {
+        discardDraftCalls++
+        storedDraft = null
+    }
+
+    override suspend fun commitFinalSession(
+        sessionUuid: String,
+        consentAtIso: String,
+        primaryCategory: String,
+        answersBoolean: Map<String, Boolean>,
+        durationDays: Int,
+        isVulnerable: Boolean,
+        hasAlarmSigns: Boolean,
+        durationSeconds: Int,
+        result: HybridScreeningResult,
+    ): CommitOutcome {
+        commitCalls++
+        storedDraft = null
+        return CommitOutcome(
+            localId = sessionUuid,
+            serverId = if (nextCommitOnline) nextCommitServerId else null,
+            syncedOnline = nextCommitOnline,
+            notice = if (nextCommitOnline) null else "Tersimpan lokal (antrean offline).",
+        )
+    }
+}
