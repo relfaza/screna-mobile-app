@@ -11,6 +11,9 @@ import com.example.healio.data.local.PendingSyncEntity
 import com.example.healio.data.local.ScreeningSessionEntity
 import com.example.healio.data.remote.ApiException
 import com.example.healio.data.remote.SaveScreeningRequest
+import com.example.healio.data.remote.SessionAnswerDto
+import com.example.healio.data.remote.SessionDetailDto
+import com.example.healio.data.remote.SessionSummaryDto
 import com.example.healio.domain.complaintLabel
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.engine.ScreeningSubject
@@ -37,6 +40,10 @@ data class ScreeningDraftPayload(
     val hasDrugRiskFactor: Boolean,
     val answers: Map<String, SymptomAnswer>,
     val startedAtEpochMs: Long,
+    /** Detail granular opsional (Fase 2 FUNC-03); nullable agar backward-compatible dengan draf lama. */
+    val vulnerableItems: Set<String>? = null,
+    val alarmSignItems: Set<String>? = null,
+    val drugRiskItems: Set<String>? = null,
 )
 
 data class CommitOutcome(
@@ -144,7 +151,17 @@ class RoomScreeningSessionStore(
             clientUuid = sessionUuid,
         )
 
-        // 1. Transaksi atomik Room (< 20 ms): hapus draf + simpan FINAL + antrekan pending_sync.
+        // 1. Transaksi atomik Room (< 20 ms): hapus draf + simpan FINAL + snapshot detail offline terenkripsi + pending_sync.
+        val localDetail = buildDetailSnapshot(
+            sessionId = 0L,
+            createdAtIso = nowIso,
+            primaryCategory = primaryCategory,
+            durationSeconds = durationSeconds,
+            result = result,
+            authoritativeResult = result.baseResult,
+        )
+        val encryptedLocalDetail = SecureCipher.encryptColumn(gson.toJson(localDetail))
+
         val localEntity = ScreeningSessionEntity(
             localId = sessionUuid,
             serverId = null,
@@ -159,6 +176,7 @@ class RoomScreeningSessionStore(
             primarySuspectedName = result.primarySuspected?.name,
             kbVersion = result.kbVersion,
             draftPayloadJson = null,
+            detailJson = encryptedLocalDetail,
             createdAtIso = nowIso,
             updatedAtEpochMs = nowMs,
             nextCheckAtIso = null,
@@ -205,10 +223,24 @@ class RoomScreeningSessionStore(
         // 4. Online: coba kirim idempoten segera; bila gagal tetap aman di pending_sync + WorkManager.
         try {
             val saved = auth.authed { saveScreening(it, request) }
+            val syncedDetail = buildDetailSnapshot(
+                sessionId = saved.id,
+                createdAtIso = nowIso,
+                primaryCategory = primaryCategory,
+                durationSeconds = durationSeconds,
+                result = result,
+                authoritativeResult = saved.result,
+            )
+            val encryptedSyncedDetail = SecureCipher.encryptColumn(gson.toJson(syncedDetail))
+            val canonicalId = "server_${saved.id}"
             database.withTransaction {
                 syncDao.delete(sessionUuid)
+                if (sessionUuid != canonicalId) {
+                    screeningDao.deleteByLocalId(sessionUuid)
+                }
                 screeningDao.upsert(
                     localEntity.copy(
+                        localId = canonicalId,
                         serverId = saved.id,
                         syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
                         triageCode = saved.result.triageCode,
@@ -218,6 +250,7 @@ class RoomScreeningSessionStore(
                         primarySuspectedCode = saved.result.primarySuspected?.code ?: result.primarySuspected?.code,
                         primarySuspectedName = saved.result.primarySuspected?.name ?: result.primarySuspected?.name,
                         kbVersion = saved.result.kbVersion,
+                        detailJson = encryptedSyncedDetail,
                     )
                 )
             }
@@ -232,7 +265,7 @@ class RoomScreeningSessionStore(
                 null
             }
             CommitOutcome(
-                localId = sessionUuid,
+                localId = canonicalId,
                 serverId = saved.id,
                 syncedOnline = true,
                 serverResult = server,
@@ -247,6 +280,46 @@ class RoomScreeningSessionStore(
                 notice = "Hasil tersimpan lokal. Sinkronisasi ke server sedang menunggu koneksi stabil.",
             )
         }
+    }
+
+    /** Membangun snapshot detail sesi lokal untuk cache offline & ekspor PDF tanpa koneksi (FUNC-05). */
+    private fun buildDetailSnapshot(
+        sessionId: Long,
+        createdAtIso: String,
+        primaryCategory: String,
+        durationSeconds: Int,
+        result: HybridScreeningResult,
+        authoritativeResult: ScreeningResult,
+    ): SessionDetailDto {
+        val summary = SessionSummaryDto(
+            id = sessionId,
+            createdAt = createdAtIso,
+            keluhanUtama = complaintLabel(primaryCategory),
+            triageCode = authoritativeResult.triageCode,
+            triageName = authoritativeResult.triage.name,
+            triageColor = authoritativeResult.triage.colorHex,
+            isRedFlag = authoritativeResult.hasRedFlag,
+            dugaanUtama = authoritativeResult.primarySuspected?.code ?: result.primarySuspected?.code,
+            dugaanUtamaNama = authoritativeResult.primarySuspected?.name ?: result.primarySuspected?.name,
+            kbVersion = authoritativeResult.kbVersion,
+            nextCheckAt = null,
+            activeShares = 0,
+        )
+        val answers = result.answerExplanations.map { item ->
+            SessionAnswerDto(
+                code = item.code,
+                label = item.label,
+                answer = item.cfUser > 0.0,
+                isRedFlag = item.isRedFlag,
+            )
+        }
+        return SessionDetailDto(
+            summary = summary,
+            result = authoritativeResult,
+            answers = answers,
+            durationSeconds = durationSeconds,
+            shares = emptyList(),
+        )
     }
 
     companion object {

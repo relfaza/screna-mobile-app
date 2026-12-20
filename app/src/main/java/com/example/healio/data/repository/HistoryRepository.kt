@@ -2,6 +2,7 @@ package com.example.healio.data.repository
 
 import androidx.compose.runtime.Immutable
 import com.example.healio.data.ScreeningRepository
+import com.example.healio.data.SecureCipher
 import com.example.healio.data.local.ScreeningDao
 import com.example.healio.data.local.ScreeningSessionEntity
 import com.example.healio.data.remote.ApiException
@@ -9,6 +10,7 @@ import com.example.healio.data.remote.DoctorDto
 import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.data.remote.ShareInfoDto
 import com.example.healio.data.remote.ShareOptionsDto
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,10 @@ interface HistoryRepository {
     fun observeHistory(): Flow<List<HistorySessionItem>>
     suspend fun syncHistory(isOnline: Boolean): HistorySyncResult
     suspend fun getSessionDetail(serverId: Long): SessionDetailDto
+    /** Membaca cache detail offline terenkripsi dari Room berdasarkan [serverId] (FUNC-05). */
+    suspend fun getCachedSessionDetail(serverId: Long): SessionDetailDto? = null
+    /** Membaca detail sesi lokal (mis. yang masih PENDING sync) dari Room berdasarkan [localId]. */
+    suspend fun getLocalSessionDetail(localId: String): SessionDetailDto? = null
     suspend fun deleteSession(serverId: Long)
     suspend fun getVerifiedDoctors(): List<DoctorDto>
     suspend fun createShare(
@@ -68,6 +74,7 @@ class OfflineFirstHistoryRepository(
     private val screeningDao: ScreeningDao,
     private val screeningRepository: ScreeningRepository,
     private val homeRepository: HomeRepository,
+    private val gson: Gson,
 ) : HistoryRepository {
 
     private val syncMutex = Mutex()
@@ -103,7 +110,13 @@ class OfflineFirstHistoryRepository(
 
     override suspend fun getSessionDetail(serverId: Long): SessionDetailDto = withContext(Dispatchers.IO) {
         try {
-            screeningRepository.detail(serverId)
+            val detail = screeningRepository.detail(serverId)
+            // FUNC-05: simpan cache detail terenkripsi di Room agar dapat dibuka kembali saat offline.
+            runCatching {
+                val encrypted = SecureCipher.encryptColumn(gson.toJson(detail))
+                screeningDao.updateDetailJson(serverId, encrypted)
+            }
+            detail
         } catch (e: ApiException) {
             // TC14 RBAC: beri pesan eksplisit saat akses ke sesi pengguna lain ditolak (403).
             if (e.status == 403) {
@@ -111,6 +124,21 @@ class OfflineFirstHistoryRepository(
             }
             throw e
         }
+    }
+
+    override suspend fun getCachedSessionDetail(serverId: Long): SessionDetailDto? = withContext(Dispatchers.IO) {
+        val encrypted = screeningDao.getByServerId(serverId)?.detailJson ?: return@withContext null
+        decodeCachedDetail(encrypted)
+    }
+
+    override suspend fun getLocalSessionDetail(localId: String): SessionDetailDto? = withContext(Dispatchers.IO) {
+        val encrypted = screeningDao.getByLocalId(localId)?.detailJson ?: return@withContext null
+        decodeCachedDetail(encrypted)
+    }
+
+    private fun decodeCachedDetail(encrypted: String): SessionDetailDto? {
+        val raw = SecureCipher.decryptColumn(encrypted) ?: return null
+        return runCatching { gson.fromJson(raw, SessionDetailDto::class.java) }.getOrNull()
     }
 
     override suspend fun deleteSession(serverId: Long) = withContext(Dispatchers.IO) {
@@ -161,6 +189,8 @@ class FakeHistoryRepository(
     initialItems: List<HistorySessionItem> = emptyList(),
     private val doctorsList: List<DoctorDto> = emptyList(),
     var detailProvider: (Long) -> SessionDetailDto = { throw ApiException(404, "Tidak ditemukan") },
+    var cachedDetailProvider: (Long) -> SessionDetailDto? = { null },
+    var localDetailProvider: (String) -> SessionDetailDto? = { null },
 ) : HistoryRepository {
 
     private val _items = MutableStateFlow(initialItems)
@@ -188,6 +218,10 @@ class FakeHistoryRepository(
     }
 
     override suspend fun getSessionDetail(serverId: Long): SessionDetailDto = detailProvider(serverId)
+
+    override suspend fun getCachedSessionDetail(serverId: Long): SessionDetailDto? = cachedDetailProvider(serverId)
+
+    override suspend fun getLocalSessionDetail(localId: String): SessionDetailDto? = localDetailProvider(localId)
 
     override suspend fun deleteSession(serverId: Long) {
         deleteCalls.add(serverId)

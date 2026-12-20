@@ -94,6 +94,7 @@ fun triageChipColors(code: String): Pair<Color, Color> = when (code) {
 fun HistoryScreen(
     vm: HistoryListViewModel,
     onOpen: (Long) -> Unit,
+    onOpenLocal: (String) -> Unit = {},
     onNewScreening: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -229,7 +230,7 @@ fun HistoryScreen(
                     }
 
                     items(state.items, key = { it.localId }) { item ->
-                        HistoryItemCard(item = item, onOpen = onOpen)
+                        HistoryItemCard(item = item, onOpen = onOpen, onOpenLocal = onOpenLocal)
                     }
 
                     if (state.hasMore) {
@@ -249,12 +250,18 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryItemCard(item: HistorySessionItem, onOpen: (Long) -> Unit) {
+private fun HistoryItemCard(
+    item: HistorySessionItem,
+    onOpen: (Long) -> Unit,
+    onOpenLocal: (String) -> Unit,
+) {
     val (bg, fg) = triageChipColors(item.triageCode)
     val serverId = item.serverId
     Card(
-        onClick = { if (serverId != null && serverId > 0) onOpen(serverId) },
-        enabled = serverId != null && serverId > 0,
+        onClick = {
+            if (serverId != null && serverId > 0) onOpen(serverId)
+            else onOpenLocal(item.localId)
+        },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
@@ -273,7 +280,7 @@ private fun HistoryItemCard(item: HistorySessionItem, onOpen: (Long) -> Unit) {
             )
             if (item.isPendingSync) {
                 Text(
-                    "Menunggu sinkronisasi ke server · tarik ke bawah untuk sinkronkan",
+                    "Menunggu sinkronisasi server · ketuk untuk lihat salinan lokal atau tarik untuk sinkronkan",
                     style = MaterialTheme.typography.labelSmall,
                     color = WarnText,
                     fontWeight = FontWeight.SemiBold,
@@ -373,10 +380,37 @@ fun HistoryDetailScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        state.offlineBanner?.let { banner ->
+            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
+                    Text(banner, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    if (!state.isLocalPending) {
+                        TextButton(onClick = { vm.onEvent(HistoryDetailEvent.Reload) }) { Text("Coba lagi") }
+                    }
+                }
+            }
+        }
+
         // Aksi Cepat Detail Sesi (S7 -> S8 Bagikan ke Dokter / Unduh PDF lokal)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = onOpenShareWizard,
+                enabled = !state.isLocalPending,
+                onClick = {
+                    if (state.isOfflineCache) {
+                        vm.onEvent(
+                            HistoryDetailEvent.SetActionMessage(
+                                "Berbagi ke dokter memerlukan koneksi internet. Anda tetap bisa mengunduh ringkasan PDF secara offline."
+                            )
+                        )
+                    } else {
+                        onOpenShareWizard()
+                    }
+                },
                 modifier = Modifier.weight(1f).height(50.dp),
             ) {
                 Icon(Icons.Filled.Share, contentDescription = null)
@@ -414,19 +448,21 @@ fun HistoryDetailScreen(
         ResultContent(detail.result, state.kb, answers)
 
         // Bagian Manajemen Izin & Catatan Dokter (Swimlane 4)
-        SharesManagementSection(
-            shares = detail.shares,
-            isBusy = state.isBusyAction,
-            onOpenShareWizard = onOpenShareWizard,
-            onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
-        )
+        if (!state.isLocalPending) {
+            SharesManagementSection(
+                shares = detail.shares,
+                isBusy = state.isBusyAction || state.isOfflineCache,
+                onOpenShareWizard = onOpenShareWizard,
+                onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
+            )
 
-        OutlinedButton(
-            onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
-            enabled = !state.isBusyAction,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
+            OutlinedButton(
+                onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
+                enabled = !state.isBusyAction && !state.isOfflineCache,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
+        }
     }
 
     // Dialog Konfirmasi Cabut Akses Seketika
