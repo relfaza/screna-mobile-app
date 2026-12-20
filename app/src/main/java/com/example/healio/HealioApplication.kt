@@ -15,6 +15,8 @@ import com.example.healio.data.repository.HistoryRepository
 import com.example.healio.data.repository.HomeRepository
 import com.example.healio.data.repository.OfflineFirstHistoryRepository
 import com.example.healio.data.repository.OfflineFirstHomeRepository
+import com.example.healio.data.repository.ProfileRepository
+import com.example.healio.data.repository.RemoteProfileRepository
 import com.example.healio.data.repository.RoomScreeningSessionStore
 import com.example.healio.data.repository.ScreeningSessionStore
 import com.example.healio.domain.engine.ScreeningSubject
@@ -53,6 +55,11 @@ class AppContainer(app: Application) {
     val history: HistoryRepository = OfflineFirstHistoryRepository(
         screeningDao = database.screeningDao(),
         screeningRepository = screenings,
+        homeRepository = home,
+    )
+    val profile: ProfileRepository = RemoteProfileRepository(
+        auth = auth,
+        syncDao = database.syncDao(),
         homeRepository = home,
     )
 
