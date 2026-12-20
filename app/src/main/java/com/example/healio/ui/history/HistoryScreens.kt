@@ -1,44 +1,31 @@
 package com.example.healio.ui.history
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FilterListOff
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,27 +34,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healio.R
 import com.example.healio.data.repository.HistorySessionItem
-import com.example.healio.ui.result.Chip
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaDialog
+import com.example.healio.ui.components.ScrenaEmptyState
+import com.example.healio.ui.components.ScrenaErrorState
+import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkeletonCard
+import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.result.ResultContent
 import com.example.healio.ui.result.ScreeningPdfExporter
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.DangerText
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.triageSurfaceColors
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -85,8 +79,7 @@ fun formatIso(iso: String?): String = parseIso(iso)?.let { formatTime(it.toEpoch
 fun triageChipColors(code: String): Pair<Color, Color> = triageSurfaceColors(code)
 
 /**
- * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings):
- * Filter triase (T1/T2/T3), filter periode (7/30 hari), pagination, pull-to-refresh, & empty state CTA.
+ * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,109 +98,98 @@ fun HistoryScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(
+                horizontal = ScrenaTheme.spacing.screenHorizontal,
+                vertical = ScrenaTheme.spacing.lg,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
             modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "header") {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Riwayat skrining",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { heading() },
+                        text = stringResource(R.string.history_title),
+                        style = ScrenaTheme.textScale.largeTitle,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    Button(onClick = onNewScreening) { Text("+ Skrining") }
+                    ScrenaPrimaryButton(
+                        text = stringResource(R.string.history_cta_new),
+                        leadingIcon = Icons.Outlined.Add,
+                        height = ScrenaTheme.spacing.compactButtonHeight,
+                        pill = true,
+                        fullWidth = false,
+                        onClick = onNewScreening,
+                    )
                 }
             }
 
             if (state.syncBanner != null) {
                 item(key = "sync_banner") {
-                    Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
-                            Text(state.syncBanner!!, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { vm.onEvent(HistoryListEvent.Refresh) }) { Text("Coba lagi") }
-                        }
-                    }
+                    ScrenaBanner(
+                        message = state.syncBanner!!,
+                        tone = ScrenaBannerTone.WARNING,
+                        icon = Icons.Outlined.CloudOff,
+                        actionLabel = stringResource(R.string.action_retry),
+                        onAction = { vm.onEvent(HistoryListEvent.Refresh) },
+                    )
                 }
             }
 
-            // Filter Triase (T1 / T2 / T3)
             item(key = "triage_filters") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
                     items(TriageFilter.entries, key = { it.name }) { filter ->
-                        FilterChip(
+                        ScrenaFilterChip(
+                            label = filter.label,
                             selected = state.triageFilter == filter,
                             onClick = { vm.onEvent(HistoryListEvent.SelectTriage(filter)) },
-                            label = { Text(filter.label) },
                         )
                     }
                 }
             }
 
-            // Filter Periode (7 hari / 30 hari)
             item(key = "period_filters") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
                     items(PeriodFilter.entries, key = { it.name }) { filter ->
-                        FilterChip(
+                        ScrenaFilterChip(
+                            label = filter.label,
                             selected = state.periodFilter == filter,
                             onClick = { vm.onEvent(HistoryListEvent.SelectPeriod(filter)) },
-                            label = { Text(filter.label) },
                         )
                     }
                 }
             }
 
             when {
-                state.isInitialLoading -> item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                state.isInitialLoading -> items(3, key = { "skeleton_$it" }) {
+                    ScrenaSkeletonCard()
                 }
 
                 state.totalCachedCount == 0 -> item(key = "empty_all") {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.HealthAndSafety, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("Belum ada riwayat skrining", fontWeight = FontWeight.Bold)
-                            }
-                            Text(
-                                "Hasil skrining yang Anda lakukan akan tersimpan otomatis di perangkat dan akun Anda untuk pemantauan maupun berbagi ke dokter.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Button(onClick = onNewScreening, modifier = Modifier.fillMaxWidth()) {
-                                Text("Mulai Skrining Pertama")
-                            }
-                        }
-                    }
+                    ScrenaEmptyState(
+                        title = stringResource(R.string.history_empty_title),
+                        description = stringResource(R.string.history_empty_desc),
+                        icon = Icons.Outlined.HealthAndSafety,
+                        actionLabel = stringResource(R.string.history_empty_cta),
+                        onAction = onNewScreening,
+                    )
                 }
 
                 state.items.isEmpty() -> item(key = "empty_filtered") {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Tidak ada riwayat yang cocok dengan filter yang dipilih.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedButton(onClick = {
+                    ScrenaEmptyState(
+                        title = stringResource(R.string.history_empty_filtered_title),
+                        description = stringResource(R.string.history_empty_filtered_desc),
+                        icon = Icons.Outlined.FilterListOff,
+                        actionLabel = stringResource(R.string.history_reset_filter),
+                        onAction = {
                             vm.onEvent(HistoryListEvent.SelectTriage(TriageFilter.ALL))
                             vm.onEvent(HistoryListEvent.SelectPeriod(PeriodFilter.ALL))
-                        }) { Text("Reset filter") }
-                    }
+                        },
+                    )
                 }
 
                 else -> {
@@ -216,15 +198,16 @@ fun HistoryScreen(
                     }.take(2)
                     dueItems.forEach { due ->
                         item(key = "due-${due.localId}") {
-                            Card(colors = CardDefaults.cardColors(containerColor = WarnBg), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        "Waktunya cek ulang keluhan ${due.complaintCategory} (${formatIso(due.createdAtIso)}). Apakah membaik?",
-                                        color = WarnText,
-                                    )
-                                    TextButton(onClick = onNewScreening) { Text("Skrining ulang") }
-                                }
-                            }
+                            ScrenaBanner(
+                                message = stringResource(
+                                    R.string.history_due_reminder,
+                                    due.complaintCategory,
+                                    formatIso(due.createdAtIso),
+                                ),
+                                tone = ScrenaBannerTone.WARNING,
+                                actionLabel = stringResource(R.string.history_rescreen_action),
+                                onAction = onNewScreening,
+                            )
                         }
                     }
 
@@ -234,12 +217,10 @@ fun HistoryScreen(
 
                     if (state.hasMore) {
                         item(key = "load_more") {
-                            OutlinedButton(
+                            ScrenaSecondaryButton(
+                                text = stringResource(R.string.history_load_more, state.items.size, state.totalMatchedCount),
                                 onClick = { vm.onEvent(HistoryListEvent.LoadMore) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Muat lebih banyak (${state.items.size}/${state.totalMatchedCount})")
-                            }
+                            )
                         }
                     }
                 }
@@ -256,46 +237,59 @@ private fun HistoryItemCard(
 ) {
     val (bg, fg) = triageChipColors(item.triageCode)
     val serverId = item.serverId
-    Card(
+
+    ScrenaCard(
         onClick = {
             if (serverId != null && serverId > 0) onOpen(serverId)
             else onOpenLocal(item.localId)
         },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
+        contentPadding = ScrenaTheme.spacing.md,
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.complaintCategory, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Chip(item.triageCode, container = bg, color = fg)
-            }
-            Text(item.triageName, style = MaterialTheme.typography.labelLarge, color = fg)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+        ) {
             Text(
-                formatIso(item.createdAtIso) + " · " +
-                    if (item.isRedFlag) "Tanda bahaya" else (item.primarySuspectedName ?: "Tidak teridentifikasi spesifik"),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (item.isRedFlag) DangerText else MaterialTheme.colorScheme.onSurfaceVariant,
+                text = item.complaintCategory,
+                style = ScrenaTheme.textScale.headline,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
-            if (item.isPendingSync) {
-                Text(
-                    "Menunggu sinkronisasi server · ketuk untuk lihat salinan lokal atau tarik untuk sinkronkan",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = WarnText,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            item.nextCheckAtIso?.let {
-                Text("Cek ulang: ${formatIso(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
-            if (item.activeShares > 0) {
-                Text(
-                    "Dibagikan ke dokter (${item.activeShares} akses aktif)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            ScrenaPillBadge(text = item.triageCode, containerColor = bg, contentColor = fg)
+        }
+        Text(
+            text = item.triageName,
+            style = ScrenaTheme.textScale.subheadline,
+            color = fg,
+        )
+        Text(
+            text = formatIso(item.createdAtIso) + " · " +
+                if (item.isRedFlag) stringResource(R.string.history_red_flag_label)
+                else (item.primarySuspectedName ?: stringResource(R.string.history_unidentified_label)),
+            style = ScrenaTheme.textScale.footnote,
+            color = if (item.isRedFlag) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (item.isPendingSync) {
+            Text(
+                text = stringResource(R.string.history_pending_hint),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.warnFg,
+            )
+        }
+        item.nextCheckAtIso?.let {
+            Text(
+                text = stringResource(R.string.history_next_check, formatIso(it)),
+                style = ScrenaTheme.textScale.caption1,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (item.activeShares > 0) {
+            Text(
+                text = stringResource(R.string.history_active_shares, item.activeShares),
+                style = ScrenaTheme.textScale.caption1,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -303,8 +297,9 @@ private fun HistoryItemCard(
 /**
  * S7 — Detail Sesi Riwayat:
  * Jawaban, Skor/Dugaan, Jejak Aturan, Catatan Dokter, Status Berbagi + Cabut Akses seketika,
- * Unduh PDF lokal (offline), Bagikan ke Dokter (masuk S8 Wizard), dan Hapus Sesi.
+ * Unduh PDF lokal (offline), Bagikan ke Dokter (S8 Wizard), dan Hapus Sesi.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryDetailScreen(
     vm: HistoryDetailViewModel,
@@ -317,6 +312,10 @@ fun HistoryDetailScreen(
     val scope = rememberCoroutineScope()
     var exportingPdf by remember { mutableStateOf(false) }
 
+    val shareOfflineMsg = stringResource(R.string.history_detail_share_offline_msg)
+    val pdfOkMsg = stringResource(R.string.history_detail_pdf_ok)
+    val pdfFailMsg = stringResource(R.string.history_detail_pdf_fail)
+
     LaunchedEffect(vm) {
         vm.effects.collect { effect ->
             when (effect) {
@@ -327,26 +326,30 @@ fun HistoryDetailScreen(
 
     when {
         state.isLoading -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
             return
         }
         state.error != null && state.detail == null -> {
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+            Column(Modifier.fillMaxSize()) {
+                ScrenaTopBar(title = stringResource(R.string.history_detail_title), onBack = onBack)
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = ScrenaTheme.spacing.screenHorizontal,
+                        vertical = ScrenaTheme.spacing.md,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+                ) {
+                    if (state.isForbidden) {
+                        ScrenaBanner(
+                            message = state.error!!,
+                            tone = ScrenaBannerTone.DANGER,
+                            icon = Icons.Outlined.Lock,
+                        )
+                    } else {
+                        ErrorCard(state.error!!, onRetry = { vm.onEvent(HistoryDetailEvent.Reload) })
                     }
-                    Text("Detail Riwayat", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                if (state.isForbidden) {
-                    Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = DangerText)
-                            Text(state.error!!, color = DangerText)
-                        }
-                    }
-                } else {
-                    ErrorCard(state.error!!, onRetry = { vm.onEvent(HistoryDetailEvent.Reload) })
                 }
             }
             return
@@ -355,173 +358,138 @@ fun HistoryDetailScreen(
 
     val detail = state.detail ?: return
     val answers = remember(detail) { detail.answers.associate { it.code to it.answer } }
+    val nextCheckSuffix = detail.summary.nextCheckAt?.let {
+        stringResource(R.string.history_detail_meta_next, formatIso(it))
+    }.orEmpty()
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-            }
+    Column(Modifier.fillMaxSize()) {
+        ScrenaTopBar(title = detail.summary.keluhanUtama, onBack = onBack)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = ScrenaTheme.spacing.screenHorizontal,
+                    vertical = ScrenaTheme.spacing.sm,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
             Text(
-                detail.summary.keluhanUtama,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-        }
-
-        Text(
-            "${formatIso(detail.summary.createdAt)} · selesai dalam ${detail.durationSeconds} detik · basis pengetahuan v${detail.summary.kbVersion}" +
-                (detail.summary.nextCheckAt?.let { " · cek ulang ${formatIso(it)}" } ?: ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        state.offlineBanner?.let { banner ->
-            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Filled.CloudOff, contentDescription = null, tint = WarnText)
-                    Text(banner, color = WarnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    if (!state.isLocalPending) {
-                        TextButton(onClick = { vm.onEvent(HistoryDetailEvent.Reload) }) { Text("Coba lagi") }
-                    }
-                }
-            }
-        }
-
-        // Aksi Cepat Detail Sesi (S7 -> S8 Bagikan ke Dokter / Unduh PDF lokal)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                enabled = !state.isLocalPending,
-                onClick = {
-                    if (state.isOfflineCache) {
-                        vm.onEvent(
-                            HistoryDetailEvent.SetActionMessage(
-                                "Berbagi ke dokter memerlukan koneksi internet. Anda tetap bisa mengunduh ringkasan PDF secara offline."
-                            )
-                        )
-                    } else {
-                        onOpenShareWizard()
-                    }
-                },
-                modifier = Modifier.weight(1f).height(50.dp),
-            ) {
-                Icon(Icons.Filled.Share, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Bagikan")
-            }
-            OutlinedButton(
-                enabled = !exportingPdf,
-                onClick = {
-                    exportingPdf = true
-                    scope.launch {
-                        val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
-                        vm.onEvent(
-                            HistoryDetailEvent.SetActionMessage(
-                                if (ok) "Ringkasan PDF lokal berhasil dibuat." else "Gagal membuat file PDF."
-                            )
-                        )
-                        exportingPdf = false
-                    }
-                },
-                modifier = Modifier.weight(1f).height(50.dp),
-            ) {
-                Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(if (exportingPdf) "Membuat…" else "Unduh PDF")
-            }
-        }
-
-        state.actionMessage?.let { msg ->
-            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                Text(msg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
-        }
-
-        ResultContent(detail.result, state.kb, answers)
-
-        // Bagian Manajemen Izin & Catatan Dokter (Swimlane 4)
-        if (!state.isLocalPending) {
-            SharesManagementSection(
-                shares = detail.shares,
-                isBusy = state.isBusyAction || state.isOfflineCache,
-                onOpenShareWizard = onOpenShareWizard,
-                onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
+                text = stringResource(
+                    R.string.history_detail_meta,
+                    formatIso(detail.summary.createdAt),
+                    detail.durationSeconds,
+                    detail.summary.kbVersion,
+                ) + nextCheckSuffix,
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
             )
 
-            OutlinedButton(
-                onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
-                enabled = !state.isBusyAction && !state.isOfflineCache,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) { Text(if (state.isBusyAction) "Memproses…" else "Hapus data skrining ini") }
+            state.offlineBanner?.let { banner ->
+                ScrenaBanner(
+                    message = banner,
+                    tone = ScrenaBannerTone.WARNING,
+                    icon = Icons.Outlined.CloudOff,
+                    actionLabel = if (!state.isLocalPending) stringResource(R.string.action_retry) else null,
+                    onAction = if (!state.isLocalPending) { { vm.onEvent(HistoryDetailEvent.Reload) } } else null,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ScrenaPrimaryButton(
+                    text = stringResource(R.string.history_detail_share_btn),
+                    leadingIcon = Icons.Outlined.Share,
+                    enabled = !state.isLocalPending,
+                    onClick = {
+                        if (state.isOfflineCache) {
+                            vm.onEvent(HistoryDetailEvent.SetActionMessage(shareOfflineMsg))
+                        } else {
+                            onOpenShareWizard()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                ScrenaSecondaryButton(
+                    text = stringResource(if (exportingPdf) R.string.s6_pdf_making else R.string.action_download_pdf),
+                    loading = exportingPdf,
+                    leadingIcon = Icons.Outlined.PictureAsPdf,
+                    onClick = {
+                        exportingPdf = true
+                        scope.launch {
+                            val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
+                            vm.onEvent(HistoryDetailEvent.SetActionMessage(if (ok) pdfOkMsg else pdfFailMsg))
+                            exportingPdf = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            state.actionMessage?.let { msg ->
+                ScrenaBanner(message = msg, tone = ScrenaBannerTone.INFO)
+            }
+
+            ResultContent(detail.result, state.kb, answers)
+
+            if (!state.isLocalPending) {
+                SharesManagementSection(
+                    shares = detail.shares,
+                    isBusy = state.isBusyAction || state.isOfflineCache,
+                    onOpenShareWizard = onOpenShareWizard,
+                    onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
+                )
+
+                ScrenaDestructiveButton(
+                    text = stringResource(if (state.isBusyAction) R.string.history_detail_processing else R.string.history_detail_delete_btn),
+                    solid = false,
+                    leadingIcon = Icons.Outlined.DeleteOutline,
+                    enabled = !state.isBusyAction && !state.isOfflineCache,
+                    onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
+                )
+            }
         }
     }
 
-    // Dialog Konfirmasi Cabut Akses Seketika
     if (state.pendingRevokeShareId != null) {
         val target = detail.shares.firstOrNull { it.id == state.pendingRevokeShareId }
-        AlertDialog(
+        val docName = target?.doctorName ?: stringResource(R.string.history_revoke_default_doctor)
+        ScrenaDialog(
             onDismissRequest = { if (!state.isBusyAction) vm.onEvent(HistoryDetailEvent.DismissRevoke) },
-            title = { Text("Cabut akses dokter?") },
-            text = {
-                Text(
-                    "${target?.doctorName ?: "Dokter dengan kode akses ini"} tidak akan bisa membuka hasil skrining ini lagi (status dicabut seketika). " +
-                        "Catatan yang sudah ditulis dokter tetap tersimpan."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !state.isBusyAction,
-                    onClick = { vm.onEvent(HistoryDetailEvent.ConfirmRevoke) },
-                ) { Text(if (state.isBusyAction) "Mencabut…" else "Cabut akses", color = DangerRed) }
-            },
-            dismissButton = {
-                TextButton(enabled = !state.isBusyAction, onClick = { vm.onEvent(HistoryDetailEvent.DismissRevoke) }) {
-                    Text("Batal")
-                }
-            },
+            title = stringResource(R.string.history_revoke_title),
+            message = stringResource(R.string.history_revoke_body, docName),
+            confirmLabel = stringResource(if (state.isBusyAction) R.string.history_revoke_busy else R.string.history_revoke_confirm),
+            onConfirm = { vm.onEvent(HistoryDetailEvent.ConfirmRevoke) },
+            dismissLabel = stringResource(R.string.action_cancel),
+            onDismiss = { vm.onEvent(HistoryDetailEvent.DismissRevoke) },
+            destructiveConfirm = true,
+            confirmEnabled = !state.isBusyAction,
         )
     }
 
-    // Dialog Konfirmasi Hapus Permanen
     if (state.showDeleteDialog) {
-        AlertDialog(
+        ScrenaDialog(
             onDismissRequest = { vm.onEvent(HistoryDetailEvent.DismissDelete) },
-            title = { Text("Hapus data skrining?") },
-            text = {
-                Text(
-                    "Jawaban, hasil, jejak penalaran, pengingat, dan semua akses berbagi ke dokter untuk skrining ini " +
-                        "akan dihapus permanen dari akun Anda dan perangkat. Tindakan ini tidak dapat dibatalkan."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.onEvent(HistoryDetailEvent.ConfirmDelete) }) {
-                    Text("Hapus permanen", color = DangerRed)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.onEvent(HistoryDetailEvent.DismissDelete) }) { Text("Batal") }
-            },
+            title = stringResource(R.string.history_delete_title),
+            message = stringResource(R.string.history_delete_body),
+            confirmLabel = stringResource(R.string.history_delete_confirm),
+            onConfirm = { vm.onEvent(HistoryDetailEvent.ConfirmDelete) },
+            dismissLabel = stringResource(R.string.action_cancel),
+            onDismiss = { vm.onEvent(HistoryDetailEvent.DismissDelete) },
+            destructiveConfirm = true,
         )
     }
 }
 
 @Composable
 fun ErrorCard(message: String, onRetry: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(message, color = MaterialTheme.colorScheme.onSurface)
-            Button(onClick = onRetry) { Text("Coba lagi") }
-        }
-    }
+    ScrenaErrorState(
+        title = stringResource(R.string.history_detail_error_title),
+        message = message,
+        onRetry = onRetry,
+        retryLabel = stringResource(R.string.action_retry),
+    )
 }

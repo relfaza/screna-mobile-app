@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,35 +12,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,30 +42,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.AppContainer
+import com.example.healio.R
 import com.example.healio.data.AuthState
+import com.example.healio.ui.components.ScrenaBanner
+import com.example.healio.ui.components.ScrenaBannerTone
+import com.example.healio.ui.components.ScrenaCard
+import com.example.healio.ui.components.ScrenaCheckRow
+import com.example.healio.ui.components.ScrenaDestructiveButton
+import com.example.healio.ui.components.ScrenaDialog
+import com.example.healio.ui.components.ScrenaEmptyState
+import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaGroupedSection
+import com.example.healio.ui.components.ScrenaPasswordField
+import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaSwitchRow
+import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaTextField
+import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.history.describeSharedData
 import com.example.healio.ui.history.formatIso
-import com.example.healio.ui.screening.CheckRow
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
-import com.example.healio.ui.theme.DangerBg
-import com.example.healio.ui.theme.DangerRed
-import com.example.healio.ui.theme.DangerText
-import com.example.healio.ui.theme.HealioTealLight
-import com.example.healio.ui.theme.WarnBg
-import com.example.healio.ui.theme.WarnText
+import com.example.healio.ui.theme.ScrenaTheme
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -87,32 +80,32 @@ import java.util.Locale
 
 private val EDIT_DATE_FMT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSubPage(
     title: String,
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-            }
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
+    Column(Modifier.fillMaxSize()) {
+        ScrenaTopBar(title = title, onBack = onBack)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = ScrenaTheme.spacing.screenHorizontal,
+                    vertical = ScrenaTheme.spacing.sm,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            content()
         }
-        content()
     }
 }
 
-/** Form Edit Profil (`profile/edit`): Nama, No. HP, Tanggal Lahir (≤ hari ini), Jenis Kelamin, F02. */
+/** Form Edit Profil (`profile/edit`): Nama, No. HP, Tanggal Lahir (<= hari ini), Jenis Kelamin, F02. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
@@ -134,73 +127,78 @@ fun EditProfileScreen(
     var openPicker by remember { mutableStateOf(false) }
 
     val formattedDate = tanggalLahir?.let { runCatching { LocalDate.parse(it).format(EDIT_DATE_FMT) }.getOrNull() }.orEmpty()
+    val pickLabel = stringResource(R.string.auth_birthdate_cd_pick)
 
-    SettingsSubPage(title = "Edit Profil", onBack = onBack) {
-        OutlinedTextField(
-            value = nama,
-            onValueChange = { nama = it.take(100) },
-            label = { Text("Nama lengkap") },
-            isError = "nama" in state.fieldErrors,
-            supportingText = state.fieldErrors["nama"]?.let { { Text(it) } },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = noHp,
-            onValueChange = { noHp = it.filter { c -> c.isDigit() || c in "+ -" }.take(20) },
-            label = { Text("Nomor HP (opsional)") },
-            isError = "noHp" in state.fieldErrors,
-            supportingText = state.fieldErrors["noHp"]?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Box {
-            OutlinedTextField(
-                value = formattedDate,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Tanggal lahir") },
-                isError = "tanggalLahir" in state.fieldErrors,
-                supportingText = { Text(state.fieldErrors["tanggalLahir"] ?: "Memengaruhi penilaian otomatis kelompok usia rentan (F02).") },
-                trailingIcon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
+    SettingsSubPage(title = stringResource(R.string.edit_profile_title), onBack = onBack) {
+        ScrenaCard {
+            ScrenaTextField(
+                value = nama,
+                onValueChange = { nama = it.take(100) },
+                label = stringResource(R.string.auth_name_label),
+                errorText = state.fieldErrors["nama"],
             )
-            Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Pilih tanggal lahir") { openPicker = true })
-        }
+            ScrenaTextField(
+                value = noHp,
+                onValueChange = { noHp = it.filter { c -> c.isDigit() || c in "+ -" }.take(20) },
+                label = stringResource(R.string.auth_phone_label),
+                errorText = state.fieldErrors["noHp"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            )
+            Box {
+                ScrenaTextField(
+                    value = formattedDate,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = stringResource(R.string.auth_birthdate_label),
+                    supportingText = stringResource(R.string.edit_profile_birth_supporting),
+                    errorText = state.fieldErrors["tanggalLahir"],
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Outlined.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                        )
+                    },
+                )
+                Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = pickLabel) { openPicker = true })
+            }
 
-        Column {
-            Text("Jenis kelamin", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Row(Modifier.selectableGroup()) {
-                listOf("L" to "Laki-laki", "P" to "Perempuan").forEach { (code, label) ->
-                    Row(
-                        Modifier.selectable(selected = jenisKelamin == code, role = Role.RadioButton, onClick = { jenisKelamin = code })
-                            .padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = jenisKelamin == code, onClick = null)
-                        Text(label, modifier = Modifier.padding(start = 6.dp))
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+                Text(text = stringResource(R.string.auth_gender_label), style = ScrenaTheme.textScale.subheadline)
+                Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+                    ScrenaFilterChip(
+                        label = stringResource(R.string.screening_subject_gender_m),
+                        selected = jenisKelamin == "L",
+                        onClick = { jenisKelamin = "L" },
+                    )
+                    ScrenaFilterChip(
+                        label = stringResource(R.string.screening_subject_gender_f),
+                        selected = jenisKelamin == "P",
+                        onClick = { jenisKelamin = "P" },
+                    )
+                }
+                state.fieldErrors["jenisKelamin"]?.let {
+                    Text(it, style = ScrenaTheme.textScale.caption1, color = ScrenaTheme.colors.dangerFg)
                 }
             }
-            state.fieldErrors["jenisKelamin"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
 
-        CheckRow(
-            checked = vulnerableManual,
-            onChange = { vulnerableManual = it },
-            title = "Saya termasuk kelompok rentan (F02)",
-            desc = "Hamil, penyakit kronis (diabetes, jantung, ginjal), atau imunokompromais.",
-        )
-
-        state.message?.let {
-            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
+        ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
+            ScrenaCheckRow(
+                checked = vulnerableManual,
+                onCheckedChange = { vulnerableManual = it },
+                title = stringResource(R.string.edit_profile_f02_title),
+                subtitle = stringResource(R.string.edit_profile_f02_desc),
+            )
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        Button(
+        state.message?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
+        state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
+
+        ScrenaPrimaryButton(
+            text = stringResource(if (state.busy) R.string.auth_saving else R.string.edit_profile_save_btn),
+            loading = state.busy,
             onClick = {
                 vm.onEvent(
                     ProfileEvent.SubmitEditProfile(
@@ -212,9 +210,7 @@ fun EditProfileScreen(
                     )
                 )
             },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (state.busy) "Menyimpan…" else "Simpan Perubahan") }
+        )
     }
 
     if (openPicker) {
@@ -233,7 +229,8 @@ fun EditProfileScreen(
         DatePickerDialog(
             onDismissRequest = { openPicker = false },
             confirmButton = {
-                TextButton(
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.auth_birthdate_pick),
                     enabled = pickerState.selectedDateMillis != null,
                     onClick = {
                         pickerState.selectedDateMillis?.let {
@@ -241,9 +238,15 @@ fun EditProfileScreen(
                         }
                         openPicker = false
                     },
-                ) { Text("Pilih") }
+                )
             },
-            dismissButton = { TextButton(onClick = { openPicker = false }) { Text("Batal") } },
+            dismissButton = {
+                ScrenaTertiaryButton(
+                    text = stringResource(R.string.action_cancel),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = { openPicker = false },
+                )
+            },
         ) { DatePicker(state = pickerState) }
     }
 }
@@ -274,73 +277,51 @@ fun NotificationSettingsScreen(
 
     DisposableEffect(Unit) { onDispose { vm.onEvent(ProfileEvent.ClearFeedback) } }
 
-    SettingsSubPage(title = "Pengaturan Notifikasi", onBack = onBack) {
+    SettingsSubPage(title = stringResource(R.string.notif_settings_title), onBack = onBack) {
         if (!osNotifGranted && Build.VERSION.SDK_INT >= 33) {
-            Surface(color = WarnBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        "Izin notifikasi sistem belum aktif. Izinkan agar pengingat cek ulang & catatan dokter dapat tampil.",
-                        color = WarnText,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                        Text("Izinkan")
+            ScrenaBanner(
+                message = stringResource(R.string.notif_settings_os_banner),
+                tone = ScrenaBannerTone.WARNING,
+                actionLabel = stringResource(R.string.s6_notif_allow),
+                onAction = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            )
+        }
+        ScrenaGroupedSection(title = stringResource(R.string.notif_settings_sec)) {
+            ScrenaSwitchRow(
+                title = stringResource(R.string.notif_settings_followup_title),
+                subtitle = stringResource(R.string.notif_settings_followup_desc),
+                checked = user.pengingatAktif,
+                enabled = !state.busy,
+                onCheckedChange = { enabled ->
+                    if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                }
-            }
+                    vm.onEvent(ProfileEvent.ToggleFollowUpReminder(enabled))
+                },
+            )
+            HorizontalDivider(
+                thickness = 0.6.dp,
+                color = ScrenaTheme.colors.hairline,
+                modifier = Modifier.padding(horizontal = ScrenaTheme.spacing.md),
+            )
+            ScrenaSwitchRow(
+                title = stringResource(R.string.notif_settings_doctor_title),
+                subtitle = stringResource(R.string.notif_settings_doctor_desc),
+                checked = s.expertNoteNotifEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    scope.launch { container.settings.setExpertNoteNotifEnabled(enabled) }
+                },
+            )
         }
-        SettingsCard("Preferensi Notifikasi") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Pengingat cek ulang (Follow-Up)", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Notifikasi pemantauan setelah skrining: T2 (12 jam) dan T3 (24 jam).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = user.pengingatAktif,
-                    enabled = !state.busy,
-                    onCheckedChange = { enabled ->
-                        if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
-                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        vm.onEvent(ProfileEvent.ToggleFollowUpReminder(enabled))
-                    },
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Notifikasi catatan ahli pakar", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Beri tahu saat dokter menulis catatan tindak lanjut pada hasil yang Anda bagikan.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = s.expertNoteNotifEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
-                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        scope.launch { container.settings.setExpertNoteNotifEnabled(enabled) }
-                    },
-                )
-            }
-        }
-        state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        state.message?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
+        state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
     }
 }
 
-/** Ubah Kata Sandi (`settings/password`): sandi lama + sandi baru (≥ 8 huruf+angka) + konfirmasi. */
+/** Ubah Kata Sandi (`settings/password`). */
 @Composable
 fun ChangePasswordScreen(
     vm: ProfileViewModel,
@@ -360,32 +341,46 @@ fun ChangePasswordScreen(
         }
     }
 
-    SettingsSubPage(title = "Ubah Kata Sandi", onBack = onBack) {
+    SettingsSubPage(title = stringResource(R.string.change_pw_title), onBack = onBack) {
         Text(
-            "Kata sandi baru minimal 8 karakter berisi huruf dan angka. Setelah berhasil, seluruh sesi di perangkat lain akan dicabut.",
-            style = MaterialTheme.typography.bodySmall,
+            text = stringResource(R.string.change_pw_intro),
+            style = ScrenaTheme.textScale.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SecretInput(oldPw, { oldPw = it }, "Kata sandi lama", state.fieldErrors["passwordLama"])
-        SecretInput(newPw, { newPw = it }, "Kata sandi baru", state.fieldErrors["passwordBaru"] ?: "Minimal 8 karakter, huruf dan angka.")
-        SecretInput(confirmPw, { confirmPw = it }, "Ulangi kata sandi baru", state.fieldErrors["konfirmasiPassword"])
-
-        state.message?.let {
-            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
+        ScrenaCard {
+            ScrenaPasswordField(
+                value = oldPw,
+                onValueChange = { oldPw = it },
+                label = stringResource(R.string.change_pw_old_label),
+                errorText = state.fieldErrors["passwordLama"],
+            )
+            ScrenaPasswordField(
+                value = newPw,
+                onValueChange = { newPw = it },
+                label = stringResource(R.string.auth_new_password_label),
+                supportingText = stringResource(R.string.change_pw_rule_hint),
+                errorText = state.fieldErrors["passwordBaru"],
+            )
+            ScrenaPasswordField(
+                value = confirmPw,
+                onValueChange = { confirmPw = it },
+                label = stringResource(R.string.auth_confirm_new_password_label),
+                errorText = state.fieldErrors["konfirmasiPassword"],
+            )
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        Button(
+        state.message?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
+        state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
+
+        ScrenaPrimaryButton(
+            text = stringResource(if (state.busy) R.string.auth_saving else R.string.change_pw_save_btn),
+            loading = state.busy,
             onClick = { vm.onEvent(ProfileEvent.SubmitChangePassword(oldPw, newPw, confirmPw)) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (state.busy) "Menyimpan…" else "Simpan Kata Sandi Baru") }
+        )
     }
 }
 
-/** Kontak Darurat Keluarga (`settings/emergency_contact`): disimpan lokal untuk tombol Hubungi Keluarga di S5. */
+/** Kontak Darurat Keluarga (`settings/emergency_contact`). */
 @Composable
 fun EmergencyContactScreen(
     container: AppContainer,
@@ -398,46 +393,42 @@ fun EmergencyContactScreen(
     var name by rememberSaveable(s.emergencyContactName) { mutableStateOf(s.emergencyContactName.orEmpty()) }
     var phone by rememberSaveable(s.emergencyContactPhone) { mutableStateOf(s.emergencyContactPhone.orEmpty()) }
     var savedMsg by remember { mutableStateOf<String?>(null) }
+    val removedText = stringResource(R.string.emergency_contact_removed)
+    val savedText = stringResource(R.string.emergency_contact_saved)
 
-    SettingsSubPage(title = "Kontak Darurat Keluarga", onBack = onBack) {
+    SettingsSubPage(title = stringResource(R.string.emergency_contact_title), onBack = onBack) {
         Text(
-            "Disimpan lokal di perangkat Anda (tanpa izin baca kontak) agar tombol Hubungi Keluarga di layar darurat S5 dapat langsung membuka dialer.",
-            style = MaterialTheme.typography.bodySmall,
+            text = stringResource(R.string.emergency_contact_intro),
+            style = ScrenaTheme.textScale.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(60); savedMsg = null },
-            label = { Text("Nama kontak (mis. Ibu / Kakak)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = phone,
-            onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(20); savedMsg = null },
-            label = { Text("Nomor telepon darurat") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        savedMsg?.let {
-            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
+        ScrenaCard {
+            ScrenaTextField(
+                value = name,
+                onValueChange = { name = it.take(60); savedMsg = null },
+                label = stringResource(R.string.s5_quick_contact_name_label),
+            )
+            ScrenaTextField(
+                value = phone,
+                onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(20); savedMsg = null },
+                label = stringResource(R.string.emergency_contact_phone_label),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            )
         }
-        Button(
+        savedMsg?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
+        ScrenaPrimaryButton(
+            text = stringResource(R.string.emergency_contact_save_btn),
             onClick = {
                 scope.launch {
                     container.settings.setEmergencyContact(name, phone)
-                    savedMsg = if (phone.isBlank()) "Kontak darurat dihapus." else "Kontak darurat berhasil disimpan."
+                    savedMsg = if (phone.isBlank()) removedText else savedText
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Simpan Kontak Darurat") }
+        )
     }
 }
 
-/** Daftar Izin Berbagi Aktif (`privacy/shares`): cabut satuan atau cabut semua token sekaligus. */
+/** Daftar Izin Berbagi Aktif (`privacy/shares`). */
 @Composable
 fun ActiveSharesScreen(
     vm: ProfileViewModel,
@@ -449,77 +440,73 @@ fun ActiveSharesScreen(
     LaunchedEffect(Unit) { vm.onEvent(ProfileEvent.LoadActiveShares) }
     DisposableEffect(Unit) { onDispose { vm.onEvent(ProfileEvent.ClearFeedback) } }
 
-    SettingsSubPage(title = "Izin Berbagi Aktif", onBack = onBack) {
+    SettingsSubPage(title = stringResource(R.string.active_shares_title), onBack = onBack) {
         Text(
-            "Anda memegang kendali penuh atas akses data kesehatan Anda. Cabut akses satuan atau hentikan semua akses aktif sekaligus.",
-            style = MaterialTheme.typography.bodySmall,
+            text = stringResource(R.string.active_shares_intro),
+            style = ScrenaTheme.textScale.footnote,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        state.message?.let {
-            Surface(color = HealioTealLight, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
-            }
-        }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.message?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
+        state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
 
         if (state.loadingShares) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else if (state.activeShares.isEmpty()) {
-            SettingsCard("Tidak ada akses aktif") {
-                Text(
-                    "Saat ini tidak ada ahli pakar yang memiliki akses aktif ke hasil skrining Anda.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            ScrenaEmptyState(
+                title = stringResource(R.string.active_shares_empty_title),
+                description = stringResource(R.string.active_shares_empty_desc),
+                icon = Icons.Outlined.Share,
+            )
         } else {
             state.activeShares.forEach { share ->
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(share.doctorName ?: "Ahli Pakar (Kode ${share.token})", fontWeight = FontWeight.Bold)
-                        Text("Data: ${describeSharedData(share.options)}", style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            "Aktif hingga ${formatIso(share.expiresAt)} · Dibuka ${share.openCount} kali",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedButton(
-                            onClick = { vm.onEvent(ProfileEvent.RevokeShare(share.id)) },
-                            enabled = !state.busy,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Cabut akses ini") }
-                    }
+                ScrenaCard {
+                    Text(
+                        text = share.doctorName ?: stringResource(R.string.active_shares_fallback_doctor, share.token),
+                        style = ScrenaTheme.textScale.headline,
+                    )
+                    Text(
+                        text = stringResource(R.string.share_card_data_prefix, describeSharedData(share.options)),
+                        style = ScrenaTheme.textScale.footnote,
+                    )
+                    Text(
+                        text = stringResource(R.string.active_shares_meta, formatIso(share.expiresAt), share.openCount),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ScrenaDestructiveButton(
+                        text = stringResource(R.string.active_shares_revoke_one),
+                        solid = false,
+                        enabled = !state.busy,
+                        height = ScrenaTheme.spacing.compactButtonHeight,
+                        onClick = { vm.onEvent(ProfileEvent.RevokeShare(share.id)) },
+                    )
                 }
             }
 
-            Button(
-                onClick = { confirmRevokeAll = true },
+            ScrenaDestructiveButton(
+                text = stringResource(R.string.active_shares_revoke_all_btn, state.activeShares.size),
+                solid = true,
                 enabled = !state.busy,
-                colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Cabut Semua Akses Aktif (${state.activeShares.size})") }
+                onClick = { confirmRevokeAll = true },
+            )
         }
     }
 
     if (confirmRevokeAll) {
-        AlertDialog(
+        ScrenaDialog(
             onDismissRequest = { confirmRevokeAll = false },
-            title = { Text("Cabut semua akses aktif?") },
-            text = { Text("Seluruh ${state.activeShares.size} token berbagi aktif akan segera dicabut. Dokter tidak akan bisa lagi membuka ringkasan Anda.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRevokeAll = false
-                    vm.onEvent(ProfileEvent.RevokeAllShares)
-                }) { Text("Cabut semua", color = DangerRed) }
+            title = stringResource(R.string.active_shares_revoke_all_title),
+            message = stringResource(R.string.active_shares_revoke_all_body, state.activeShares.size),
+            confirmLabel = stringResource(R.string.active_shares_revoke_all_confirm),
+            onConfirm = {
+                confirmRevokeAll = false
+                vm.onEvent(ProfileEvent.RevokeAllShares)
             },
-            dismissButton = { TextButton(onClick = { confirmRevokeAll = false }) { Text("Batal") } },
+            dismissLabel = stringResource(R.string.action_cancel),
+            onDismiss = { confirmRevokeAll = false },
+            destructiveConfirm = true,
         )
     }
 }
@@ -533,25 +520,27 @@ fun PolicyPrivacyScreen(
     val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val user = (auth as? AuthState.SignedIn)?.session?.user
     var disclaimer by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull() }
+    LaunchedEffect(Unit) {
+        disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull()
+    }
 
-    SettingsSubPage(title = "Disclaimer & Kebijakan Privasi", onBack = onBack) {
-        SettingsCard("Disclaimer Klinis") {
-            Text(disclaimer ?: FALLBACK_DISCLAIMER)
+    SettingsSubPage(title = stringResource(R.string.policy_title), onBack = onBack) {
+        SettingsCard(stringResource(R.string.policy_sec_clinical)) {
+            Text(text = disclaimer ?: FALLBACK_DISCLAIMER, style = ScrenaTheme.textScale.callout)
             Text(
-                "Screna tidak memberikan diagnosis medis pasti dan tidak merekomendasikan obat atau dosis.",
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.policy_clinical_note),
+                style = ScrenaTheme.textScale.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        SettingsCard("Pelindungan Data Pribadi (UU No. 27/2022)") {
-            Text("• Data yang disimpan: profil dasar (nama, email, no. HP opsional, tanggal lahir, jenis kelamin) dan hasil skrining yang Anda setujui.")
-            Text("• Keamanan: kata sandi di-hash, token sesi disimpan terenkripsi di Android Keystore, dan aksi penting dicatat di log audit.")
-            Text("• Kendali penuh: Anda dapat mencabut izin berbagi dokter seketika, menghapus riwayat, atau menghapus akun permanen kapan saja.")
+        SettingsCard(stringResource(R.string.policy_sec_pdp)) {
+            Text(text = stringResource(R.string.policy_pdp_1), style = ScrenaTheme.textScale.callout)
+            Text(text = stringResource(R.string.policy_pdp_2), style = ScrenaTheme.textScale.callout)
+            Text(text = stringResource(R.string.policy_pdp_3), style = ScrenaTheme.textScale.callout)
             user?.disclaimerWaktu?.let {
                 Text(
-                    "Persetujuan Anda tercatat pada: ${formatIso(it)}.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.policy_pdp_recorded, formatIso(it)),
+                    style = ScrenaTheme.textScale.caption1,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -571,61 +560,38 @@ fun DeleteAccountScreen(
 
     DisposableEffect(Unit) { onDispose { vm.onEvent(ProfileEvent.ClearFeedback) } }
 
-    SettingsSubPage(title = "Hapus Akun", onBack = onBack) {
-        Surface(color = DangerBg, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = DangerText)
-                    Text("Tindakan Permanen (UU PDP)", fontWeight = FontWeight.Bold, color = DangerText)
-                }
-                Text(
-                    "Akun Anda, token sesi, seluruh izin berbagi aktif, dan identitas pribadi akan dihapus permanen. " +
-                        "Data statistik agregat yang dianonimkan dapat dipertahankan tanpa identitas Anda.",
-                    color = DangerText,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+    SettingsSubPage(title = stringResource(R.string.delete_acc_title), onBack = onBack) {
+        ScrenaBanner(
+            title = stringResource(R.string.delete_acc_warn_title),
+            message = stringResource(R.string.delete_acc_warn_body),
+            tone = ScrenaBannerTone.DANGER,
+        )
+
+        ScrenaCard {
+            ScrenaPasswordField(
+                value = password,
+                onValueChange = { password = it },
+                label = stringResource(R.string.delete_acc_pw_label),
+                errorText = state.fieldErrors["password"],
+            )
+            ScrenaCheckRow(
+                checked = confirmed,
+                onCheckedChange = { confirmed = it },
+                title = stringResource(R.string.delete_acc_check_title),
+                subtitle = stringResource(R.string.delete_acc_check_desc),
+            )
+            state.fieldErrors["confirm"]?.let {
+                Text(it, style = ScrenaTheme.textScale.caption1, color = ScrenaTheme.colors.dangerFg)
             }
         }
 
-        SecretInput(password, { password = it }, "Konfirmasi kata sandi Anda", state.fieldErrors["password"])
+        state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
 
-        CheckRow(
-            checked = confirmed,
-            onChange = { confirmed = it },
-            title = "Saya memahami penghapusan akun bersifat permanen dan tidak dapat dibatalkan",
-            desc = "Saya meminta penghapusan data pribadi sesuai hak subjek data (UU PDP).",
-        )
-        state.fieldErrors["confirm"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-        Button(
+        ScrenaDestructiveButton(
+            text = stringResource(if (state.busy) R.string.delete_acc_busy else R.string.delete_acc_btn),
+            solid = true,
+            loading = state.busy,
             onClick = { vm.onEvent(ProfileEvent.SubmitDeleteAccount(password, confirmed)) },
-            enabled = !state.busy,
-            colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(if (state.busy) "Menghapus akun…" else "Hapus Akun Permanen") }
+        )
     }
-}
-
-@Composable
-private fun SecretInput(
-    value: String,
-    onChange: (String) -> Unit,
-    label: String,
-    supportingOrError: String?,
-) {
-    var visible by remember { mutableStateOf(false) }
-    val isErr = supportingOrError != null && !supportingOrError.startsWith("Minimal 8")
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        isError = isErr,
-        supportingText = supportingOrError?.let { { Text(it) } },
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Sembunyikan" else "Lihat") } },
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
