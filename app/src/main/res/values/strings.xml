@@ -131,6 +131,23 @@
     <string name="screening_complaint_subtitle">Anda dapat memilih lebih dari satu keluhan yang sesuai.</string>
     <string name="screening_complaint_cd_selected">Dipilih</string>
     <string name="screening_complaint_next_btn">Lanjut ke Pertanyaan Gejala (%1$d dipilih)</string>
+    <string name="screening_complaint_grid_header">Pilih keluhan utama</string>
+    <string name="screening_complaint_pick_hint">Pilih minimal 1</string>
+    <string name="screening_complaint_selected_count">%1$d dipilih</string>
+    <string name="screening_complaint_region_chest">Perut atas</string>
+    <string name="screening_complaint_region_abdomen">Seluruh perut</string>
+    <string name="screening_complaint_region_diarrhea">Perut bawah</string>
+    <string name="screening_complaint_region_constipation">Usus besar</string>
+    <string name="screening_anatomy_cd">Ilustrasi anatomi tubuh penunjuk lokasi keluhan pencernaan</string>
+    <string name="screening_anatomy_chest_title">Dada / ulu hati</string>
+    <string name="screening_anatomy_chest_desc">Bawah tulang dada hingga pusat perut atas</string>
+    <string name="screening_anatomy_abdomen_title">Nyeri perut</string>
+    <string name="screening_anatomy_abdomen_desc">Seluruh area perut</string>
+    <string name="screening_anatomy_diarrhea_title">BAB cair</string>
+    <string name="screening_anatomy_diarrhea_desc">Gejala usus, area perut bawah</string>
+    <string name="screening_anatomy_constipation_title">Sulit BAB</string>
+    <string name="screening_anatomy_constipation_desc">Sulit / jarang buang air besar</string>
+    <string name="screening_anatomy_hint">Ketuk area pada gambar atau daftar di bawah untuk memilih keluhan.</string>
 
     <string name="screening_symptom_badge">Gejala · %1$d/%2$d (%3$s)</string>
     <string name="screening_bristol_prompt">Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):</string>

@@ -68,7 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
-import com.example.healio.domain.COMPLAINT_CATEGORIES
 import com.example.healio.domain.engine.AnswerOption
 import com.example.healio.domain.engine.AnswerType
 import com.example.healio.domain.model.SymptomInfo
@@ -708,41 +707,15 @@ private fun ComplaintMultiSelectStep(state: ScreeningUiState, vm: ScreeningViewM
         )
     }
 
-    COMPLAINT_CATEGORIES.forEach { cat ->
-        val selected = cat.code in state.selectedCategories
-        val rowContent: @Composable () -> Unit = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "${cat.icon}  ${cat.label}",
-                        style = ScrenaTheme.textScale.headline,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = cat.hint,
-                        style = ScrenaTheme.textScale.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = stringResource(R.string.screening_complaint_cd_selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(ScrenaTheme.iconSize.md),
-                    )
-                }
-            }
-        }
-        if (selected) {
-            ScrenaTintedCard(onClick = { vm.onEvent(ScreeningEvent.ToggleComplaint(cat.code)) }) { rowContent() }
-        } else {
-            ScrenaCard(onClick = { vm.onEvent(ScreeningEvent.ToggleComplaint(cat.code)) }) { rowContent() }
-        }
-    }
+    ComplaintAnatomyCard(
+        selectedCategories = state.selectedCategories,
+        onToggleCategory = { vm.onEvent(ScreeningEvent.ToggleComplaint(it)) },
+    )
+
+    ComplaintOptionGrid(
+        selectedCategories = state.selectedCategories,
+        onToggleCategory = { vm.onEvent(ScreeningEvent.ToggleComplaint(it)) },
+    )
 
     Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
 
