@@ -137,12 +137,15 @@ fun ComplaintOptionGrid(
     selectedCategories: Set<String>,
     onToggleCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
+    excludedCodes: Set<String> = emptySet(),
+    singleSelect: Boolean = true,
+    headerText: String? = null,
 ) {
-    val ordered = remember {
+    val ordered = remember(excludedCodes) {
         val byCode = COMPLAINT_CATEGORIES.associateBy { it.code }
         val primary = ANATOMY_DISPLAY_ORDER.mapNotNull { byCode[it] }
         val remaining = COMPLAINT_CATEGORIES.filter { it.code !in ANATOMY_DISPLAY_ORDER }
-        primary + remaining
+        (primary + remaining).filter { it.code !in excludedCodes }
     }
 
     Column(
@@ -155,15 +158,18 @@ fun ComplaintOptionGrid(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.screening_complaint_grid_header),
+                text = headerText ?: stringResource(R.string.screening_complaint_grid_header),
                 style = ScrenaTheme.textScale.subheadline.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
             )
             ScrenaPillBadge(
-                text = if (selectedCategories.isEmpty()) {
-                    stringResource(R.string.screening_complaint_pick_hint)
-                } else {
-                    stringResource(R.string.screening_complaint_selected_count, selectedCategories.size)
+                text = when {
+                    selectedCategories.isEmpty() -> stringResource(
+                        if (singleSelect) R.string.screening_complaint_pick_one_hint
+                        else R.string.screening_complaint_pick_hint
+                    )
+                    singleSelect -> stringResource(R.string.screening_complaint_cd_selected)
+                    else -> stringResource(R.string.screening_complaint_selected_count, selectedCategories.size)
                 },
                 tone = if (selectedCategories.isEmpty()) ScrenaBadgeTone.NEUTRAL else ScrenaBadgeTone.CYAN,
             )

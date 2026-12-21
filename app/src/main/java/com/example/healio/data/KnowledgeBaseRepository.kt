@@ -85,12 +85,12 @@ class KnowledgeBaseRepository(
     }
 
     companion object {
-        private val ALL_RED_FLAG_CODES = listOf("G17", "G18", "G19", "G20", "G21", "G22")
+        private val ALL_RED_FLAG_CODES = listOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
 
         /**
-         * Cek keselamatan klinis (K9 + FUNC-01):
+         * Cek keselamatan klinis (K9 + K10 + FUNC-01):
          * Setiap tanda bahaya tunggal G17–G20 wajib T1 pada ForwardChainingEngine v1,
-         * DAN setiap tanda bahaya G17–G22 wajib T1 pada HybridScreeningEvaluator (sensitivitas 100%).
+         * DAN setiap tanda bahaya G17–G23 wajib T1 pada HybridScreeningEvaluator (sensitivitas 100%).
          */
         fun isSafe(kb: KnowledgeBase): Boolean = runCatching {
             val legacyEngine = ForwardChainingEngine(kb)

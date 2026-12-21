@@ -79,7 +79,7 @@
 
     <string name="screening_stage_1">Tahap 1/3 · Tanda Bahaya</string>
     <string name="screening_stage_2">Tahap 2/3 · Informasi Umum</string>
-    <string name="screening_stage_3">Tahap 3/3 · Gejala</string>
+    <string name="screening_stage_3">Tahap 3/3 · Pemicu &amp; Gejala</string>
     <string name="screening_cd_cancel">Batalkan skrining</string>
     <string name="screening_nav_home">Beranda</string>
     <string name="screening_nav_back">Kembali</string>
@@ -102,7 +102,7 @@
     <string name="screening_subject_family_desc">Isi usia &amp; jenis kelamin subjek yang mengalami keluhan.</string>
     <string name="screening_subject_age_label">Usia subjek (tahun, 0–120)</string>
     <string name="screening_subject_age_placeholder">Contoh: 8</string>
-    <string name="screening_subject_start_btn">Mulai Pemeriksaan Tanda Bahaya</string>
+    <string name="screening_subject_start_btn">Lanjut Pilih Keluhan Utama</string>
 
     <string name="screening_rf_badge">Tanda Bahaya · %1$d/%2$d</string>
     <string name="screening_explain_show">Apa maksudnya?</string>
@@ -124,14 +124,17 @@
     <string name="screening_context_f02_profile_title">Kelompok rentan (dari pengaturan profil akun)</string>
     <string name="screening_context_f02_profile_desc">Hilangkan centang jika kondisi kelompok rentan sudah tidak berlaku untuk skrining ini.</string>
     <string name="screening_context_f03_title">Tanda Waspada / Alarm Features (F03)</string>
-    <string name="screening_context_f04_title">Faktor Risiko Obat &amp; Keluhan Khusus (F04)</string>
-    <string name="screening_context_next_btn">Lanjut Pilih Keluhan Utama</string>
+    <string name="screening_context_f04_title">Faktor Risiko Obat &amp; Riwayat Alergi (F04, E11)</string>
+    <string name="screening_context_e11_title">Pernah didiagnosis alergi makanan / intoleransi laktosa</string>
+    <string name="screening_context_e11_desc">Centang bila dokter pernah memastikan Anda memiliki alergi makanan tertentu atau intoleransi laktosa (E11).</string>
+    <string name="screening_context_next_btn">Lanjut ke Pemicu &amp; Gejala</string>
 
     <string name="screening_complaint_title">Keluhan utama apa yang dirasakan?</string>
-    <string name="screening_complaint_subtitle">Anda dapat memilih lebih dari satu keluhan yang sesuai.</string>
+    <string name="screening_complaint_subtitle">Pilih 1 keluhan yang paling mengganggu saat ini. Keluhan lain bisa ditambahkan nanti.</string>
     <string name="screening_complaint_cd_selected">Dipilih</string>
-    <string name="screening_complaint_next_btn">Lanjut ke Pertanyaan Gejala (%1$d dipilih)</string>
+    <string name="screening_complaint_next_btn">Lanjut ke Pemeriksaan Tanda Bahaya</string>
     <string name="screening_complaint_grid_header">Pilih keluhan utama</string>
+    <string name="screening_complaint_pick_one_hint">Pilih 1 keluhan</string>
     <string name="screening_complaint_pick_hint">Pilih minimal 1</string>
     <string name="screening_complaint_selected_count">%1$d dipilih</string>
     <string name="screening_complaint_region_chest">Perut atas</string>
@@ -148,6 +151,27 @@
     <string name="screening_anatomy_constipation_title">Sulit BAB</string>
     <string name="screening_anatomy_constipation_desc">Sulit / jarang buang air besar</string>
     <string name="screening_anatomy_hint">Ketuk area pada gambar atau daftar di bawah untuk memilih keluhan.</string>
+
+    <string name="screening_triggers_pathway_badge">Jalur %1$s</string>
+    <string name="screening_triggers_title">Apakah ada pemicu berikut?</string>
+    <string name="screening_triggers_subtitle">Centang yang sesuai dalam 3 hari terakhir (opsional). Anda tetap bisa lanjut bila tidak ada.</string>
+    <string name="screening_triggers_next_btn">Lanjut ke Pertanyaan Gejala</string>
+    <string name="screening_e09_title">Jam terakhir makan &amp; minum (opsional)</string>
+    <string name="screening_e09_desc">Hanya dicatat untuk ringkasan petugas IGD bila diperlukan persiapan puasa; tidak mengubah penilaian kondisi.</string>
+    <string name="screening_e09_field_label">Atau tulis jam makan terakhir</string>
+    <string name="screening_e09_field_placeholder">Contoh: 18.30 WIB</string>
+    <string name="screening_opener_chest_title">Rasanya paling seperti apa?</string>
+    <string name="screening_opener_chest_subtitle">Pilihan ini membantu mengurutkan pertanyaan agar lebih sesuai dengan keluhan Anda.</string>
+    <string name="screening_opener_pain_title">Di mana lokasi nyeri perutnya?</string>
+    <string name="screening_opener_pain_subtitle">Ketuk area pada peta perut atau pilih chip di bawah untuk mengarahkan pertanyaan dan ringkasan medis.</string>
+    <string name="screening_opener_next_btn">Lanjut ke Pertanyaan Gejala</string>
+    <string name="screening_pain_side_right">Sisi kanan tubuh</string>
+    <string name="screening_pain_side_left">Sisi kiri tubuh</string>
+    <string name="screening_additional_title">Ada keluhan lain juga?</string>
+    <string name="screening_additional_subtitle">Bila ada keluhan pencernaan lain, pilih di bawah ini. Pertanyaan yang sudah dijawab tidak akan diulang.</string>
+    <string name="screening_additional_finish_btn">Tidak ada, lihat hasil skrining</string>
+    <string name="screening_additional_grid_header">Atau tambahkan keluhan lain</string>
+    <string name="screening_additional_continue_btn">Lanjut ke %1$s</string>
 
     <string name="screening_symptom_badge">Gejala · %1$d/%2$d (%3$s)</string>
     <string name="screening_bristol_prompt">Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):</string>
@@ -211,6 +235,12 @@
     <string name="s5_dont_default_1">Jangan menunda keberangkatan ke IGD atau menunggu gejala reda sendiri.</string>
     <string name="s5_dont_default_2">Jangan makan atau minum bila dicurigai radang usus buntu (apendisitis).</string>
     <string name="s5_dont_default_3">Jangan minum obat pencahar atau antinyeri tanpa arahan tenaga medis.</string>
+    <string name="s5_dont_anaphylaxis">Jangan makan atau minum lagi makanan/obat yang dicurigai memicu alergi. Bila sudah memiliki rencana tindakan alergi dari dokter, segera ikuti.</string>
+    <string name="s5_er_context_title">Informasi Tambahan untuk Petugas IGD</string>
+    <string name="s6_trigger_edu_badge">Prioritas sesuai pemicu Anda</string>
+    <string name="result_skipped_answers_title">Pertanyaan dilewati (gerbang)</string>
+    <string name="result_skipped_label">Tidak ditanyakan</string>
+    <string name="result_triggers_title">Faktor pemicu &amp; konteks tercatat</string>
     <string name="s5_disclaimer_footer">Hasil skrining ini BUKAN diagnosis medis dan tidak memuat rekomendasi obat. Segera cari pertolongan medis darurat.</string>
 
     <string name="s6_notif_title">Aktifkan pengingat cek ulang?</string>

@@ -38,6 +38,17 @@ data class HybridScreeningInput(
     val hasAlarmSigns: Boolean,
     val hasDrugRiskFactor: Boolean = false,
     val subject: ScreeningSubject = ScreeningSubject(),
+    /** Faktor pemicu & riwayat alergi E01–E11 (K10). */
+    val triggers: Set<String> = emptySet(),
+    /** E09: jam terakhir makan/minum (khusus Jalur D, hanya untuk ringkasan IGD). */
+    val lastMealTime: String? = null,
+    /** Lokasi nyeri perut pada Jalur D (untuk ringkasan IGD/dokter). */
+    val painLocation: String? = null,
+    /** Gejala turunan yang dilewati gerbang ("tidak ditanyakan", CF = 0). */
+    val skippedSymptomCodes: Set<String> = emptySet(),
+    /** Keluhan utama & tambahan (K10). */
+    val primaryCategory: String? = null,
+    val secondaryCategory: String? = null,
 ) {
     /** Konversi O(A) ke peta boolean untuk kompatibilitas API server v1 & tes deterministik. */
     fun toBooleanAnswers(): Map<String, Boolean> = answers.mapValues { (_, v) -> v.asBoolean }
@@ -88,6 +99,13 @@ data class HybridScreeningResult(
     val answerExplanations: List<AnswerExplanationItem>,
     val hasDrugRiskFactor: Boolean,
     val subject: ScreeningSubject,
+    val triggers: Set<String> = emptySet(),
+    val lastMealTime: String? = null,
+    val painLocation: String? = null,
+    val skippedSymptoms: List<CodeLabel> = emptyList(),
+    val triggerEducationTips: List<String> = emptyList(),
+    val primaryCategory: String? = null,
+    val secondaryCategory: String? = null,
 ) {
     val triageCode: String get() = baseResult.triageCode
     val triage: TriageInfo get() = baseResult.triage
@@ -97,6 +115,7 @@ data class HybridScreeningResult(
     val primarySuspected: HybridSuspectedMatch? get() = suspectedWithCf.firstOrNull()
     val unidentified: Boolean get() = suspectedWithCf.isEmpty() && !hasRedFlag
     val kbVersion: Int get() = baseResult.kbVersion
+    val hasAnaphylaxisRedFlag: Boolean get() = triggeredRedFlagSymptoms.any { it.code == "G23" }
 }
 
 /**
@@ -124,16 +143,37 @@ object ClinicalSupplement {
         complaintCategories = listOf("ABDOMINAL_PAIN"),
     )
 
-    /** Urutan tanda bahaya lengkap G17–G21, ditambah G22 khusus perempuan usia reproduktif. */
-    fun redFlagSymptomsFor(kb: KnowledgeBase, subject: ScreeningSubject): List<SymptomInfo> {
+    val G23_ANAPHYLAXIS = SymptomInfo(
+        code = "G23",
+        question = "Setelah makan, minum, atau minum obat, apakah muncul bengkak pada bibir/lidah/wajah, biduran atau gatal di banyak bagian tubuh, sesak atau napas berbunyi, suara serak, atau pusing seperti mau pingsan?",
+        label = "Reaksi alergi berat (anafilaksis)",
+        explanation = "Gejala saluran cerna setelah paparan makanan/obat yang disertai bengkak bibir/lidah, biduran luas, sesak napas, atau pusing berat dapat merupakan reaksi alergi berat (anafilaksis) yang mengancam jiwa dan harus segera ke IGD.",
+        isRedFlag = true,
+        painRegion = null,
+        complaintCategories = listOf("RED_FLAG"),
+    )
+
+    /**
+     * Urutan tanda bahaya lengkap G17–G21 + G23 (selalu ditanyakan) dan G22 (perempuan usia 12–50).
+     * Urutan menyesuaikan keluhan utama (K10) tanpa pernah mengurangi daftar tanda bahaya.
+     */
+    fun redFlagSymptomsFor(
+        kb: KnowledgeBase,
+        subject: ScreeningSubject,
+        primaryCategory: String? = null,
+    ): List<SymptomInfo> {
         val byCode = kb.symptoms.associateBy { it.code }
-        val result = ArrayList<SymptomInfo>(6)
-        for (code in listOf("G17", "G18", "G19", "G20")) {
-            byCode[code]?.let(result::add)
-        }
-        result.add(byCode["G21"] ?: G21_CARDIAC)
-        if (subject.isReproductiveFemale) {
-            result.add(byCode["G22"] ?: G22_OBSTETRIC)
+        val order = ScreeningPathwayCatalog.redFlagOrderFor(primaryCategory)
+        val result = ArrayList<SymptomInfo>(order.size)
+        for (code in order) {
+            if (code == "G22" && !subject.isReproductiveFemale) continue
+            val symptom = when (code) {
+                "G21" -> byCode["G21"] ?: G21_CARDIAC
+                "G22" -> byCode["G22"] ?: G22_OBSTETRIC
+                "G23" -> byCode["G23"] ?: G23_ANAPHYLAXIS
+                else -> byCode[code]
+            }
+            if (symptom != null) result.add(symptom)
         }
         return result
     }
@@ -182,6 +222,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         kb.symptoms.forEach { put(it.code, it) }
         putIfAbsent("G21", ClinicalSupplement.G21_CARDIAC)
         putIfAbsent("G22", ClinicalSupplement.G22_OBSTETRIC)
+        putIfAbsent("G23", ClinicalSupplement.G23_ANAPHYLAXIS)
     }
     private val triageLevels = kb.triageLevels.associateBy { it.code }
     private val redFlagRules: List<RuleDefinition> = kb.rules
@@ -199,6 +240,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         val duration = input.durationDays.coerceIn(0, 365)
         val effectiveVulnerable = input.isVulnerable || input.subject.isVulnerableByAge
         val answers = input.answers
+        val triggers = input.triggers
 
         val triageFacts = linkedSetOf<String>()
         val redFlagReasons = mutableListOf<RedFlagReason>()
@@ -240,7 +282,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             }
         }
 
-        // -------------------- 1. RED FLAG (Prioritas 1, data-driven dari kb.rules + suplemen R02b/R02c bila KB v1)
+        // -------------------- 1. RED FLAG (Prioritas 1, data-driven dari kb.rules + suplemen R02b/R02c/R02d bila KB v1)
         for (rule in redFlagRules) {
             val matched = evaluateDeterministicRule(
                 rule = rule,
@@ -250,6 +292,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 f02 = effectiveVulnerable,
                 f03 = input.hasAlarmSigns,
                 f04 = input.hasDrugRiskFactor,
+                triggers = triggers,
                 hasRedFlag = redFlagReasons.isNotEmpty(),
             ) ?: continue
             val triageTarget = rule.conclusion.ifBlank { "T1" }
@@ -274,12 +317,19 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             recordTrace("R02c", "RED_FLAG", 1, "G22", "T1", "Gawat Darurat (Curiga Obstetri)", expl, listOf("G22"))
         }
 
+        if ("R02d" !in kbRuleCodes && answers["G23"]?.asBoolean == true) {
+            val expl = "Gejala pencernaan setelah makan/minum/obat disertai bengkak bibir/lidah, biduran luas, sesak napas, atau pusing berat berisiko reaksi alergi berat (anafilaksis)."
+            triageFacts.add("T1")
+            redFlagReasons.add(RedFlagReason("R02d", "Red flag reaksi alergi berat", expl, listOf("G23")))
+            recordTrace("R02d", "RED_FLAG", 1, "G23", "T1", "Gawat Darurat (Reaksi Alergi Berat)", expl, listOf("G23"))
+        }
+
         val hasRedFlag = redFlagReasons.isNotEmpty()
 
-        // -------------------- 2. DUGAAN PENYAKIT (Certainty Factor, R03–R12 — tetap jalan meski ada red flag, K6)
+        // -------------------- 2. DUGAAN PENYAKIT (Certainty Factor, R03–R12 + R08b — tetap jalan meski ada red flag, K6)
         val combinedCfByDisease = LinkedHashMap<String, Double>()
         for (rule in diagnosisRules) {
-            val eval = evaluateDiagnosisRuleCf(rule, answers) ?: continue
+            val eval = evaluateDiagnosisRuleCf(rule, answers, triggers) ?: continue
             val existing = combinedCfByDisease[rule.conclusion]
             combinedCfByDisease[rule.conclusion] = if (existing == null) {
                 eval.ruleCf
@@ -299,21 +349,51 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             )
         }
 
+        // Suplemen R08b (K10, TC26): G09 ∧ (E01 ∨ E03) → P03, CF_pakar = 0,60 (pemicu tidak membentuk dugaan tanpa G09)
+        if ("R08b" !in kbRuleCodes && ("E01" in triggers || "E03" in triggers)) {
+            val g09Cf = answers["G09"]?.cfUser ?: 0.0
+            val premiseCf = CertaintyFactor.combineAnd(listOf(g09Cf, 1.0))
+            val ruleCf = CertaintyFactor.ruleCf(premiseCf, CertaintyFactor.DEFAULT_EXPERT_CF["R08b"] ?: 0.60)
+            if (ruleCf > 0.0) {
+                val existing = combinedCfByDisease["P03"]
+                combinedCfByDisease["P03"] = if (existing == null) ruleCf else CertaintyFactor.combineSequential(existing, ruleCf)
+                val matched = buildList {
+                    add("G09")
+                    if ("E01" in triggers) add("E01")
+                    if ("E03" in triggers) add("E03")
+                }
+                recordTrace(
+                    code = "R08b",
+                    type = "DIAGNOSIS",
+                    priority = 3,
+                    expression = "G09 ∧ (E01 ∨ E03)",
+                    conclusion = "P03",
+                    conclusionLabel = "Dugaan Diare Akut (pemicu makanan/air)",
+                    explanation = "BAB cair ≥ 3 kali disertai riwayat makanan berisiko atau air tidak bersih memperkuat dugaan diare akut.",
+                    matchedFacts = matched,
+                    cfResult = ruleCf,
+                )
+            }
+        }
+
         // Ambang tampilan dugaan: CF_combine >= 0,2
         val activeDiseases = combinedCfByDisease
             .filterValues { it >= CertaintyFactor.THRESHOLD }
 
-        // -------------------- 3. TRIASE DETERMINISTIK (data-driven dari kb.rules + suplemen F04 di R14/R15)
+        // -------------------- 3. TRIASE DETERMINISTIK (data-driven dari kb.rules + suplemen F04, E02/E05, R21)
         val f02 = effectiveVulnerable
         val f03 = input.hasAlarmSigns
         val f04 = input.hasDrugRiskFactor
+        val hasDiarrheaTriggerEscalation = "E02" in triggers || "E05" in triggers
         val activeDiseaseCodes = activeDiseases.keys
         val kbHasF04InTriage = triageRules.any { r -> r.premises.orEmpty().any { it.factCode == "F04" } }
+        val kbHasDiarrheaTriggersInTriage = triageRules.any { r ->
+            r.premises.orEmpty().any { it.factCode == "E02" || it.factCode == "E05" }
+        }
 
         for (rule in triageRules) {
-            // Bila KB masih v1 (belum memuat F04 pada R14/R15) dan pasien memiliki faktor risiko NSAID (F04),
-            // R15 (T3) tidak boleh aktif dan dieskalasi ke R14 (T2) sesuai Basis Aturan Klinis v1.0 (TC18).
             if (!kbHasF04InTriage && rule.code == "R15" && f04) continue
+            if (!kbHasDiarrheaTriggersInTriage && rule.code == "R17" && hasDiarrheaTriggerEscalation) continue
             val matched = evaluateDeterministicRule(
                 rule = rule,
                 answers = answers,
@@ -322,6 +402,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 f02 = f02,
                 f03 = f03,
                 f04 = f04,
+                triggers = triggers,
                 hasRedFlag = hasRedFlag,
             ) ?: continue
             val triageTarget = rule.conclusion.ifBlank { "T3" }
@@ -350,6 +431,44 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 "R14", "TRIAGE", 4, "(P01 ∨ P02) ∧ (F01 ≥ 14 ∨ F02 ∨ F03 ∨ F04)", "T2", "Perlu Konsultasi Dokter",
                 "Keluhan asam lambung/maag disertai faktor risiko obat NSAID (F04) memerlukan evaluasi dokter.",
                 matchedP,
+            )
+        }
+
+        // Suplemen R16 (K10, TC27–TC28): P03 ∧ (E02 ∨ E05) → T2
+        if (!kbHasDiarrheaTriggersInTriage && hasDiarrheaTriggerEscalation && "P03" in activeDiseaseCodes) {
+            val matchedTriggers = buildList {
+                add("P03")
+                if ("E02" in triggers) add("E02")
+                if ("E05" in triggers) add("E05")
+            }
+            val alreadyTracedR16 = traces.any { it.code == "R16" }
+            triageFacts.add("T2")
+            if (!alreadyTracedR16) {
+                recordTrace(
+                    code = "R16",
+                    type = "TRIAGE",
+                    priority = 4,
+                    expression = "P03 ∧ (F01 ≥ 3 ∨ G11 ∨ F02 ∨ F03 ∨ E02 ∨ E05)",
+                    conclusion = "T2",
+                    conclusionLabel = "Perlu Konsultasi Dokter (Diare berisiko / pemicu)",
+                    explanation = "Diare yang dialami bersama orang lain yang makan makanan sama (E02) atau muncul setelah konsumsi antibiotik dalam 3 bulan terakhir (E05) perlu dievaluasi dokter.",
+                    matchedFacts = matchedTriggers,
+                )
+            }
+        }
+
+        // Suplemen R21 (K10, TC29): E10 ∧ ¬E11 → T2 (reaksi makanan baru perlu dipastikan dokter)
+        if ("R21" !in kbRuleCodes && "E10" in triggers && "E11" !in triggers) {
+            triageFacts.add("T2")
+            recordTrace(
+                code = "R21",
+                type = "TRIAGE",
+                priority = 4,
+                expression = "E10 ∧ ¬E11",
+                conclusion = "T2",
+                conclusionLabel = "Perlu Konsultasi Dokter (Dugaan reaksi makanan baru)",
+                explanation = "Keluhan muncul setelah mengonsumsi makanan tertentu (E10) tanpa riwayat diagnosis alergi/intoleransi sebelumnya (¬E11), sehingga perlu dipastikan ke dokter.",
+                matchedFacts = listOf("E10", "¬E11"),
             )
         }
 
@@ -401,7 +520,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 .thenByDescending { it.cfScore }
         )
 
-        val triggeredRedFlags = listOf("G17", "G18", "G19", "G20", "G21", "G22")
+        val triggeredRedFlags = listOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
             .filter { answers[it]?.asBoolean == true }
             .map { CodeLabel(it, symptoms[it]?.label ?: it) }
 
@@ -463,6 +582,11 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             contextSummary = ContextSummary(duration, effectiveVulnerable, f03),
         )
 
+        val skippedLabels = input.skippedSymptomCodes
+            .filter { it !in answers }
+            .sorted()
+            .map { CodeLabel(it, symptoms[it]?.label ?: it) }
+
         return HybridScreeningResult(
             baseResult = baseResult,
             suspectedWithCf = suspectedWithCf,
@@ -470,6 +594,13 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             answerExplanations = answerExplanations,
             hasDrugRiskFactor = f04,
             subject = input.subject,
+            triggers = triggers,
+            lastMealTime = input.lastMealTime?.takeIf { it.isNotBlank() },
+            painLocation = input.painLocation?.takeIf { it.isNotBlank() },
+            skippedSymptoms = skippedLabels,
+            triggerEducationTips = ScreeningPathwayCatalog.triggerEducationTips(triggers),
+            primaryCategory = input.primaryCategory,
+            secondaryCategory = input.secondaryCategory,
         )
     }
 
@@ -487,6 +618,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         f02: Boolean,
         f03: Boolean,
         f04: Boolean,
+        triggers: Set<String>,
         hasRedFlag: Boolean,
     ): List<String>? {
         val premises = rule.premises.orEmpty()
@@ -501,6 +633,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             code == "NO_RED_FLAG" -> !hasRedFlag
             code.startsWith("P") -> code in activeDiseases
             code.startsWith("G") -> answers[code]?.asBoolean == true
+            code.startsWith("E") -> code in triggers
             else -> null
         }
 
@@ -549,6 +682,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
     private fun evaluateDiagnosisRuleCf(
         rule: RuleDefinition,
         answers: Map<String, SymptomAnswer>,
+        triggers: Set<String>,
     ): DiagnosisEval? {
         val premises = rule.premises.orEmpty()
         if (premises.isEmpty()) return null
@@ -560,7 +694,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         for (group in grouped.values) {
             val values = ArrayList<Double>(group.size)
             for (p in group) {
-                val cf = premiseCf(p, answers)
+                val cf = premiseCf(p, answers, triggers)
                 values.add(cf)
                 if (cf >= CertaintyFactor.THRESHOLD) matched.add(p.factCode)
             }
@@ -574,8 +708,12 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         return DiagnosisEval(ruleCf, matched.distinct())
     }
 
-    private fun premiseCf(p: RulePremise, answers: Map<String, SymptomAnswer>): Double {
-        val rawCf = answers[p.factCode]?.cfUser ?: 0.0
+    private fun premiseCf(p: RulePremise, answers: Map<String, SymptomAnswer>, triggers: Set<String>): Double {
+        val rawCf = if (p.factCode.startsWith("E")) {
+            if (p.factCode in triggers) 1.0 else 0.0
+        } else {
+            answers[p.factCode]?.cfUser ?: 0.0
+        }
         val op = (p.operator ?: "EQ").uppercase()
         val negated = (op == "EQ" && p.value.equals("false", ignoreCase = true)) ||
             (op == "NEQ" && p.value.equals("true", ignoreCase = true))

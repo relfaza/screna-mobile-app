@@ -61,8 +61,8 @@ class HybridScreeningEvaluatorTest {
     }
 
     @Test
-    fun redFlagSensitivityIs100PercentIncludingG21AndG22() {
-        for (code in listOf("G17", "G18", "G19", "G20", "G21", "G22")) {
+    fun redFlagSensitivityIs100PercentIncludingG21G22AndG23() {
+        for (code in listOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")) {
             val res = evaluator.evaluate(
                 HybridScreeningInput(
                     answers = mapOf(code to ans(1.0)),
@@ -74,6 +74,18 @@ class HybridScreeningEvaluatorTest {
             assertEquals("Red flag $code wajib T1", "T1", res.triageCode)
             assertTrue("Red flag $code wajib hasRedFlag=true", res.hasRedFlag)
         }
+        // TC25: G23 (reaksi alergi berat) memicu R02d -> T1 + flag anafilaksis S5
+        val tc25 = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G23" to ans(1.0)),
+                durationDays = 0,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+            )
+        )
+        assertEquals("T1", tc25.triageCode)
+        assertTrue(tc25.hasAnaphylaxisRedFlag)
+        assertTrue(tc25.ruleTraces.any { it.code == "R02d" })
     }
 
     @Test
@@ -203,8 +215,98 @@ class HybridScreeningEvaluatorTest {
     }
 
     @Test
-    fun kbSafetyCheckCoversAllRedFlagsG17ToG22() {
+    fun kbSafetyCheckCoversAllRedFlagsG17ToG23() {
         assertTrue(KnowledgeBaseRepository.isSafe(kb))
+    }
+
+    @Test
+    fun tc26TriggerE01BoostsDiarrheaCfTo94AndAddsFoodHygieneTip() {
+        val tc26 = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G09" to ans(1.0, "3–5 kali"), "G10" to ans(1.0, "Mengganggu")),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E01"),
+            )
+        )
+        assertEquals("T3", tc26.triageCode)
+        assertEquals("P03", tc26.primarySuspected?.code)
+        // R07 (0.85) + R08b (0.60) -> 0.85 + 0.60 * 0.15 = 0.94 (94%)
+        assertEquals(94, tc26.primarySuspected?.cfPercent)
+        assertTrue(tc26.ruleTraces.any { it.code == "R08b" })
+        assertTrue(tc26.triggerEducationTips.any { it.contains("matang", ignoreCase = true) })
+    }
+
+    @Test
+    fun tc27AndTc28DiarrheaTriggersE02AndE05EscalateToT2() {
+        val tc27 = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G09" to ans(1.0), "G10" to ans(1.0)),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E02"),
+            )
+        )
+        assertEquals("P03", tc27.primarySuspected?.code)
+        assertEquals(85, tc27.primarySuspected?.cfPercent)
+        assertEquals("T2", tc27.triageCode)
+
+        val tc28 = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G09" to ans(1.0), "G10" to ans(1.0)),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E05"),
+            )
+        )
+        assertEquals("P03", tc28.primarySuspected?.code)
+        assertEquals(85, tc28.primarySuspected?.cfPercent)
+        assertEquals("T2", tc28.triageCode)
+    }
+
+    @Test
+    fun tc29NewFoodReactionR21EscalatesToT2AndTriggersNeverFormDiagnosisAlone() {
+        // TC29: Semua gejala Tidak, E10 = Ya, E11 = Tidak -> R20 + R21 -> T2
+        val tc29 = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = emptyMap(),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E10"),
+            )
+        )
+        assertTrue(tc29.unidentified)
+        assertEquals("T2", tc29.triageCode)
+        assertTrue(tc29.ruleTraces.any { it.code == "R21" })
+
+        // Bila E11 sudah diketahui, R21 tidak aktif -> tetap T3
+        val knownAllergy = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = emptyMap(),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E10", "E11"),
+            )
+        )
+        assertEquals("T3", knownAllergy.triageCode)
+        assertFalse(knownAllergy.ruleTraces.any { it.code == "R21" })
+
+        // Invarian K10: E01/E03 sendirian tanpa gejala kunci G09 tidak boleh membentuk dugaan P03
+        val triggerOnly = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = emptyMap(),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                triggers = setOf("E01", "E03"),
+            )
+        )
+        assertTrue(triggerOnly.suspectedWithCf.isEmpty())
     }
 
     @Test

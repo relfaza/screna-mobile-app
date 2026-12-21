@@ -9,7 +9,9 @@ import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import com.example.healio.data.observability.AppLogger
 import com.example.healio.data.remote.SessionDetailDto
+import com.example.healio.domain.complaintLabel
 import com.example.healio.domain.engine.HybridScreeningResult
+import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.ui.components.triageFullLabel
 import com.example.healio.ui.components.triageLabel
@@ -145,6 +147,15 @@ object ScreeningPdfExporter {
                 (result.subject.gender?.let { if (it == "L") " · Laki-laki" else " · Perempuan" } ?: ""),
             bodyPaint,
         )
+        result.primaryCategory?.let { primary ->
+            val extra = result.secondaryCategory?.let { " + ${complaintLabel(it)}" }.orEmpty()
+            drawWrapped("Keluhan: ${complaintLabel(primary)}$extra", bodyPaint)
+        }
+        result.painLocation?.let { loc -> drawWrapped("Lokasi nyeri: $loc", bodyPaint) }
+        result.lastMealTime?.let { meal -> drawWrapped("Jam terakhir makan/minum (E09): $meal", bodyPaint) }
+        if ("E11" in result.triggers) {
+            drawWrapped("Riwayat alergi makanan / intoleransi laktosa (E11): Ya", bodyPaint)
+        }
         y += 8f
 
         // Tingkat triase
@@ -157,6 +168,17 @@ object ScreeningPdfExporter {
         if (result.hasRedFlag) {
             drawWrapped("TANDA BAHAYA TERDETEKSI:", dangerPaint, 16f)
             result.triggeredRedFlagSymptoms.forEach { drawWrapped("• [${it.code}] ${it.label}", bodyPaint) }
+            y += 6f
+        }
+
+        // Faktor pemicu (K10, T37)
+        val nonAllergyTriggers = result.triggers.filter { it != "E11" }.sorted()
+        if (nonAllergyTriggers.isNotEmpty()) {
+            drawWrapped("FAKTOR PEMICU TERCATAT (3 HARI TERAKHIR / ANTIBIOTIK 3 BULAN):", sectionPaint, 16f)
+            nonAllergyTriggers.forEach { code ->
+                val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
+                drawWrapped("• [$code] $title", bodyPaint)
+            }
             y += 6f
         }
 

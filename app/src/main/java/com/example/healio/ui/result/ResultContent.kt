@@ -164,6 +164,7 @@ fun TriageSummaryCard(
 fun EducationTabsCard(
     education: Education?,
     title: String = stringResource(R.string.result_edu_title),
+    triggerTips: List<String> = emptyList(),
 ) {
     var selectedEduTab by rememberSaveable(title) { mutableIntStateOf(0) }
     val tabs = listOf(
@@ -178,6 +179,30 @@ fun EducationTabsCard(
             selectedIndex = selectedEduTab,
             onSelect = { selectedEduTab = it },
         )
+        if (selectedEduTab == 0 && triggerTips.isNotEmpty()) {
+            Surface(
+                color = ScrenaTheme.colors.surfaceTinted,
+                shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(ScrenaTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                ) {
+                    ScrenaPillBadge(
+                        text = stringResource(R.string.s6_trigger_edu_badge),
+                        tone = ScrenaBadgeTone.CYAN,
+                    )
+                    triggerTips.forEach { tip ->
+                        Text(
+                            text = "•  $tip",
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
         val bullets = when (selectedEduTab) {
             0 -> education?.doList ?: listOf(
                 stringResource(R.string.result_edu_default_do_1),

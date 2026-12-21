@@ -60,6 +60,8 @@ import com.example.healio.R
 import com.example.healio.domain.engine.AnswerExplanationItem
 import com.example.healio.domain.engine.HybridRuleTrace
 import com.example.healio.domain.engine.HybridScreeningResult
+import com.example.healio.domain.engine.ScreeningPathwayCatalog
+import com.example.healio.domain.model.CodeLabel
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
@@ -256,11 +258,16 @@ fun EmergencyResultScreen(
                 }
             }
 
-            val donts = result.triage.dontList?.takeIf { it.isNotEmpty() } ?: listOf(
+            val baseDonts = result.triage.dontList?.takeIf { it.isNotEmpty() } ?: listOf(
                 stringResource(R.string.s5_dont_default_1),
                 stringResource(R.string.s5_dont_default_2),
                 stringResource(R.string.s5_dont_default_3),
             )
+            val donts = if (result.hasAnaphylaxisRedFlag) {
+                listOf(stringResource(R.string.s5_dont_anaphylaxis)) + baseDonts
+            } else {
+                baseDonts
+            }
             SectionCard(stringResource(R.string.s5_dont_title)) {
                 donts.forEach {
                     Text(
@@ -271,7 +278,45 @@ fun EmergencyResultScreen(
                 }
             }
 
-            YourAnswersCard(result.answerExplanations)
+            if (result.triggers.isNotEmpty() || !result.lastMealTime.isNullOrBlank() || !result.painLocation.isNullOrBlank()) {
+                SectionCard(stringResource(R.string.s5_er_context_title)) {
+                    result.painLocation?.let { loc ->
+                        Text(
+                            text = "•  Lokasi nyeri: $loc",
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    result.lastMealTime?.let { meal ->
+                        Text(
+                            text = "•  Jam terakhir makan/minum (E09): $meal",
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if ("E11" in result.triggers) {
+                        Text(
+                            text = "•  Riwayat alergi makanan/intoleransi laktosa (E11): Ya",
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    result.triggers.filter { it != "E11" }.sorted().forEach { code ->
+                        val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
+                        Text(
+                            text = "•  Pemicu ($code): $title",
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            YourAnswersCard(
+                items = result.answerExplanations,
+                triggers = result.triggers,
+                skippedSymptoms = result.skippedSymptoms,
+            )
             WhyThisResultCard(result.ruleTraces, kb)
 
             Text(
@@ -443,8 +488,15 @@ fun TriageResultScreen(
             }
         }
 
-        EducationTabsCard(education = result.primarySuspected?.education)
-        YourAnswersCard(result.answerExplanations)
+        EducationTabsCard(
+            education = result.primarySuspected?.education,
+            triggerTips = result.triggerEducationTips,
+        )
+        YourAnswersCard(
+            items = result.answerExplanations,
+            triggers = result.triggers,
+            skippedSymptoms = result.skippedSymptoms,
+        )
         WhyThisResultCard(result.ruleTraces, kb)
 
         actionNote?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.INFO) }
@@ -499,8 +551,12 @@ fun TriageResultScreen(
 }
 
 @Composable
-private fun YourAnswersCard(items: List<AnswerExplanationItem>) {
-    if (items.isEmpty()) return
+private fun YourAnswersCard(
+    items: List<AnswerExplanationItem>,
+    triggers: Set<String> = emptySet(),
+    skippedSymptoms: List<CodeLabel> = emptyList(),
+) {
+    if (items.isEmpty() && triggers.isEmpty() && skippedSymptoms.isEmpty()) return
     SectionCard(stringResource(R.string.result_your_answers_title)) {
         items.forEach { item ->
             val highlightBg = when {
@@ -541,6 +597,49 @@ private fun YourAnswersCard(items: List<AnswerExplanationItem>) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+        }
+        if (triggers.isNotEmpty()) {
+            Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+            Text(
+                text = stringResource(R.string.result_triggers_title),
+                style = ScrenaTheme.textScale.caption1,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            triggers.sorted().forEach { code ->
+                val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
+                Text(
+                    text = "•  $code · $title",
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        if (skippedSymptoms.isNotEmpty()) {
+            Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+            Text(
+                text = stringResource(R.string.result_skipped_answers_title),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
+            skippedSymptoms.forEach { sym ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${sym.code} · ${sym.label}",
+                        style = ScrenaTheme.textScale.caption1,
+                        color = ScrenaTheme.colors.textTertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.result_skipped_label),
+                        style = ScrenaTheme.textScale.caption2,
+                        color = ScrenaTheme.colors.textTertiary,
+                    )
                 }
             }
         }

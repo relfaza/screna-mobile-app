@@ -24,6 +24,7 @@ object CertaintyFactor {
         "R06" to 0.70,
         "R07" to 0.85,
         "R08" to 0.75,
+        "R08b" to 0.60,
         "R09" to 0.85,
         "R10" to 0.75,
         "R11" to 0.90,

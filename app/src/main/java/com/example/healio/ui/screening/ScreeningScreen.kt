@@ -208,7 +208,7 @@ fun ScreeningScreen(
         }
 
         AnimatedContent(
-            targetState = Triple(state.step, state.redFlagIndex, state.symptomIndex),
+            targetState = listOf(state.step, state.redFlagIndex, state.symptomIndex, state.inSecondaryPathway),
             transitionSpec = {
                 if (reducedMotion) {
                     fadeIn(motion.standardTween(true)) togetherWith fadeOut(motion.exitTween(true))
@@ -222,10 +222,12 @@ fun ScreeningScreen(
                 }
             },
             label = "screening_step_transition",
-        ) { (step, _, _) ->
+        ) { target ->
+            val step = target[0] as ScreeningStep
             Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md)) {
                 when (step) {
                     ScreeningStep.SUBJECT -> SubjectStep(state, vm)
+                    ScreeningStep.COMPLAINT -> ComplaintPrimaryStep(state, vm)
                     ScreeningStep.RED_FLAG -> state.currentRedFlag?.let { q ->
                         RedFlagQuestionCard(
                             index = state.redFlagIndex + 1,
@@ -236,16 +238,19 @@ fun ScreeningScreen(
                         )
                     }
                     ScreeningStep.CONTEXT -> ContextStep(state, vm)
-                    ScreeningStep.COMPLAINT -> ComplaintMultiSelectStep(state, vm)
-                    ScreeningStep.SYMPTOMS -> state.currentSymptom?.let { q ->
+                    ScreeningStep.TRIGGERS -> TriggersStep(state, vm)
+                    ScreeningStep.PATHWAY_OPENER -> PathwayOpenerStep(state, vm)
+                    ScreeningStep.SYMPTOMS -> state.currentSymptomStep?.let { symStep ->
                         AdaptiveSymptomCard(
                             index = state.symptomIndex + 1,
-                            total = state.symptoms.size,
-                            question = q,
+                            total = state.activeSymptomSteps.size,
+                            question = symStep.symptom,
+                            displayQuestion = symStep.displayQuestion,
                             answerType = state.currentAnswerType,
                             onSelectOption = { vm.onEvent(ScreeningEvent.AnswerSymptom(it)) },
                         )
                     }
+                    ScreeningStep.ADDITIONAL_COMPLAINT -> AdditionalComplaintStep(state, vm)
                     ScreeningStep.RESULT -> Unit
                 }
             }
@@ -667,7 +672,7 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
         }
     }
 
-    // F04 Risiko Obat
+    // F04 Risiko Obat & E11 Riwayat Alergi Makanan (K10)
     ScrenaCard {
         Text(
             text = stringResource(R.string.screening_context_f04_title),
@@ -681,6 +686,12 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
                 subtitle = opt.description,
             )
         }
+        ScrenaCheckRow(
+            checked = state.hasAllergyHistory,
+            onCheckedChange = { vm.onEvent(ScreeningEvent.SetAllergyHistory(it)) },
+            title = stringResource(R.string.screening_context_e11_title),
+            subtitle = stringResource(R.string.screening_context_e11_desc),
+        )
     }
 
     ScrenaPrimaryButton(
@@ -690,9 +701,11 @@ private fun ContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
     )
 }
 
-/** Pilih Keluhan Utama (Multi-Select sesuai diagram). */
+/** Pilih 1 Keluhan Utama yang paling mengganggu sebelum pemeriksaan tanda bahaya (K10). */
 @Composable
-private fun ComplaintMultiSelectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
+private fun ComplaintPrimaryStep(state: ScreeningUiState, vm: ScreeningViewModel) {
+    val selectedPrimary = setOfNotNull(state.primaryCategory)
+
     Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
         Text(
             text = stringResource(R.string.screening_complaint_title),
@@ -708,30 +721,32 @@ private fun ComplaintMultiSelectStep(state: ScreeningUiState, vm: ScreeningViewM
     }
 
     ComplaintAnatomyCard(
-        selectedCategories = state.selectedCategories,
-        onToggleCategory = { vm.onEvent(ScreeningEvent.ToggleComplaint(it)) },
+        selectedCategories = selectedPrimary,
+        onToggleCategory = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(it)) },
     )
 
     ComplaintOptionGrid(
-        selectedCategories = state.selectedCategories,
-        onToggleCategory = { vm.onEvent(ScreeningEvent.ToggleComplaint(it)) },
+        selectedCategories = selectedPrimary,
+        onToggleCategory = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(it)) },
+        singleSelect = true,
     )
 
     Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
 
     ScrenaPrimaryButton(
-        text = stringResource(R.string.screening_complaint_next_btn, state.selectedCategories.size),
-        enabled = state.selectedCategories.isNotEmpty(),
+        text = stringResource(R.string.screening_complaint_next_btn),
+        enabled = state.primaryCategory != null,
         onClick = { vm.onEvent(ScreeningEvent.ConfirmComplaints) },
     )
 }
 
-/** Tahap 3: Pertanyaan Gejala Adaptif sesuai K5 (Ya/Tidak, Frekuensi, Intensitas 3 tingkat, Suhu, Bristol 1–7). */
+/** Tahap 3: Pertanyaan Gejala Adaptif sesuai K5 & K10 (Ya/Tidak, Frekuensi, Intensitas 3 tingkat, Suhu, Bristol 1–7). */
 @Composable
 private fun AdaptiveSymptomCard(
     index: Int,
     total: Int,
     question: SymptomInfo,
+    displayQuestion: String,
     answerType: AnswerType,
     onSelectOption: (AnswerOption) -> Unit,
 ) {
@@ -743,7 +758,7 @@ private fun AdaptiveSymptomCard(
             tone = ScrenaBadgeTone.CYAN,
         )
         Text(
-            text = question.question,
+            text = displayQuestion,
             style = ScrenaTheme.textScale.title2,
             color = MaterialTheme.colorScheme.onSurface,
         )

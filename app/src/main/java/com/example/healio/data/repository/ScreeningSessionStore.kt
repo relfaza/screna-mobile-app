@@ -44,6 +44,18 @@ data class ScreeningDraftPayload(
     val vulnerableItems: Set<String>? = null,
     val alarmSignItems: Set<String>? = null,
     val drugRiskItems: Set<String>? = null,
+    /** Field K10 (jalur keluhan, pemicu E01–E11, pembuka jalur A/D, gerbang); nullable untuk kompatibilitas draf lama. */
+    val primaryCategory: String? = null,
+    val secondaryCategory: String? = null,
+    val inSecondaryPathway: Boolean? = null,
+    val selectedTriggers: Set<String>? = null,
+    val hasAllergyHistory: Boolean? = null,
+    val lastMealTime: String? = null,
+    val chestOpenerName: String? = null,
+    val painLocationName: String? = null,
+    val primaryAnsweredSymptomCodes: Set<String>? = null,
+    val primaryAskedTriggerCodes: Set<String>? = null,
+    val skippedSymptomCodes: Set<String>? = null,
 )
 
 data class CommitOutcome(
@@ -93,7 +105,7 @@ class RoomScreeningSessionStore(
 
     override suspend fun saveDraft(payload: ScreeningDraftPayload) = withContext(Dispatchers.IO) {
         val nowMs = System.currentTimeMillis()
-        val label = payload.selectedCategories.firstOrNull()?.let(::complaintLabel) ?: "Draf Skrining"
+        val label = (payload.primaryCategory ?: payload.selectedCategories.firstOrNull())?.let(::complaintLabel) ?: "Draf Skrining"
         screeningDao.upsert(
             ScreeningSessionEntity(
                 localId = payload.sessionUuid,
@@ -323,7 +335,7 @@ class RoomScreeningSessionStore(
     }
 
     companion object {
-        private val RED_FLAG_SET = setOf("G17", "G18", "G19", "G20", "G21", "G22")
+        private val RED_FLAG_SET = setOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
     }
 }
 
