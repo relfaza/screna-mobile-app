@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
@@ -40,6 +39,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healio.R
+import com.example.healio.domain.engine.ClinicalSupplement
+import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.model.Education
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningResult
@@ -64,6 +65,8 @@ fun factLabel(code: String, kb: KnowledgeBase?): String {
         return when (base) {
             "F02" -> "Bukan kelompok rentan"
             "F03" -> "Tanpa tanda waspada"
+            "F04" -> "Tanpa faktor risiko obat"
+            "E11" -> "Belum pernah didiagnosis alergi makanan"
             else -> "Tidak: ${factLabel(base, kb)}"
         }
     }
@@ -72,9 +75,13 @@ fun factLabel(code: String, kb: KnowledgeBase?): String {
         "F02" -> "Kelompok rentan"
         "F03" -> "Tanda waspada"
         "F04" -> "Faktor risiko obat (NSAID)"
-        "NO_DIAGNOSIS" -> "Tidak ada dugaan"
-        "NO_RED_FLAG" -> "Tidak ada red flag"
-        else -> kb?.symptoms?.firstOrNull { it.code == code }?.label
+        "G21" -> ClinicalSupplement.G21_CARDIAC.label
+        "G22" -> ClinicalSupplement.G22_OBSTETRIC.label
+        "G23" -> ClinicalSupplement.G23_ANAPHYLAXIS.label
+        "NO_DIAGNOSIS" -> "Tidak ada dugaan spesifik"
+        "NO_RED_FLAG" -> "Tidak ada tanda bahaya"
+        else -> ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title
+            ?: kb?.symptoms?.firstOrNull { it.code == code }?.label
             ?: kb?.diseases?.firstOrNull { it.code == code }?.name
             ?: kb?.triageLevels?.firstOrNull { it.code == code }?.name
             ?: code
@@ -276,13 +283,13 @@ fun ScrenaSegmentedTabs(
     }
 }
 
-/** Item jejak aturan tunggal untuk panel "Mengapa hasil ini?" bersama di S5, S6, dan S7. */
+/** Item jejak alasan tunggal untuk panel "Mengapa hasil ini?" bersama di S5, S6, dan S7 (tanpa kode teknis). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RuleTraceItem(
     step: Int,
-    code: String,
-    expression: String,
+    @Suppress("UNUSED_PARAMETER") code: String,
+    @Suppress("UNUSED_PARAMETER") expression: String,
     conclusionLabel: String,
     explanation: String,
     matchedFacts: List<String>,
@@ -293,35 +300,24 @@ fun RuleTraceItem(
         verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs + 2.dp),
         modifier = Modifier.padding(top = ScrenaTheme.spacing.xs),
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("$step.", style = ScrenaTheme.textScale.subheadline)
-            ScrenaPillBadge(text = code, tone = ScrenaBadgeTone.NEUTRAL)
+            Text(
+                text = "$step. $conclusionLabel",
+                style = ScrenaTheme.textScale.subheadline,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
             cfResult?.let {
                 ScrenaPillBadge(
                     text = stringResource(R.string.result_cf_badge, (it * 100).toInt()),
                     tone = ScrenaBadgeTone.CYAN,
                 )
             }
-            Surface(
-                color = ScrenaTheme.colors.cyanTint,
-                shape = RoundedCornerShape(ScrenaTheme.radius.xs),
-            ) {
-                Text(
-                    text = expression,
-                    style = ScrenaTheme.textScale.mono,
-                    color = ScrenaTheme.colors.onCyanTint,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                )
-            }
         }
-        Text(
-            text = "→ $conclusionLabel",
-            style = ScrenaTheme.textScale.subheadline,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
         if (explanation.isNotBlank()) {
             Text(
                 text = explanation,
@@ -498,9 +494,9 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
                 a.toSortedMap().forEach { (code, value) ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(code, style = ScrenaTheme.textScale.caption1, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(44.dp))
                         Text(factLabel(code, kb), style = ScrenaTheme.textScale.footnote, modifier = Modifier.weight(1f))
                         Text(
                             text = if (value) yesLabel else noLabel,

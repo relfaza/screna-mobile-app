@@ -208,13 +208,14 @@
     <string name="result_context_vulnerable">Kelompok rentan: %1$s</string>
     <string name="result_context_alarm">Tanda waspada: %1$s</string>
     <string name="result_why_title">Mengapa hasilnya seperti ini?</string>
-    <string name="result_why_intro_fc">Screna memakai sistem pakar berbasis aturan (forward chaining). Aturan yang terpenuhi secara berurutan:</string>
-    <string name="result_why_intro_hybrid">Screna memakai sistem pakar forward chaining hybrid (red flag &amp; triase deterministik; peringkat dugaan memakai Certainty Factor):</string>
+    <string name="result_why_intro_fc">Penilaian Screna berdasarkan gejala dan faktor risiko yang Anda laporkan:</string>
+    <string name="result_why_intro_hybrid">Penilaian Screna berdasarkan tanda bahaya, gejala, dan faktor risiko Anda:</string>
     <string name="result_answers_title">Jawaban skrining</string>
     <string name="result_your_answers_title">Jawaban Anda</string>
     <string name="result_triggered_rules">Memicu aturan: %1$s</string>
+    <string name="result_contributing_answer">Berperan menentukan hasil</string>
     <string name="result_kb_footer">Basis pengetahuan v%1$d · Hasil ini adalah skrining awal, bukan diagnosis medis.</string>
-    <string name="result_cf_badge">CF %1$d%%</string>
+    <string name="result_cf_badge">Keyakinan %1$d%%</string>
     <string name="result_confidence_badge">Keyakinan %1$d%%</string>
 
     <string name="s5_badge_emergency">IGD · GAWAT DARURAT</string>
@@ -251,8 +252,8 @@
     <string name="s6_sync_ok_default">Hasil otomatis tersimpan &amp; tersinkron ke riwayat akun Anda.</string>
     <string name="s6_sync_offline_default">Hasil tersimpan di perangkat dan akan disinkronkan saat online.</string>
     <string name="s6_syncing">Menyinkronkan…</string>
-    <string name="s6_ranking_title">Peringkat Dugaan (Certainty Factor)</string>
-    <string name="s6_ranking_empty">Kombinasi gejala Anda tidak mengarah spesifik ke 5 kondisi dalam cakupan Screna (R20). Ikuti pemantauan umum dan konsultasikan ke dokter bila keluhan menetap atau memburuk.</string>
+    <string name="s6_ranking_title">Peringkat Dugaan Kondisi</string>
+    <string name="s6_ranking_empty">Kombinasi gejala Anda tidak mengarah spesifik ke 5 kondisi dalam cakupan Screna. Ikuti pemantauan umum dan konsultasikan ke dokter bila keluhan menetap atau memburuk.</string>
     <string name="s6_share_offline_note">Berbagi ke dokter memerlukan koneksi internet. Anda tetap bisa mengunduh ringkasan PDF secara offline.</string>
     <string name="s6_pdf_ok">Ringkasan PDF berhasil dibuat secara offline.</string>
     <string name="s6_pdf_fail">Gagal membuat PDF.</string>

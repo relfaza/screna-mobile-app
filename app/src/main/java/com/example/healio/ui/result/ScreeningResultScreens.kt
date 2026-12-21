@@ -289,14 +289,14 @@ fun EmergencyResultScreen(
                     }
                     result.lastMealTime?.let { meal ->
                         Text(
-                            text = "•  Jam terakhir makan/minum (E09): $meal",
+                            text = "•  Jam terakhir makan/minum: $meal",
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     if ("E11" in result.triggers) {
                         Text(
-                            text = "•  Riwayat alergi makanan/intoleransi laktosa (E11): Ya",
+                            text = "•  Riwayat alergi makanan/intoleransi laktosa: Ya",
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -304,7 +304,7 @@ fun EmergencyResultScreen(
                     result.triggers.filter { it != "E11" }.sorted().forEach { code ->
                         val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
                         Text(
-                            text = "•  Pemicu ($code): $title",
+                            text = "•  Pemicu: $title",
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -579,7 +579,7 @@ private fun YourAnswersCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "${item.code} · ${item.label}",
+                            text = item.label,
                             style = if (item.isTriggering) ScrenaTheme.textScale.subheadline else ScrenaTheme.textScale.footnote,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
@@ -590,9 +590,9 @@ private fun YourAnswersCard(
                             color = if (item.isRedFlag && item.cfUser > 0.0) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (item.triggeringRules.isNotEmpty()) {
+                    if (item.isTriggering) {
                         Text(
-                            text = stringResource(R.string.result_triggered_rules, item.triggeringRules.joinToString(", ")),
+                            text = stringResource(R.string.result_contributing_answer),
                             style = ScrenaTheme.textScale.caption2,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -610,7 +610,7 @@ private fun YourAnswersCard(
             triggers.sorted().forEach { code ->
                 val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
                 Text(
-                    text = "•  $code · $title",
+                    text = "•  $title",
                     style = ScrenaTheme.textScale.footnote,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -626,11 +626,11 @@ private fun YourAnswersCard(
             skippedSymptoms.forEach { sym ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${sym.code} · ${sym.label}",
+                        text = sym.label,
                         style = ScrenaTheme.textScale.caption1,
                         color = ScrenaTheme.colors.textTertiary,
                         modifier = Modifier.weight(1f),
