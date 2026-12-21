@@ -83,6 +83,9 @@ import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaSecondaryButton
 import com.example.healio.ui.components.ScrenaSkeletonCard
 import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.triageLabel
+import com.example.healio.ui.components.triageRangeBadgeTone
+import com.example.healio.ui.components.triageRangeLabel
 import com.example.healio.ui.history.formatIso
 import com.example.healio.ui.history.triageChipColors
 import com.example.healio.ui.theme.ScrenaPalette
@@ -461,7 +464,7 @@ private fun LastSessionCard(session: LastSessionSummary, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ScrenaPillBadge(
-                text = "${session.triageCode} · ${session.triageName}",
+                text = triageLabel(session.triageCode),
                 containerColor = bg,
                 contentColor = fg,
             )
@@ -508,6 +511,9 @@ private fun EducationCarousel(items: List<EducationItem>, onOpen: (String) -> Un
                 contentPadding = ScrenaTheme.spacing.md,
                 modifier = Modifier.width(256.dp),
             ) {
+                val isEmergencyRange = triageRangeBadgeTone(item.triageRange) == ScrenaBadgeTone.DANGER
+                val rangeBg = if (isEmergencyRange) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.cyanTint
+                val rangeFg = if (isEmergencyRange) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
@@ -516,20 +522,22 @@ private fun EducationCarousel(items: List<EducationItem>, onOpen: (String) -> Un
                         modifier = Modifier
                             .size(28.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(ScrenaTheme.colors.cyanTint),
+                            .background(rangeBg),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = rangeFg,
                             modifier = Modifier.size(ScrenaTheme.iconSize.xs),
                         )
                     }
                     Text(
-                        text = item.triageRange.ifBlank { item.diseaseCode },
+                        text = triageRangeLabel(item.triageRange, fallback = item.diseaseCode),
                         style = ScrenaTheme.textScale.caption1,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = rangeFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(

@@ -52,6 +52,7 @@ import com.example.healio.ui.components.ScrenaDestructiveButton
 import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaProgressBar
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.triageLabel
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.triageBadgeColor
 import com.example.healio.ui.theme.triageSurfaceColors
@@ -108,6 +109,7 @@ fun Chip(
 /**
  * Kartu ringkasan triase bersama untuk S6 dan S7 (CODE-01), tenang & adaptif Light/Dark.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TriageSummaryCard(
     triageCode: String,
@@ -124,12 +126,12 @@ fun TriageSummaryCard(
         radius = ScrenaTheme.radius.heroCard,
         contentPadding = ScrenaTheme.spacing.lg,
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
         ) {
-            ScrenaPillBadge(text = triageCode, containerColor = badgeBg, contentColor = Color.White)
+            ScrenaPillBadge(text = triageLabel(triageCode), containerColor = badgeBg, contentColor = Color.White)
             ScrenaPillBadge(
                 text = notADiagnosisLabel,
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),

@@ -25,9 +25,9 @@ import kotlinx.coroutines.launch
 
 enum class TriageFilter(val code: String?, val label: String) {
     ALL(null, "Semua"),
-    T1("T1", "T1 Darurat"),
-    T2("T2", "T2 Dokter"),
-    T3("T3", "T3 Mandiri"),
+    T1("T1", "IGD"),
+    T2("T2", "Konsultasi Dokter"),
+    T3("T3", "Rawat Mandiri"),
 }
 
 enum class PeriodFilter(val days: Int?, val label: String) {

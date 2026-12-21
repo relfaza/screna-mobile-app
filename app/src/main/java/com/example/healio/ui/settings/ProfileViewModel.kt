@@ -161,7 +161,7 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         busy = false,
-                        message = if (enabled) "Pengingat cek ulang T2/T3 diaktifkan." else "Pengingat cek ulang dimatikan.",
+                        message = if (enabled) "Pengingat cek ulang (Konsultasi Dokter & Rawat Mandiri) diaktifkan." else "Pengingat cek ulang dimatikan.",
                     )
                 }
             } catch (e: ApiException) {

@@ -57,6 +57,7 @@ import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSecondaryButton
 import com.example.healio.ui.components.ScrenaSkeletonCard
 import com.example.healio.ui.components.ScrenaTopBar
+import com.example.healio.ui.components.triageLabel
 import com.example.healio.ui.result.ResultContent
 import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.ui.theme.ScrenaTheme
@@ -256,7 +257,7 @@ private fun HistoryItemCard(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            ScrenaPillBadge(text = item.triageCode, containerColor = bg, contentColor = fg)
+            ScrenaPillBadge(text = triageLabel(item.triageCode), containerColor = bg, contentColor = fg)
         }
         Text(
             text = item.triageName,

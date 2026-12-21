@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,7 +31,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
-import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
@@ -42,6 +40,8 @@ import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSearchBar
 import com.example.healio.ui.components.ScrenaTopBar
+import com.example.healio.ui.components.triageRangeBadgeTone
+import com.example.healio.ui.components.triageRangeLabel
 import com.example.healio.ui.result.ScrenaSegmentedTabs
 import com.example.healio.ui.theme.ScrenaTheme
 
@@ -117,22 +117,16 @@ fun EducationListScreen(
         } else {
             items(state.filteredItems, key = { it.diseaseCode }) { item ->
                 ScrenaCard(onClick = { onOpenDetail(item.diseaseCode) }) {
-                    Row(
+                    ScrenaPillBadge(
+                        text = triageRangeLabel(item.triageRange, fallback = item.diseaseCode),
+                        tone = triageRangeBadgeTone(item.triageRange),
+                    )
+                    Text(
+                        text = item.title,
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = item.title,
-                            style = ScrenaTheme.textScale.headline,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ScrenaPillBadge(
-                            text = item.triageRange.ifBlank { item.diseaseCode },
-                            tone = ScrenaBadgeTone.CYAN,
-                        )
-                    }
+                    )
                     Text(
                         text = item.shortDescription,
                         style = ScrenaTheme.textScale.footnote,
@@ -183,8 +177,12 @@ fun EducationDetailScreen(
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
             ScrenaPillBadge(
-                text = stringResource(R.string.edu_detail_meta, data.triageRange.ifBlank { "-" }, data.kbVersion),
-                tone = ScrenaBadgeTone.CYAN,
+                text = stringResource(
+                    R.string.edu_detail_meta,
+                    triageRangeLabel(data.triageRange, fallback = "-"),
+                    data.kbVersion,
+                ),
+                tone = triageRangeBadgeTone(data.triageRange),
             )
             Text(
                 text = data.shortDescription,

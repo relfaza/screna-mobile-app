@@ -11,6 +11,8 @@ import com.example.healio.data.observability.AppLogger
 import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.model.KnowledgeBase
+import com.example.healio.ui.components.triageFullLabel
+import com.example.healio.ui.components.triageLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -41,7 +43,7 @@ object ScreeningPdfExporter {
     suspend fun exportAndShare(context: Context, result: HybridScreeningResult): Boolean = runCatching {
         val pdfFile = withContext(Dispatchers.IO) { generatePdfFile(context, result) }
         withContext(Dispatchers.Main) {
-            openOrSharePdf(context, pdfFile, "Ringkasan Skrining Screna (${result.triageCode})")
+            openOrSharePdf(context, pdfFile, "Ringkasan Skrining Screna (${triageLabel(result.triageCode)})")
         }
         true
     }.onFailure {
@@ -52,7 +54,7 @@ object ScreeningPdfExporter {
     suspend fun exportSessionDetail(context: Context, detail: SessionDetailDto, kb: KnowledgeBase?): Boolean = runCatching {
         val pdfFile = withContext(Dispatchers.IO) { generateDetailPdfFile(context, detail, kb) }
         withContext(Dispatchers.Main) {
-            openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Screna (${detail.summary.triageCode})")
+            openOrSharePdf(context, pdfFile, "Ringkasan Riwayat Screna (${triageLabel(detail.summary.triageCode)})")
         }
         true
     }.onFailure {
@@ -146,7 +148,7 @@ object ScreeningPdfExporter {
         y += 8f
 
         // Tingkat triase
-        drawWrapped("TRIASE: ${result.triageCode} — ${result.triage.name}", if (result.triageCode == "T1") dangerPaint else sectionPaint, 18f)
+        drawWrapped("TRIASE: ${triageFullLabel(result.triageCode, result.triage.name)}", if (result.triageCode == "T1") dangerPaint else sectionPaint, 18f)
         drawWrapped("Waktu tindakan: ${result.triage.timeframe}", bodyPaint)
         drawWrapped(result.triage.recommendation, bodyPaint)
         y += 8f
@@ -267,7 +269,7 @@ object ScreeningPdfExporter {
         drawWrapped("Keluhan Utama: ${detail.summary.keluhanUtama}", bodyPaint)
         y += 8f
 
-        drawWrapped("TRIASE: ${r.triageCode} — ${r.triage.name}", if (r.triageCode == "T1") dangerPaint else sectionPaint, 18f)
+        drawWrapped("TRIASE: ${triageFullLabel(r.triageCode, r.triage.name)}", if (r.triageCode == "T1") dangerPaint else sectionPaint, 18f)
         drawWrapped("Waktu tindakan: ${r.triage.timeframe}", bodyPaint)
         drawWrapped(r.triage.recommendation, bodyPaint)
         y += 8f

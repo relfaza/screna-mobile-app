@@ -176,7 +176,7 @@
     <string name="result_cf_badge">CF %1$d%%</string>
     <string name="result_confidence_badge">Keyakinan %1$d%%</string>
 
-    <string name="s5_badge_emergency">T1 · GAWAT DARURAT</string>
+    <string name="s5_badge_emergency">IGD · GAWAT DARURAT</string>
     <string name="s5_headline">Kondisi Anda Memerlukan Pertolongan Segera</string>
     <string name="s5_call_119_local">Hubungi 119 Sekarang (100% Lokal)</string>
     <string name="s5_find_er">Cari IGD</string>
@@ -410,7 +410,7 @@
     <string name="edu_filter_all">Semua</string>
     <string name="edu_empty_title">Materi tidak ditemukan</string>
     <string name="edu_empty_desc">Tidak ada materi yang cocok dengan pencarian Anda.</string>
-    <string name="edu_detail_meta">Rentang triase: %1$s · KB v%2$d</string>
+    <string name="edu_detail_meta">Penanganan: %1$s · KB v%2$d</string>
     <string name="edu_detail_tab_doctor_er">Ke Dokter / IGD</string>
     <string name="edu_detail_no_selfcare">Tidak ada perawatan mandiri yang disarankan untuk kondisi ini. Ikuti arahan tenaga medis.</string>
     <string name="edu_detail_disclaimer">Edukasi ini bersifat non-farmakologis dan tidak menggantikan pemeriksaan dokter. Screna tidak merekomendasikan obat atau dosis.</string>
@@ -435,7 +435,7 @@
     <string name="profile_edit_btn">Edit Profil</string>
     <string name="profile_sec_app">Pengaturan Aplikasi</string>
     <string name="profile_menu_notif_title">Pengaturan Notifikasi</string>
-    <string name="profile_menu_notif_sub">Pengingat cek ulang T2/T3 &amp; catatan ahli pakar</string>
+    <string name="profile_menu_notif_sub">Pengingat cek ulang (Dokter &amp; Rawat Mandiri) &amp; catatan ahli pakar</string>
     <string name="profile_menu_password_title">Ubah Kata Sandi</string>
     <string name="profile_menu_password_sub">Verifikasi sandi lama &amp; cabut sesi perangkat lain</string>
     <string name="profile_menu_emergency_title">Kontak Darurat Keluarga</string>
@@ -473,7 +473,7 @@
     <string name="notif_settings_sec">Preferensi Notifikasi</string>
     <string name="notif_settings_os_banner">Izin notifikasi sistem belum aktif. Izinkan agar pengingat cek ulang &amp; catatan dokter dapat tampil.</string>
     <string name="notif_settings_followup_title">Pengingat cek ulang (Follow-Up)</string>
-    <string name="notif_settings_followup_desc">Notifikasi pemantauan setelah skrining: T2 (12 jam) dan T3 (24 jam).</string>
+    <string name="notif_settings_followup_desc">Notifikasi pemantauan setelah skrining: Konsultasi Dokter (12 jam) dan Rawat Mandiri (24 jam).</string>
     <string name="notif_settings_doctor_title">Notifikasi catatan ahli pakar</string>
     <string name="notif_settings_doctor_desc">Beri tahu saat dokter menulis catatan tindak lanjut pada hasil yang Anda bagikan.</string>
 
