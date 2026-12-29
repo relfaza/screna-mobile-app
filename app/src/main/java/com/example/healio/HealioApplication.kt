@@ -10,8 +10,12 @@ import com.example.healio.data.ScreeningRepository
 import com.example.healio.data.SettingsRepository
 import com.example.healio.data.SyncResult
 import com.example.healio.data.local.HealioDatabase
+import com.example.healio.data.location.AndroidLocationGateway
+import com.example.healio.data.location.LocationGateway
+import com.example.healio.data.location.OsmMapTileLoader
 import com.example.healio.data.observability.NoOpPushNotificationRegistrar
 import com.example.healio.data.observability.PushNotificationRegistrar
+import com.example.healio.data.remote.HealioApi
 import com.example.healio.data.remote.HealioClient
 import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.data.repository.AuthGateway
@@ -65,6 +69,8 @@ class AppContainer(app: Application) {
         gson = gson,
     )
     val pushRegistrar: PushNotificationRegistrar = NoOpPushNotificationRegistrar()
+    val locationGateway: LocationGateway = AndroidLocationGateway(app)
+    val mapTileLoader: OsmMapTileLoader = OsmMapTileLoader(HealioApi.sharedHttpClient)
     val profile: ProfileRepository = RemoteProfileRepository(
         auth = auth,
         syncDao = database.syncDao(),
