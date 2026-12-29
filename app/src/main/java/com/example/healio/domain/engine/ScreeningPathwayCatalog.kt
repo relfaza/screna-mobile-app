@@ -2,9 +2,11 @@ package com.example.healio.domain.engine
 
 import androidx.compose.runtime.Immutable
 import com.example.healio.domain.model.KnowledgeBase
+import com.example.healio.domain.model.PathwayDefinition
+import com.example.healio.domain.model.QuickChip
 import com.example.healio.domain.model.SymptomInfo
 
-/** Pilihan pertanyaan pembuka Jalur A (Dada / Ulu Hati) — hanya pengarah urutan G01 vs G05. */
+/** Pilihan pertanyaan pembuka Jalur A (dipertahankan untuk kompatibilitas draf lama K10; tidak dipakai di K13). */
 enum class ChestOpenerChoice(val title: String, val subtitle: String) {
     HEARTBURN("Panas / terbakar di dada", "Sensasi panas naik di belakang tulang dada (heartburn)"),
     EPIGASTRIC("Perih / nyeri di ulu hati", "Perih, nyeri, atau melilit di perut bagian atas tengah"),
@@ -20,13 +22,30 @@ enum class PainLocationOption(val code: String, val label: String, val hint: Str
     DIFFUSE("DIFFUSE", "Menyebar / seluruh perut", "Terasa di beberapa bagian perut sekaligus"),
 }
 
-/** Opsi faktor pemicu (E01–E11) sesuai Keputusan K10 & PRD Screna Revisi 3. */
+/** Opsi faktor pemicu & riwayat alergi (E01–E11) sesuai K10/K13. */
 @Immutable
 data class TriggerOption(
     val code: String,
     val title: String,
     val description: String,
     val timeframeNote: String = "Dalam 3 hari terakhir",
+)
+
+/** Kategori fakta yang diubah oleh item risiko penentu triase di Langkah 4 (K13). */
+enum class RiskBucket {
+    ALARM_F03,
+    DRUG_RISK_F04,
+    TRIGGER_E,
+}
+
+/** Item risiko terfokus per jalur yang benar-benar mengubah keputusan triase T2 vs T3 (K13). */
+@Immutable
+data class PathwayRiskItem(
+    val id: String,
+    val bucket: RiskBucket,
+    val title: String,
+    val description: String,
+    val triggerCode: String? = null,
 )
 
 /** Satu langkah gejala pada jalur aktif beserta teks pertanyaan yang disesuaikan jalur. */
@@ -44,8 +63,11 @@ data class PathwayPlan(
 )
 
 /**
- * Katalog jalur pertanyaan per keluhan (A–D), gerbang gejala, faktor pemicu E01–E11,
- * dan edukasi personalisasi pemicu sesuai Keputusan K10 & PRD Screna Revisi 3.
+ * Katalog jalur pertanyaan per keluhan (A–D), gerbang gejala, durasi & faktor risiko terfokus
+ * sesuai Keputusan K13 (Rancangan Skrining Efisien Berbasis Guideline ACG/NICE/WGO/Rome IV/Alvarado/PPK FKTP).
+ *
+ * Data-driven: bila `kb.pathways` tersedia (KB v2 yang dikelola Ahli Pakar S9 & disetujui Admin S10),
+ * urutan pertanyaan, gerbang, red flag, dan chip durasi langsung membaca dari KB tanpa update APK.
  */
 object ScreeningPathwayCatalog {
     const val CAT_CHEST = "CHEST_EPIGASTRIC"
@@ -92,8 +114,8 @@ object ScreeningPathwayCatalog {
         ),
         TriggerOption(
             code = "E08",
-            title = "Pola makan/aktivitas pemicu sembelit",
-            description = "Kurang sayur/buah, kurang minum, jarang bergerak/duduk lama, sering menahan BAB, perubahan rutinitas/perjalanan, atau obat baru (zat besi, kalsium, antasida).",
+            title = "Baru mulai obat pemicu sembelit (zat besi, kalsium, antinyeri)",
+            description = "Sembelit muncul setelah mulai mengonsumsi suplemen zat besi, kalsium, antasida aluminium, atau obat baru.",
         ),
         TriggerOption(
             code = "E10",
@@ -108,7 +130,7 @@ object ScreeningPathwayCatalog {
         ),
     ).associateBy { it.code }
 
-    /** Opsi cepat E09 (jam terakhir makan/minum — khusus Jalur D, hanya untuk ringkasan IGD). */
+    /** Opsi cepat E09 (jam terakhir makan/minum — tampil kondisional bila ada indikasi IGD/RLQ). */
     val LAST_MEAL_QUICK_OPTIONS: List<String> = listOf(
         "< 2 jam yang lalu",
         "2–6 jam yang lalu",
@@ -116,56 +138,212 @@ object ScreeningPathwayCatalog {
         "> 12 jam yang lalu",
     )
 
-    /** Daftar pemicu yang ditampilkan di layar Pemicu untuk tiap jalur keluhan (tidak termasuk E11 yg ada di Kondisi Anda). */
+    private fun pathwayDef(kb: KnowledgeBase?, category: String?): PathwayDefinition? =
+        if (category == null) null else kb?.pathways?.firstOrNull { it.code == category }
+
+    /** Chip durasi F01 cepat sesuai ambang triase jalur aktif (K13; data-driven dari KB v2 bila tersedia). */
+    fun durationChipsFor(kb: KnowledgeBase?, category: String?): List<QuickChip> {
+        pathwayDef(kb, category)?.durationChips?.takeIf { it.isNotEmpty() }?.let { return it }
+        return when (category) {
+            CAT_CHEST -> listOf(
+                QuickChip("< 7 hari", 3),
+                QuickChip("7–13 hari", 10),
+                QuickChip("≥ 14 hari", 14),
+            )
+            CAT_DIARRHEA -> listOf(
+                QuickChip("< 3 hari", 1),
+                QuickChip("3–6 hari", 4),
+                QuickChip("≥ 7 hari", 7),
+            )
+            CAT_CONSTIPATION -> listOf(
+                QuickChip("< 7 hari", 3),
+                QuickChip("7–20 hari", 14),
+                QuickChip("≥ 21 hari", 21),
+            )
+            CAT_ABDOMINAL -> listOf(
+                QuickChip("< 24 jam", 0),
+                QuickChip("1–2 hari", 2),
+                QuickChip("≥ 3 hari", 3),
+            )
+            else -> listOf(
+                QuickChip("< 3 hari", 1),
+                QuickChip("3–13 hari", 7),
+                QuickChip("≥ 14 hari", 14),
+            )
+        }
+    }
+
+    /**
+     * Daftar ringkas faktor risiko penentu triase (F03, F04, E02, E05, E10) khusus jalur aktif (K13).
+     * Menggantikan 15 checkbox umum + 6 pemicu gaya hidup dengan hanya 2–4 butir bernilai klinis tinggi.
+     */
+    fun riskItemsForCategory(category: String?, excludeIds: Set<String> = emptySet()): List<PathwayRiskItem> {
+        val items = when (category) {
+            CAT_CHEST -> listOf(
+                PathwayRiskItem(
+                    id = "F03_UPPER",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Sulit/nyeri menelan, berat badan turun tanpa sebab, atau muntah berulang",
+                    description = "Tanda waspada saluran cerna atas yang memerlukan evaluasi dokter (NICE/ACG).",
+                ),
+                PathwayRiskItem(
+                    id = "F04_NSAID",
+                    bucket = RiskBucket.DRUG_RISK_F04,
+                    title = "Rutin minum obat antinyeri (NSAID) atau nyeri ulu hati tembus ke punggung",
+                    description = "Ibuprofen, asam mefenamat, diklofenak, aspirin rutin meningkatkan risiko iritasi/tukak lambung.",
+                ),
+                PathwayRiskItem(
+                    id = "E10",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Keluhan muncul setelah makanan pemicu alergi / 'tidak cocok'",
+                    description = "Misalnya susu, seafood, kacang, telur, gandum, atau makanan tertentu.",
+                    triggerCode = "E10",
+                ),
+            )
+            CAT_DIARRHEA -> listOf(
+                PathwayRiskItem(
+                    id = "E05",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Minum antibiotik dalam 3 bulan terakhir",
+                    description = "Diare pasca-antibiotik berisiko infeksi khusus (C. difficile) dan perlu diperiksa dokter.",
+                    triggerCode = "E05",
+                ),
+                PathwayRiskItem(
+                    id = "E02",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Orang lain yang makan makanan sama juga mengalami diare/mual",
+                    description = "Mengarah pada dugaan keracunan makanan bersama yang perlu evaluasi medis.",
+                    triggerCode = "E02",
+                ),
+                PathwayRiskItem(
+                    id = "F03_DIARRHEA",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Muntah terus-menerus atau berat badan turun tanpa sebab jelas",
+                    description = "Mempersulit penggantian cairan dan memerlukan pemeriksaan dokter.",
+                ),
+                PathwayRiskItem(
+                    id = "E10",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Muncul setelah makanan pemicu alergi / 'tidak cocok'",
+                    description = "Misalnya susu/laktosa, seafood, atau makanan lain yang tidak cocok.",
+                    triggerCode = "E10",
+                ),
+            )
+            CAT_CONSTIPATION -> listOf(
+                PathwayRiskItem(
+                    id = "F03_CONSTIPATION_CHANGE",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Perubahan pola BAB mendadak (terutama usia ≥ 50 thn) atau berat badan turun",
+                    description = "Tanda waspada kolorektal yang perlu diperiksa dokter (ACG/AGA).",
+                ),
+                PathwayRiskItem(
+                    id = "F03_CONSTIPATION_PALLOR",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Sangat pucat/lemas ekstrem atau muntah berulang",
+                    description = "Perlu evaluasi medis untuk menyingkirkan anemia atau gangguan saluran cerna.",
+                ),
+                PathwayRiskItem(
+                    id = "E08",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Muncul setelah mulai obat/suplemen baru (zat besi, kalsium, antinyeri)",
+                    description = "Dicatat untuk bahan konsultasi dokter atau apoteker.",
+                    triggerCode = "E08",
+                ),
+            )
+            CAT_ABDOMINAL -> listOf(
+                PathwayRiskItem(
+                    id = "F03_ABDOMEN",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Berat badan turun tanpa sebab, muntah berulang, atau sangat pucat/lemas",
+                    description = "Tanda waspada yang memerlukan evaluasi dokter lebih lanjut.",
+                ),
+                PathwayRiskItem(
+                    id = "F04_NSAID",
+                    bucket = RiskBucket.DRUG_RISK_F04,
+                    title = "Rutin minum obat antinyeri (NSAID seperti ibuprofen/asam mefenamat/aspirin)",
+                    description = "Meningkatkan risiko tukak lambung atau perdarahan saluran cerna.",
+                ),
+                PathwayRiskItem(
+                    id = "E10",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Muncul setelah makanan pemicu alergi / 'tidak cocok'",
+                    description = "Keluhan muncul tidak lama setelah menyantap makanan tertentu.",
+                    triggerCode = "E10",
+                ),
+            )
+            else -> listOf(
+                PathwayRiskItem(
+                    id = "F03_GENERAL",
+                    bucket = RiskBucket.ALARM_F03,
+                    title = "Sulit menelan, berat badan turun tanpa sebab, atau muntah berulang",
+                    description = "Tanda waspada yang perlu diperiksa dokter.",
+                ),
+                PathwayRiskItem(
+                    id = "E10",
+                    bucket = RiskBucket.TRIGGER_E,
+                    title = "Muncul setelah makanan pemicu alergi / 'tidak cocok'",
+                    description = "Keluhan muncul setelah mengonsumsi makanan tertentu.",
+                    triggerCode = "E10",
+                ),
+            )
+        }
+        return items.filter { it.id !in excludeIds }
+    }
+
+    /** Kompatibilitas API lama (digunakan untuk daftar pemicu jalur). */
     fun triggersForCategory(category: String, excludeCodes: Set<String> = emptySet()): List<TriggerOption> {
         val codes = when (category) {
-            CAT_CHEST -> listOf("E06", "E07", "E10")
-            CAT_DIARRHEA -> listOf("E01", "E02", "E03", "E04", "E05", "E10")
-            CAT_CONSTIPATION -> listOf("E08", "E10")
+            CAT_CHEST -> listOf("E10")
+            CAT_DIARRHEA -> listOf("E05", "E02", "E10")
+            CAT_CONSTIPATION -> listOf("E08")
             CAT_ABDOMINAL -> listOf("E10")
             else -> listOf("E10")
         }
         return codes.filter { it !in excludeCodes }.mapNotNull { ALL_TRIGGER_OPTIONS[it] }
     }
 
-    /** Apakah jalur membutuhkan layar Pemicu (termasuk input E09 jam terakhir makan pada Jalur D). */
-    fun hasTriggerStepFor(category: String, alreadyAskedTriggers: Set<String>, hasAskedLastMeal: Boolean): Boolean {
-        val hasChecklist = triggersForCategory(category, alreadyAskedTriggers).isNotEmpty()
-        val needsLastMeal = category == CAT_ABDOMINAL && !hasAskedLastMeal
-        return hasChecklist || needsLastMeal
-    }
-
-    /** Apakah jalur memiliki layar pembuka pengarah (Jalur A: rasa dada/ulu hati; Jalur D: lokasi nyeri). */
-    fun hasOpenerStepFor(category: String): Boolean =
-        category == CAT_CHEST || category == CAT_ABDOMINAL
+    /** K13: Hanya Jalur D (Nyeri Perut) yang memiliki layar pembuka (Peta Lokasi Nyeri Interaktif). */
+    fun hasOpenerStepFor(category: String): Boolean = category == CAT_ABDOMINAL
 
     /**
-     * Urutan pemeriksaan Red Flag (G17–G21 + G22 jika perempuan 12–50 + G23) disesuaikan jalur keluhan utama (K10).
+     * Urutan pemeriksaan Red Flag (G17–G21 + G22 jika perempuan 12–50 + G23) disesuaikan jalur keluhan utama.
      * Daftar red flag TIDAK PERNAH dikurangi; hanya urutannya yang memprioritaskan bahaya paling dekat dengan keluhan.
      */
-    fun redFlagOrderFor(primaryCategory: String?): List<String> = when (primaryCategory) {
-        CAT_CHEST -> listOf("G21", "G17", "G18", "G19", "G20", "G22", "G23")
-        CAT_DIARRHEA -> listOf("G19", "G18", "G17", "G20", "G21", "G22", "G23")
-        CAT_CONSTIPATION -> listOf("G20", "G18", "G17", "G19", "G21", "G22", "G23")
+    fun redFlagOrderFor(primaryCategory: String?, kb: KnowledgeBase? = null): List<String> {
+        pathwayDef(kb, primaryCategory)?.redFlagPriorityOrder?.takeIf { it.isNotEmpty() }?.let { kbOrder ->
+            val defaults = defaultRedFlagOrderFor(primaryCategory)
+            return (kbOrder + defaults).distinct()
+        }
+        return defaultRedFlagOrderFor(primaryCategory)
+    }
+
+    private fun defaultRedFlagOrderFor(primaryCategory: String?): List<String> = when (primaryCategory) {
+        CAT_CHEST -> listOf("G21", "G17", "G18", "G19", "G20", "G23", "G22")
+        CAT_DIARRHEA -> listOf("G19", "G18", "G17", "G20", "G21", "G23", "G22")
+        CAT_CONSTIPATION -> listOf("G20", "G18", "G17", "G19", "G21", "G23", "G22")
         CAT_ABDOMINAL -> listOf("G20", "G22", "G17", "G18", "G19", "G21", "G23")
-        else -> listOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
+        else -> listOf("G17", "G18", "G19", "G20", "G21", "G23", "G22")
     }
 
     /**
-     * Membangun rencana pertanyaan gejala per jalur dengan GERBANG deterministik (K10):
-     * - Gerbang hanya melewati gejala turunan yang tidak dapat mengaktifkan aturan tanpa gejala kunci.
-     * - Pertanyaan silang keselamatan G16 (+G15 bila Ya) selalu hadir di jalur A, B, dan D.
-     * - Pertanyaan yang sudah dijawab di jalur pertama (`excludeCodes`) tidak pernah ditanyakan ulang.
+     * Membangun rencana pertanyaan gejala per jalur dengan GERBANG deterministik (K13):
+     * - Bila `kb.pathways` tersedia (KB v2 dari Ahli Pakar & Admin), aturan `steps` + `showIf` diikuti 100% data-driven.
+     * - Bila KB masih v1, memakai 12 gejala inti K13 (3–5 layar per jalur, tanpa duplikasi, silang keselamatan G16 selalu terjaga).
      */
     fun buildPathwayPlan(
         kb: KnowledgeBase,
         category: String,
         answers: Map<String, SymptomAnswer>,
-        chestOpener: ChestOpenerChoice? = null,
+        @Suppress("UNUSED_PARAMETER") chestOpener: ChestOpenerChoice? = null,
         painLocation: PainLocationOption? = null,
         excludeCodes: Set<String> = emptySet(),
     ): PathwayPlan {
         val byCode = kb.symptoms.associateBy { it.code }
+        val kbPathway = pathwayDef(kb, category)
+        if (kbPathway?.steps != null && kbPathway.steps.isNotEmpty()) {
+            return buildFromKbPathway(kbPathway, byCode, category, answers, excludeCodes)
+        }
+
         val activeCodes = LinkedHashSet<String>()
         val skipped = LinkedHashSet<String>()
 
@@ -190,28 +368,6 @@ object ScreeningPathwayCatalog {
 
         fun isAnsweredPositive(code: String): Boolean = answers[code]?.asBoolean == true
 
-        fun appendGerdGroup() {
-            addIfEligible("G01")
-            if (isAnsweredNegative("G01")) {
-                markSkipped("G02", "G03", "G04")
-            } else {
-                addIfEligible("G02")
-                addIfEligible("G03")
-                addIfEligible("G04")
-            }
-        }
-
-        fun appendGastritisGroup(includeG06: Boolean = true) {
-            addIfEligible("G05")
-            if (includeG06) addIfEligible("G06") // G06 tetap ditanyakan walau G05 tidak ada (TC30)
-            if (isAnsweredNegative("G05")) {
-                markSkipped("G07", "G08")
-            } else {
-                addIfEligible("G07")
-                addIfEligible("G08")
-            }
-        }
-
         fun appendCrossAppendicitis() {
             addIfEligible("G16")
             if (isAnsweredPositive("G16")) {
@@ -223,54 +379,57 @@ object ScreeningPathwayCatalog {
 
         when (category) {
             CAT_CHEST -> {
-                if (chestOpener == ChestOpenerChoice.EPIGASTRIC) {
-                    appendGastritisGroup()
-                    appendGerdGroup()
+                // K13 Jalur A (3–5 layar): G01 → (gerbang) G02 → G05 → G06 (mual/begah/cepat kenyang) → G16 (silang) → (gerbang) G15
+                addIfEligible("G01")
+                if (isAnsweredNegative("G01")) {
+                    markSkipped("G02")
                 } else {
-                    appendGerdGroup()
-                    appendGastritisGroup()
+                    addIfEligible("G02")
                 }
+                addIfEligible("G05")
+                addIfEligible("G06")
                 appendCrossAppendicitis()
             }
 
             CAT_DIARRHEA -> {
+                // K13 Jalur B (3–4 layar): G09 → G11 (demam) → (gerbang) G10 (kram/mulas/mual) → G16 (silang) → (gerbang) G15
                 addIfEligible("G09")
+                addIfEligible("G11")
                 if (isAnsweredNegative("G09")) {
                     markSkipped("G10")
                 } else {
                     addIfEligible("G10")
                 }
-                addIfEligible("G06")
-                addIfEligible("G11")
                 appendCrossAppendicitis()
             }
 
             CAT_CONSTIPATION -> {
+                // K13 Jalur C (2–3 layar): G13 (Bristol) → G12 (frekuensi) → (gerbang) G14 (mengejan/tidak tuntas/begah)
                 addIfEligible("G13")
-                if (isAnsweredNegative("G13")) {
-                    markSkipped("G12", "G14", "G07")
+                addIfEligible("G12")
+                if (isAnsweredNegative("G13") && isAnsweredNegative("G12")) {
+                    markSkipped("G14")
                 } else {
-                    addIfEligible("G12")
                     addIfEligible("G14")
-                    addIfEligible("G07")
                 }
             }
 
             CAT_ABDOMINAL -> {
-                // Lokasi nyeri TIDAK PERNAH melewati G16 (K10)
-                appendCrossAppendicitis()
+                // K13 Jalur D (4–5 layar): G16 (tak pernah dilewati) → (gerbang) G15 → G11 → G06 (mual/hilang nafsu makan) → (kondisional) G01 bila ulu hati & ¬G16
+                addIfEligible("G16")
+                val highAppendixSuspicion = isAnsweredPositive("G16") ||
+                    painLocation == PainLocationOption.RLQ ||
+                    painLocation == PainLocationOption.UMBILICAL
+                if (highAppendixSuspicion) {
+                    addIfEligible("G15")
+                } else if (isAnsweredNegative("G16")) {
+                    markSkipped("G15")
+                }
                 addIfEligible("G11")
                 addIfEligible("G06")
-                addIfEligible("G08")
-                if (painLocation == PainLocationOption.EPIGASTRIC) {
-                    // Bila lokasi nyeri di ulu hati, pertanyaan inti jalur A ikut ditanyakan tanpa mengulang G06/G08
+                if (painLocation == PainLocationOption.EPIGASTRIC && !isAnsweredPositive("G16")) {
                     addIfEligible("G05")
-                    if (isAnsweredNegative("G05")) {
-                        markSkipped("G07")
-                    } else {
-                        addIfEligible("G07")
-                    }
-                    appendGerdGroup()
+                    addIfEligible("G01")
                 }
             }
         }
@@ -279,20 +438,71 @@ object ScreeningPathwayCatalog {
             val info = byCode[code] ?: return@mapNotNull null
             PathwaySymptomStep(
                 symptom = info,
-                displayQuestion = localizedQuestionFor(code, category, info.question),
+                displayQuestion = localizedQuestionFor(code, category, info),
             )
         }
         return PathwayPlan(activeSteps = steps, skippedCodes = skipped)
     }
 
-    /** Kalimat pertanyaan kontekstual sesuai jalur keluhan utama (K10). */
+    private fun buildFromKbPathway(
+        pathway: PathwayDefinition,
+        byCode: Map<String, SymptomInfo>,
+        category: String,
+        answers: Map<String, SymptomAnswer>,
+        excludeCodes: Set<String>,
+    ): PathwayPlan {
+        val activeCodes = LinkedHashSet<String>()
+        val skipped = LinkedHashSet<String>()
+
+        for (step in pathway.steps.orEmpty()) {
+            val code = step.symptomCode
+            if (code in excludeCodes || code !in byCode) continue
+            val gate = step.showIf
+            if (gate == null) {
+                activeCodes.add(code)
+            } else {
+                val gateAnswer = answers[gate.symptomCode]
+                if (gateAnswer == null) {
+                    // Pertanyaan gerbang belum dijawab: masukkan dulu untuk estimasi, kecuali bila syarat positif eksplisit pada silang G16->G15
+                    if (gate.symptomCode != "G16") activeCodes.add(code)
+                } else if (gateAnswer.cfUser >= gate.minCf) {
+                    activeCodes.add(code)
+                } else if (code !in answers) {
+                    skipped.add(code)
+                }
+            }
+        }
+
+        val steps = activeCodes.mapNotNull { code ->
+            val info = byCode[code] ?: return@mapNotNull null
+            PathwaySymptomStep(
+                symptom = info,
+                displayQuestion = localizedQuestionFor(code, category, info),
+            )
+        }
+        return PathwayPlan(activeSteps = steps, skippedCodes = skipped)
+    }
+
+    /** Kalimat pertanyaan kontekstual & ringkas sesuai jalur keluhan utama (K13; memprioritaskan `questionsByPathway` dari KB v2). */
+    fun localizedQuestionFor(code: String, category: String, info: SymptomInfo): String {
+        info.questionsByPathway?.get(category)?.takeIf { it.isNotBlank() }?.let { return it }
+        return localizedQuestionFor(code, category, info.question)
+    }
+
+    /** Overload kompatibilitas kalimat pertanyaan kontekstual per jalur (K13). */
     fun localizedQuestionFor(code: String, category: String, fallback: String): String = when (code) {
+        "G02" -> "Apakah terasa cairan asam/pahit naik ke tenggorokan atau mulut, atau keluhan memburuk saat berbaring dan setelah makan?"
         "G06" -> when (category) {
-            CAT_CHEST -> "Apakah keluhan di dada/ulu hati Anda disertai rasa mual atau ingin muntah?"
+            CAT_CHEST -> "Apakah keluhan di dada/ulu hati disertai mual, perut kembung/begah, atau cepat kenyang saat makan?"
             CAT_DIARRHEA -> "Apakah diarenya disertai rasa mual atau ingin muntah?"
-            CAT_ABDOMINAL -> "Apakah nyeri perutnya disertai rasa mual atau ingin muntah?"
+            CAT_ABDOMINAL -> "Apakah nyeri perutnya disertai mual, muntah ringan, atau nafsu makan hilang drastis?"
             else -> fallback
         }
+        "G10" -> when (category) {
+            CAT_DIARRHEA -> "Apakah diarenya disertai perut kram/mulas melilit atau rasa mual?"
+            else -> fallback
+        }
+        "G14" -> "Apakah Anda harus mengejan kuat, merasa BAB tidak tuntas, atau perut terasa penuh/begah?"
         "G16" -> when (category) {
             CAT_CHEST -> "Sebagai pemeriksaan keselamatan, apakah Anda juga merasakan nyeri di perut kanan bawah yang makin tajam saat berjalan, batuk, atau ditekan?"
             CAT_DIARRHEA -> "Selain diare, apakah ada nyeri di perut kanan bawah yang makin tajam saat berjalan, batuk, atau ditekan?"
@@ -303,11 +513,15 @@ object ScreeningPathwayCatalog {
             CAT_ABDOMINAL -> "Apakah nyeri perutnya disertai demam (suhu tubuh ≥ 37,5 °C atau badan terasa panas/menggigil)?"
             else -> fallback
         }
+        "G01" -> when (category) {
+            CAT_ABDOMINAL -> "Apakah nyeri ulu hati Anda juga disertai rasa panas/terbakar naik ke dada (heartburn)?"
+            else -> fallback
+        }
         else -> fallback
     }
 
     /**
-     * Saran edukasi non-farmakologis tambahan berdasarkan pemicu yang dicentang (PRD Tabel 4.11).
+     * Saran edukasi non-farmakologis tambahan berdasarkan faktor pemicu yang dicentang (PRD Tabel 4.11).
      * Ditampilkan paling atas di tab edukasi S6.
      */
     fun triggerEducationTips(triggers: Set<String>): List<String> {
@@ -331,7 +545,7 @@ object ScreeningPathwayCatalog {
             tips.add("Biasakan makan secara teratur pada jam yang konsisten dan kelola stres dengan istirahat yang cukup.")
         }
         if ("E08" in triggers) {
-            tips.add("Tingkatkan asupan serat 25–30 g/hari, minum air cukup, aktif bergerak, jangan menahan BAB, serta tanyakan ke dokter atau apoteker bila sembelit muncul setelah obat baru.")
+            tips.add("Tingkatkan asupan serat 25–30 g/hari, minum air cukup, aktif bergerak, jangan menahan BAB, serta tanyakan ke dokter atau apoteker bila sembelit muncul setelah obat/suplemen baru.")
         }
         if ("E10" in triggers || "E11" in triggers) {
             tips.add("Catat makanan yang dicurigai memicu keluhan dan hindari sementara, selalu baca label kemasan, serta pastikan ke dokter bila reaksi baru terjadi pertama kali.")

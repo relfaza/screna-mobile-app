@@ -40,7 +40,9 @@ data class HybridScreeningInput(
     val subject: ScreeningSubject = ScreeningSubject(),
     /** Faktor pemicu & riwayat alergi E01–E11 (K10). */
     val triggers: Set<String> = emptySet(),
-    /** E09: jam terakhir makan/minum (khusus Jalur D, hanya untuk ringkasan IGD). */
+    /** Catatan detail riwayat alergi dari profil pasien (T38, untuk ringkasan IGD/dokter). */
+    val allergyNote: String? = null,
+    /** E09: jam terakhir makan/minum (khusus Jalur D/IGD, hanya untuk ringkasan IGD). */
     val lastMealTime: String? = null,
     /** Lokasi nyeri perut pada Jalur D (untuk ringkasan IGD/dokter). */
     val painLocation: String? = null,
@@ -100,6 +102,7 @@ data class HybridScreeningResult(
     val hasDrugRiskFactor: Boolean,
     val subject: ScreeningSubject,
     val triggers: Set<String> = emptySet(),
+    val allergyNote: String? = null,
     val lastMealTime: String? = null,
     val painLocation: String? = null,
     val skippedSymptoms: List<CodeLabel> = emptyList(),
@@ -163,15 +166,17 @@ object ClinicalSupplement {
         primaryCategory: String? = null,
     ): List<SymptomInfo> {
         val byCode = kb.symptoms.associateBy { it.code }
-        val order = ScreeningPathwayCatalog.redFlagOrderFor(primaryCategory)
+        val order = ScreeningPathwayCatalog.redFlagOrderFor(primaryCategory, kb)
         val result = ArrayList<SymptomInfo>(order.size)
         for (code in order) {
-            if (code == "G22" && !subject.isReproductiveFemale) continue
+            val kbSymptom = byCode[code]
+            val femaleOnly = kbSymptom?.femaleReproductiveOnly ?: (code == "G22")
+            if (femaleOnly && !subject.isReproductiveFemale) continue
             val symptom = when (code) {
-                "G21" -> byCode["G21"] ?: G21_CARDIAC
-                "G22" -> byCode["G22"] ?: G22_OBSTETRIC
-                "G23" -> byCode["G23"] ?: G23_ANAPHYLAXIS
-                else -> byCode[code]
+                "G21" -> kbSymptom ?: G21_CARDIAC
+                "G22" -> kbSymptom ?: G22_OBSTETRIC
+                "G23" -> kbSymptom ?: G23_ANAPHYLAXIS
+                else -> kbSymptom
             }
             if (symptom != null) result.add(symptom)
         }
@@ -376,6 +381,115 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             }
         }
 
+        // Suplemen aturan K13 ringkas (aktif hanya saat KB lokal masih v1 dan gejala lama yang digabung tidak ditanyakan terpisah):
+        if (kb.version < 2) {
+            val g01Cf = answers["G01"]?.cfUser ?: 0.0
+            val g02Cf = answers["G02"]?.cfUser ?: 0.0
+            val g05Cf = answers["G05"]?.cfUser ?: 0.0
+            val g06Cf = answers["G06"]?.cfUser ?: 0.0
+            val g09Cf = answers["G09"]?.cfUser ?: 0.0
+            val g10Cf = answers["G10"]?.cfUser ?: 0.0
+            val g11Cf = answers["G11"]?.cfUser ?: 0.0
+            val g12Cf = answers["G12"]?.cfUser ?: 0.0
+            val g13Cf = answers["G13"]?.cfUser ?: 0.0
+            val g14Cf = answers["G14"]?.cfUser ?: 0.0
+            val g16Cf = answers["G16"]?.cfUser ?: 0.0
+
+            // K13 R04: G01 sering (≥ 2 hari/minggu) tanpa regurgitasi → P01 (CF 0,65)
+            if ("P01" !in combinedCfByDisease && g01Cf >= 1.0 && g02Cf < CertaintyFactor.THRESHOLD &&
+                "G03" !in answers && "G04" !in answers
+            ) {
+                val cf = CertaintyFactor.ruleCf(g01Cf, 0.65)
+                combinedCfByDisease["P01"] = cf
+                recordTrace(
+                    "R04", "DIAGNOSIS", 3, "G01 (≥ 2 hari/minggu)", "P01", "Dugaan GERD",
+                    "Sensasi panas/terbakar di dada berulang (≥ 2 hari/minggu) memenuhi ambang Montreal untuk pola GERD.",
+                    listOf("G01"), cf,
+                )
+            }
+
+            // K13 R05: G05 ∧ G06 (mual/begah/cepat kenyang digabung) → P02 (CF 0,80)
+            if ("P02" !in combinedCfByDisease && g05Cf >= CertaintyFactor.THRESHOLD &&
+                g06Cf >= CertaintyFactor.THRESHOLD && "G07" !in answers && "G08" !in answers
+            ) {
+                val cf = CertaintyFactor.ruleCf(CertaintyFactor.combineAnd(listOf(g05Cf, g06Cf)), 0.80)
+                if (cf > 0.0) {
+                    combinedCfByDisease["P02"] = cf
+                    recordTrace(
+                        "R05", "DIAGNOSIS", 3, "G05 ∧ G06", "P02", "Dugaan Gastritis / Dispepsia",
+                        "Nyeri/perih ulu hati disertai mual, kembung/begah, atau cepat kenyang mengarah pada pola gastritis/dispepsia.",
+                        listOf("G05", "G06"), cf,
+                    )
+                }
+            } else if ("P02" !in combinedCfByDisease && g05Cf >= 1.0 && "G07" !in answers && "G08" !in answers) {
+                // K13 R06: G05 berat (mengganggu aktivitas) → P02 (CF 0,60)
+                val cf = CertaintyFactor.ruleCf(g05Cf, 0.60)
+                combinedCfByDisease["P02"] = cf
+                recordTrace(
+                    "R06", "DIAGNOSIS", 3, "G05 (mengganggu aktivitas)", "P02", "Dugaan Gastritis / Dispepsia",
+                    "Nyeri/perih ulu hati yang mengganggu aktivitas mengarah pada keluhan gastritis/dispepsia.",
+                    listOf("G05"), cf,
+                )
+            }
+
+            // K13 R08: G09 (BAB cair ≥ 3×/24 jam) tunggal tanpa gejala penyerta → P03 (CF 0,70)
+            if ("P03" !in combinedCfByDisease && g09Cf >= 1.0 &&
+                g10Cf < CertaintyFactor.THRESHOLD && g11Cf < CertaintyFactor.THRESHOLD && g06Cf < CertaintyFactor.THRESHOLD
+            ) {
+                val cf = CertaintyFactor.ruleCf(g09Cf, 0.70)
+                combinedCfByDisease["P03"] = cf
+                recordTrace(
+                    "R08", "DIAGNOSIS", 3, "G09 (≥ 3×/24 jam)", "P03", "Dugaan Diare Akut",
+                    "BAB cair 3 kali atau lebih dalam 24 jam memenuhi kriteria WHO untuk diare akut.",
+                    listOf("G09"), cf,
+                )
+            }
+
+            // K13 R10: (G13 ∨ G12) ∧ G14 (mengejan/tidak tuntas/begah digabung) → P04 (CF 0,75)
+            if ("P04" !in combinedCfByDisease && "G07" !in answers &&
+                (g13Cf >= CertaintyFactor.THRESHOLD || g12Cf >= CertaintyFactor.THRESHOLD) &&
+                g14Cf >= CertaintyFactor.THRESHOLD
+            ) {
+                val keyCf = CertaintyFactor.combineOr(listOf(g13Cf, g12Cf))
+                val cf = CertaintyFactor.ruleCf(CertaintyFactor.combineAnd(listOf(keyCf, g14Cf)), 0.75)
+                if (cf > 0.0) {
+                    combinedCfByDisease["P04"] = cf
+                    val matched = buildList {
+                        if (g13Cf >= CertaintyFactor.THRESHOLD) add("G13")
+                        if (g12Cf >= CertaintyFactor.THRESHOLD) add("G12")
+                        add("G14")
+                    }
+                    recordTrace(
+                        "R10", "DIAGNOSIS", 3, "(G13 ∨ G12) ∧ G14", "P04", "Dugaan Konstipasi",
+                        "Tinja keras atau frekuensi BAB jarang disertai mengejan kuat/tidak tuntas/begah sesuai pola konstipasi.",
+                        matched, cf,
+                    )
+                }
+            }
+
+            // K13 R12: G16 ∧ (G11 ∨ G06) (mual/hilang nafsu makan digabung) → P05 (CF 0,80) → T1 IGD
+            if ("P05" !in combinedCfByDisease && "G08" !in answers &&
+                g16Cf >= CertaintyFactor.THRESHOLD &&
+                (g11Cf >= CertaintyFactor.THRESHOLD || g06Cf >= CertaintyFactor.THRESHOLD)
+            ) {
+                val suppCf = CertaintyFactor.combineOr(listOf(g11Cf, g06Cf))
+                val cf = CertaintyFactor.ruleCf(CertaintyFactor.combineAnd(listOf(g16Cf, suppCf)), 0.80)
+                if (cf > 0.0) {
+                    combinedCfByDisease["P05"] = cf
+                    val matched = buildList {
+                        add("G16")
+                        if (g11Cf >= CertaintyFactor.THRESHOLD) add("G11")
+                        if (g06Cf >= CertaintyFactor.THRESHOLD) add("G06")
+                    }
+                    recordTrace(
+                        "R12", "DIAGNOSIS", 2, "G16 ∧ (G11 ∨ G06)", "P05", "Dugaan Apendisitis Akut",
+                        "Nyeri perut kanan bawah yang memburuk saat bergerak/ditekan disertai demam atau mual/hilang nafsu makan mengarah pada kecurigaan apendisitis akut.",
+                        matched, cf,
+                    )
+                }
+            }
+        }
+
         // Ambang tampilan dugaan: CF_combine >= 0,2
         val activeDiseases = combinedCfByDisease
             .filterValues { it >= CertaintyFactor.THRESHOLD }
@@ -472,21 +586,22 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             )
         }
 
-        // R20 (Default — sesuai Basis Aturan v1.0 & TC21: T2 bila F02 ∨ F03, selain itu T3)
+        // R20 (Default — K13: T2 bila F02 ∨ F03 ∨ F04, selain itu T3)
         val unidentified = activeDiseases.isEmpty() && !hasRedFlag
         if (unidentified) {
-            val defaultTriage = if (f02 || f03) "T2" else "T3"
+            val defaultTriage = if (f02 || f03 || f04) "T2" else "T3"
             triageFacts.add(defaultTriage)
             val reasons = buildList {
                 add("NO_DIAGNOSIS")
                 add("NO_RED_FLAG")
                 if (f02) add("F02")
                 if (f03) add("F03")
+                if (f04) add("F04")
             }
             recordTrace(
                 "R20", "DEFAULT", 6, "NO_DIAGNOSIS ∧ NO_RED_FLAG", defaultTriage,
                 if (defaultTriage == "T2") "Tidak Teridentifikasi · Konsultasi Dokter" else "Tidak Teridentifikasi · Pemantauan Mandiri",
-                if (defaultTriage == "T2") "Gejala belum mengarah ke 5 kondisi spesifik, tetapi ada faktor kelompok rentan/tanda waspada sehingga disarankan ke dokter."
+                if (defaultTriage == "T2") "Gejala belum mengarah ke 5 kondisi spesifik, tetapi ada faktor kelompok rentan, tanda waspada, atau risiko obat sehingga disarankan ke dokter."
                 else "Gejala belum mengarah spesifik ke 5 gangguan pencernaan dalam cakupan Screna. Pantau kondisi dan ke dokter bila memburuk.",
                 reasons,
             )
@@ -595,6 +710,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             hasDrugRiskFactor = f04,
             subject = input.subject,
             triggers = triggers,
+            allergyNote = input.allergyNote?.takeIf { it.isNotBlank() },
             lastMealTime = input.lastMealTime?.takeIf { it.isNotBlank() },
             painLocation = input.painLocation?.takeIf { it.isNotBlank() },
             skippedSymptoms = skippedLabels,
@@ -702,7 +818,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
         }
 
         val premiseCf = CertaintyFactor.combineAnd(clauseCfs)
-        val expertCf = CertaintyFactor.DEFAULT_EXPERT_CF[rule.code] ?: 0.75
+        val expertCf = rule.cfPakar ?: CertaintyFactor.DEFAULT_EXPERT_CF[rule.code] ?: 0.75
         val ruleCf = CertaintyFactor.ruleCf(premiseCf, expertCf)
         if (ruleCf <= 0.0) return null
         return DiagnosisEval(ruleCf, matched.distinct())

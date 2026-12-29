@@ -15,6 +15,36 @@ data class KnowledgeBase(
     val diseases: List<DiseaseInfo>,
     val symptoms: List<SymptomInfo>,
     val rules: List<RuleDefinition>,
+    /** Konfigurasi jalur pertanyaan & gerbang data-driven (KB v2, dikelola Ahli Pakar S9 & Admin S10 — K13). */
+    val pathways: List<PathwayDefinition>? = null,
+)
+
+data class PathwayGate(
+    val symptomCode: String,
+    val minCf: Double = 0.2,
+)
+
+data class PathwayStepDefinition(
+    val symptomCode: String,
+    val showIf: PathwayGate? = null,
+    val isCrossSafety: Boolean? = null,
+)
+
+data class PathwayDefinition(
+    val code: String,
+    val label: String? = null,
+    val redFlagPriorityOrder: List<String>? = null,
+    val durationChips: List<QuickChip>? = null,
+    val riskItemCodes: List<String>? = null,
+    val steps: List<PathwayStepDefinition>? = null,
+)
+
+data class SymptomOptionDef(
+    val id: String,
+    val label: String,
+    val subtitle: String? = null,
+    val cfUser: Double,
+    val isHighFever: Boolean? = null,
 )
 
 data class ContextFact(
@@ -59,6 +89,12 @@ data class SymptomInfo(
     val isRedFlag: Boolean,
     val painRegion: String?,
     val complaintCategories: List<String>?,
+    /** Field opsional KB v2 (dikelola Ahli Pakar S9): tipe input, opsi CF_user, dan pertanyaan kontekstual per jalur. */
+    val answerType: String? = null,
+    val promptHint: String? = null,
+    val options: List<SymptomOptionDef>? = null,
+    val questionsByPathway: Map<String, String>? = null,
+    val femaleReproductiveOnly: Boolean? = null,
 )
 
 data class RulePremise(
@@ -77,6 +113,8 @@ data class RuleDefinition(
     val conclusionLabel: String?,
     val explanation: String?,
     val premises: List<RulePremise>?,
+    /** Bobot CF_pakar (0.0–1.0) dari KB v2 untuk aturan DIAGNOSIS (dikelola Ahli Pakar S9). */
+    val cfPakar: Double? = null,
 )
 
 data class ScreeningInput(
