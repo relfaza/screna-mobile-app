@@ -4,24 +4,26 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.healio.AppContainer
 import com.example.healio.data.repository.ScreeningDraftPayload
 import com.example.healio.data.repository.ScreeningSessionStore
 import com.example.healio.domain.engine.AnswerOption
 import com.example.healio.domain.engine.AnswerType
 import com.example.healio.domain.engine.AnswerTypeCatalog
-import com.example.healio.domain.engine.ChestOpenerChoice
 import com.example.healio.domain.engine.ClinicalSupplement
 import com.example.healio.domain.engine.HybridScreeningEvaluator
 import com.example.healio.domain.engine.HybridScreeningInput
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.engine.PainLocationOption
 import com.example.healio.domain.engine.PathwayPlan
+import com.example.healio.domain.engine.PathwayRiskItem
 import com.example.healio.domain.engine.PathwaySymptomStep
+import com.example.healio.domain.engine.RiskBucket
 import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.engine.ScreeningSubject
 import com.example.healio.domain.engine.SymptomAnswer
-import com.example.healio.domain.engine.TriggerOption
 import com.example.healio.domain.model.KnowledgeBase
+import com.example.healio.domain.model.QuickChip
 import com.example.healio.domain.model.SymptomInfo
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,19 +37,19 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Urutan langkah alur Core Screening terbaru sesuai Keputusan K10 (PRD Revisi 3):
- * SUBJECT → COMPLAINT (1 keluhan utama) → RED_FLAG (G17–G23 urut jalur) → CONTEXT (F01–F04, E11)
- * → TRIGGERS (E01–E10 + E09) → PATHWAY_OPENER (A/D) → SYMPTOMS (gerbang + silang G16)
- * → ADDITIONAL_COMPLAINT ("Ada keluhan lain?") → RESULT (S5/S6).
+ * Alur Core Screening ringkas & berbasis bukti klinis sesuai Keputusan K13 (4 tahap):
+ * 1. COMPLAINT (Subjek Diri Sendiri/Keluarga + Pilih 1 Keluhan Utama)
+ * 2. RED_FLAG (1 Layar Fokus Cek Tanda Bahaya G17–G23, urut jalur, tombol penyangkalan eksplisit)
+ * 3. PATHWAY_OPENER (khusus Jalur D: Peta Lokasi Nyeri) → SYMPTOMS (3–5 gejala inti + gerbang + silang G16)
+ * 4. CONTEXT (1 Layar Durasi F01 & Risiko Penentu Triase dinamis per jalur + opsi opsional Keluhan Lain)
+ * → RESULT (S5 IGD T1 / S6 Hasil Triase T2/T3/R20).
  */
 enum class ScreeningStep {
-    SUBJECT,
     COMPLAINT,
     RED_FLAG,
-    CONTEXT,
-    TRIGGERS,
     PATHWAY_OPENER,
     SYMPTOMS,
+    CONTEXT,
     ADDITIONAL_COMPLAINT,
     RESULT,
 }
@@ -60,9 +62,11 @@ data class ContextOption(
     val femaleOnly: Boolean = false,
 )
 
-/** Daftar opsi kontekstual granular F02, F03, dan F04 sesuai panduan klinis (FUNC-03). */
+/** Opsi ringkas kelompok rentan F02 di Langkah 4 (usia <5 / >=60 otomatis dari profil). */
 object ContextFactorCatalog {
     const val PREGNANT = "PREGNANT"
+    const val CHRONIC_OR_IMMUNO = "CHRONIC_OR_IMMUNO"
+    // Konstanta lama dipertahankan untuk kompatibilitas draf Room & tes sebelumnya
     const val CHRONIC_DISEASE = "CHRONIC_DISEASE"
     const val IMMUNOCOMPROMISED = "IMMUNOCOMPROMISED"
 
@@ -74,35 +78,9 @@ object ContextFactorCatalog {
             femaleOnly = true,
         ),
         ContextOption(
-            id = CHRONIC_DISEASE,
-            title = "Penyakit kronis",
-            description = "Diabetes, penyakit jantung, penyakit ginjal kronis, atau gangguan hati.",
-        ),
-        ContextOption(
-            id = IMMUNOCOMPROMISED,
-            title = "Daya tahan tubuh rendah",
-            description = "Sedang menjalani kemoterapi, terapi imunosupresan, atau kondisi imun rendah.",
-        ),
-    )
-
-    val alarmSignOptions: List<ContextOption> = listOf(
-        ContextOption("DYSPHAGIA", "Sulit atau nyeri saat menelan", "Makanan terasa tersangkut di dada/tenggorokan."),
-        ContextOption("WEIGHT_LOSS", "Berat badan turun tanpa sebab jelas", "Penurunan berat badan bermakna dalam beberapa minggu terakhir."),
-        ContextOption("RECURRENT_VOMITING", "Muntah berulang terus-menerus", "Sulit menahan makanan atau cairan masuk."),
-        ContextOption("EXTREME_PALLOR", "Pucat ekstrem atau sangat lemas", "Disertai pusing seperti akan pingsan."),
-        ContextOption("BOWEL_HABIT_CHANGE", "Perubahan pola BAB mendadak", "Perubahan kebiasaan BAB yang baru muncul dan menetap."),
-    )
-
-    val drugRiskOptions: List<ContextOption> = listOf(
-        ContextOption(
-            id = "NSAID_ROUTINE",
-            title = "Rutin minum obat antinyeri NSAID",
-            description = "Misalnya ibuprofen, asam mefenamat, diklofenak, meloksikam, atau aspirin rutin.",
-        ),
-        ContextOption(
-            id = "RADIATING_BACK_PAIN",
-            title = "Nyeri ulu hati menjalar ke punggung",
-            description = "Nyeri perut atas terasa tembus atau menjalar hingga punggung.",
+            id = CHRONIC_OR_IMMUNO,
+            title = "Penyakit kronis berat atau daya tahan tubuh rendah",
+            description = "Diabetes, penyakit jantung, ginjal, hati, atau sedang menjalani kemoterapi / terapi imunosupresan.",
         ),
     )
 }
@@ -112,29 +90,29 @@ data class ScreeningUiState(
     val sessionUuid: String = UUID.randomUUID().toString(),
     val consentAtIso: String = Instant.now().toString(),
     val kb: KnowledgeBase? = null,
-    val step: ScreeningStep = ScreeningStep.SUBJECT,
+    val step: ScreeningStep = ScreeningStep.COMPLAINT,
     val subject: ScreeningSubject = ScreeningSubject(),
     val selfProfileSubject: ScreeningSubject = ScreeningSubject(),
+    val selfDefaultVulnerable: Boolean = false,
+    val selfAllergyNote: String? = null,
     val primaryCategory: String? = null,
     val secondaryCategory: String? = null,
     val inSecondaryPathway: Boolean = false,
     val answers: Map<String, SymptomAnswer> = emptyMap(),
-    val redFlagIndex: Int = 0,
+    val selectedRedFlags: Set<String> = emptySet(),
     val symptomIndex: Int = 0,
     val durationDays: Int? = null,
     val isVulnerableManual: Boolean = false,
     val hasAlarmSigns: Boolean = false,
     val hasDrugRiskFactor: Boolean = false,
     val hasAllergyHistory: Boolean = false,
+    val allergyNote: String? = null,
     val selectedVulnerableItems: Set<String> = emptySet(),
-    val selectedAlarmSigns: Set<String> = emptySet(),
-    val selectedDrugRiskItems: Set<String> = emptySet(),
+    val selectedRiskItemIds: Set<String> = emptySet(),
     val selectedTriggers: Set<String> = emptySet(),
     val lastMealTime: String = "",
-    val chestOpener: ChestOpenerChoice? = null,
     val painLocation: PainLocationOption? = null,
     val primaryAnsweredSymptomCodes: Set<String> = emptySet(),
-    val primaryAskedTriggerCodes: Set<String> = emptySet(),
     val skippedSymptomCodes: Set<String> = emptySet(),
     val showCancelDialog: Boolean = false,
     val isCommitting: Boolean = false,
@@ -143,39 +121,46 @@ data class ScreeningUiState(
     val syncedOnline: Boolean = false,
     val syncNotice: String? = null,
 ) {
-    /** Keluhan yang sedang aktif dikerjakan (jalur pertama atau keluhan tambahan). */
+    /** Keluhan yang sedang aktif dikerjakan (jalur pertama atau keluhan tambahan opsional). */
     val activeCategory: String?
         get() = if (inSecondaryPathway) secondaryCategory else primaryCategory
 
-    /** Gabungan keluhan utama & tambahan untuk kompatibilitas tampilan & draf. */
     val selectedCategories: Set<String>
         get() = buildSet {
             primaryCategory?.let(::add)
             secondaryCategory?.let(::add)
         }
 
-    /** Semua pemicu efektif E01–E11 (termasuk E11 dari Kondisi Anda). */
+    /** Semua pemicu efektif (E02, E05, E08, E10, serta E11 bila punya riwayat alergi). */
     val effectiveTriggers: Set<String>
         get() = if (hasAllergyHistory) selectedTriggers + "E11" else selectedTriggers - "E11"
 
-    /** Daftar red flag G17–G23 terurut sesuai keluhan utama (K10). */
+    /** Daftar red flag G17–G23 terurut sesuai keluhan utama (data-driven KB v2 + fallback K13). */
     val redFlags: List<SymptomInfo>
         get() = kb?.let { ClinicalSupplement.redFlagSymptomsFor(it, subject, primaryCategory) }.orEmpty()
 
-    /** Pemicu yang ditampilkan pada layar Pemicu untuk jalur aktif (tidak mengulang pemicu jalur pertama). */
-    val activeTriggerOptions: List<TriggerOption>
+    /** Chip durasi F01 cepat khusus jalur aktif. */
+    val durationChips: List<QuickChip>
+        get() = ScreeningPathwayCatalog.durationChipsFor(kb, primaryCategory)
+
+    /** Daftar 2–4 risiko penentu triase terfokus untuk jalur aktif (gabungan primary + secondary bila ada). */
+    val activeRiskItems: List<PathwayRiskItem>
         get() {
-            val cat = activeCategory ?: return emptyList()
-            val exclude = if (inSecondaryPathway) primaryAskedTriggerCodes else emptySet()
-            return ScreeningPathwayCatalog.triggersForCategory(cat, excludeCodes = exclude)
+            val primary = ScreeningPathwayCatalog.riskItemsForCategory(primaryCategory)
+            val secondary = secondaryCategory?.let { sec ->
+                ScreeningPathwayCatalog.riskItemsForCategory(sec, excludeIds = primary.map { it.id }.toSet())
+            }.orEmpty()
+            return primary + secondary
         }
 
-    /** Apakah input E09 (jam terakhir makan/minum) ditampilkan di layar Pemicu saat ini. */
+    /** E09 (jam terakhir makan/minum) hanya tampil saat relevan IGD: Jalur D nyeri RLQ, G16 Ya, atau ada red flag. */
     val showLastMealInput: Boolean
-        get() = activeCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL &&
-            (!inSecondaryPathway || primaryCategory != ScreeningPathwayCatalog.CAT_ABDOMINAL)
+        get() = hasReportedRedFlag ||
+            answers["G16"]?.asBoolean == true ||
+            (primaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL && painLocation == PainLocationOption.RLQ) ||
+            (secondaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL && painLocation == PainLocationOption.RLQ)
 
-    /** Rencana pertanyaan gejala jalur aktif dengan gerbang dinamis K10. */
+    /** Rencana pertanyaan gejala jalur aktif dengan gerbang dinamis K13 (data-driven KB v2 + fallback K13). */
     val activePathwayPlan: PathwayPlan
         get() {
             val loadedKb = kb ?: return PathwayPlan(emptyList(), emptySet())
@@ -184,7 +169,6 @@ data class ScreeningUiState(
                 kb = loadedKb,
                 category = cat,
                 answers = answers,
-                chestOpener = chestOpener,
                 painLocation = painLocation,
                 excludeCodes = if (inSecondaryPathway) primaryAnsweredSymptomCodes else emptySet(),
             )
@@ -192,53 +176,43 @@ data class ScreeningUiState(
 
     val activeSymptomSteps: List<PathwaySymptomStep> get() = activePathwayPlan.activeSteps
     val symptoms: List<SymptomInfo> get() = activeSymptomSteps.map { it.symptom }
-
-    val currentRedFlag: SymptomInfo? get() = redFlags.getOrNull(redFlagIndex)
     val currentSymptomStep: PathwaySymptomStep? get() = activeSymptomSteps.getOrNull(symptomIndex)
     val currentSymptom: SymptomInfo? get() = currentSymptomStep?.symptom
 
+    /** Tipe jawaban adaptif (K5 + data-driven KB v2 dari Ahli Pakar). */
     val currentAnswerType: AnswerType
-        get() {
-            val code = when (step) {
-                ScreeningStep.RED_FLAG -> currentRedFlag?.code
-                ScreeningStep.SYMPTOMS -> currentSymptom?.code
-                else -> null
-            } ?: return AnswerType.YesNo()
-            return AnswerTypeCatalog.forSymptom(code)
+        get() = when (step) {
+            ScreeningStep.SYMPTOMS -> AnswerTypeCatalog.forSymptom(currentSymptom)
+            else -> AnswerType.YesNo()
         }
 
-    /** K6: begitu minimal 1 red flag dijawab Ya, banner 119 & tombol "Lewati sisa pertanyaan" aktif di tiap layar. */
+    /** K6: begitu minimal 1 red flag dicentang/dilaporkan, banner 119 & opsi ke IGD langsung aktif di setiap layar. */
     val hasReportedRedFlag: Boolean
-        get() = answers.any { (code, ans) -> code in RED_FLAG_CODES_ALL && ans.asBoolean }
+        get() = selectedRedFlags.isNotEmpty() ||
+            answers.any { (code, ans) -> code in RED_FLAG_CODES_ALL && ans.asBoolean }
 
     val effectiveVulnerable: Boolean get() = isVulnerableManual || subject.isVulnerableByAge
 
-    /** 3 tahap progress bar sesuai PRD F-4 & K10: 1 Tanda Bahaya, 2 Informasi Umum, 3 Pemicu & Gejala. */
+    /** 4 tahap progress bar ringkas sesuai K13: 1 Keluhan, 2 Tanda Bahaya, 3 Gejala Inti, 4 Durasi & Risiko. */
     val stageNumber: Int
         get() = when (step) {
-            ScreeningStep.SUBJECT, ScreeningStep.COMPLAINT, ScreeningStep.RED_FLAG -> 1
-            ScreeningStep.CONTEXT -> 2
-            ScreeningStep.TRIGGERS,
-            ScreeningStep.PATHWAY_OPENER,
-            ScreeningStep.SYMPTOMS,
-            ScreeningStep.ADDITIONAL_COMPLAINT,
-            ScreeningStep.RESULT,
-            -> 3
+            ScreeningStep.COMPLAINT -> 1
+            ScreeningStep.RED_FLAG -> 2
+            ScreeningStep.PATHWAY_OPENER, ScreeningStep.SYMPTOMS, ScreeningStep.ADDITIONAL_COMPLAINT -> 3
+            ScreeningStep.CONTEXT, ScreeningStep.RESULT -> 4
         }
 
     val progress: Float
         get() {
-            val rfCount = redFlags.size.coerceAtLeast(6)
-            val symCount = activeSymptomSteps.size.coerceAtLeast(4)
-            val total = 2 + rfCount + 3 + symCount + 1
+            val symCount = activeSymptomSteps.size.coerceAtLeast(3)
+            val openerOffset = if (primaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL) 1 else 0
+            val total = 2 + openerOffset + symCount + 1
             val done = when (step) {
-                ScreeningStep.SUBJECT -> 0
-                ScreeningStep.COMPLAINT -> 1
-                ScreeningStep.RED_FLAG -> 2 + redFlagIndex
-                ScreeningStep.CONTEXT -> 2 + rfCount
-                ScreeningStep.TRIGGERS -> 2 + rfCount + 1
-                ScreeningStep.PATHWAY_OPENER -> 2 + rfCount + 2
-                ScreeningStep.SYMPTOMS -> 2 + rfCount + 3 + symptomIndex
+                ScreeningStep.COMPLAINT -> 0
+                ScreeningStep.RED_FLAG -> 1
+                ScreeningStep.PATHWAY_OPENER -> 2
+                ScreeningStep.SYMPTOMS -> 2 + openerOffset + symptomIndex
+                ScreeningStep.CONTEXT -> total - 1
                 ScreeningStep.ADDITIONAL_COMPLAINT -> total - 1
                 ScreeningStep.RESULT -> total
             }
@@ -254,27 +228,21 @@ sealed interface ScreeningEvent {
     data object SelectSelfSubject : ScreeningEvent
     data class SelectFamilySubject(val ageYears: Int, val gender: String) : ScreeningEvent
     data class SelectPrimaryComplaint(val code: String) : ScreeningEvent
-    data class ToggleComplaint(val code: String) : ScreeningEvent
     data object ConfirmComplaints : ScreeningEvent
-    data class AnswerRedFlag(val yes: Boolean) : ScreeningEvent
+    data class ToggleRedFlag(val code: String) : ScreeningEvent
+    data object ConfirmRedFlags : ScreeningEvent
     data object SkipRemainingAfterRedFlag : ScreeningEvent
-    data class SetDuration(val days: Int?) : ScreeningEvent
-    data class SetVulnerableManual(val value: Boolean) : ScreeningEvent
-    data class SetAlarmSigns(val value: Boolean) : ScreeningEvent
-    data class SetDrugRiskFactor(val value: Boolean) : ScreeningEvent
-    data class SetAllergyHistory(val value: Boolean) : ScreeningEvent
-    data class ToggleVulnerableItem(val id: String) : ScreeningEvent
-    data class ToggleAlarmSign(val id: String) : ScreeningEvent
-    data class ToggleDrugRiskItem(val id: String) : ScreeningEvent
-    data object ConfirmContext : ScreeningEvent
-    data class ToggleTrigger(val code: String) : ScreeningEvent
-    data class SetLastMealTime(val value: String) : ScreeningEvent
-    data object ConfirmTriggers : ScreeningEvent
-    data class SelectChestOpener(val choice: ChestOpenerChoice) : ScreeningEvent
     data class SelectPainLocation(val location: PainLocationOption) : ScreeningEvent
     data object ConfirmPathwayOpener : ScreeningEvent
     data class AnswerSymptom(val option: AnswerOption) : ScreeningEvent
-    data object FinishWithoutAdditionalComplaint : ScreeningEvent
+    data class SetDuration(val days: Int?) : ScreeningEvent
+    data class SetVulnerableManual(val value: Boolean) : ScreeningEvent
+    data class ToggleVulnerableItem(val id: String) : ScreeningEvent
+    data class ToggleRiskItem(val item: PathwayRiskItem) : ScreeningEvent
+    data class SetAllergyHistory(val value: Boolean) : ScreeningEvent
+    data class SetLastMealTime(val value: String) : ScreeningEvent
+    data object ConfirmContextAndEvaluate : ScreeningEvent
+    data object OpenAdditionalComplaint : ScreeningEvent
     data class SelectAdditionalComplaint(val code: String) : ScreeningEvent
     data object Back : ScreeningEvent
     data object RequestCancel : ScreeningEvent
@@ -290,19 +258,13 @@ sealed interface ScreeningEffect {
 }
 
 /**
- * ViewModel Core Screening (S4 → Engine Hybrid+CF K10 → Atomic Room Persistence + Background Sync → S5/S6).
- *
- * Kepatuhan klinis:
- * - K4: Red flag & triase deterministik; CF hanya untuk peringkat dugaan.
- * - K5: Tipe jawaban adaptif (Ya/Tidak, frekuensi, intensitas 3 tingkat, suhu, Bristol 1–7).
- * - K6: Red flag TIDAK menghentikan pertanyaan; banner 119 + tombol "Lewati sisa pertanyaan" muncul di setiap layar.
- * - K7: Hasil S5 & S6 menyertakan dugaan + skor CF dan daftar "Jawaban Anda".
- * - K10: Pilih 1 keluhan utama sebelum red flag, urutan red flag per jalur, pemicu E01–E11,
- *        gerbang gejala, pertanyaan silang G16, dan "Ada keluhan lain?".
+ * ViewModel Core Screening (K4, K5, K6, K7, K13):
+ * - 4 tahap ringkas (~45–90 detik), sensitivitas Red Flag 100%, data-driven terhadap KB v2.
+ * - T38: otomatis mengisi E11 dari riwayat alergi profil pasien (untuk subjek "Diri sendiri").
  */
 class ScreeningViewModel(
     private val loadKnowledgeBase: suspend () -> KnowledgeBase,
-    private val loadSelfProfile: suspend () -> Pair<ScreeningSubject, Boolean>,
+    private val loadSelfProfile: suspend () -> AppContainer.SelfProfileDefaults,
     private val sessionStore: ScreeningSessionStore,
     private val resumeDraftId: String? = null,
     private val onSyncKnowledgeBase: (suspend () -> Unit)? = null,
@@ -335,56 +297,53 @@ class ScreeningViewModel(
         viewModelScope.launch {
             val kb = loadKnowledgeBase()
             evaluator = HybridScreeningEvaluator(kb)
-            val (selfSubject, defaultVulnerable) = runCatching { loadSelfProfile() }
-                .getOrElse { ScreeningSubject() to false }
+            val selfDefaults = runCatching { loadSelfProfile() }
+                .getOrElse { AppContainer.SelfProfileDefaults() }
 
-            // PERF-04: pulihkan draf aktif secara otomatis bila proses dimatikan sistem (process death).
             val targetDraftId = resumeDraftId ?: savedStateHandle?.get<String>(KEY_ACTIVE_DRAFT_UUID)
             val restored = targetDraftId?.let { sessionStore.loadDraft(it) }
             if (restored != null) {
                 startedAtEpochMs = restored.startedAtEpochMs
-                val step = runCatching { ScreeningStep.valueOf(restored.stepName) }
-                    .getOrDefault(ScreeningStep.COMPLAINT)
+                val step = mapRestoredStep(restored.stepName)
                 val restoredVulnerable = restored.vulnerableItems.orEmpty()
-                val restoredAlarms = restored.alarmSignItems.orEmpty()
-                val restoredDrugs = restored.drugRiskItems.orEmpty()
+                val restoredRiskIds = restored.selectedRiskItemIds.orEmpty()
                 val primary = restored.primaryCategory ?: restored.selectedCategories.firstOrNull()
                 val secondary = restored.secondaryCategory ?: restored.selectedCategories.getOrNull(1)
-                val restoredChestOpener = restored.chestOpenerName?.let { name ->
-                    runCatching { ChestOpenerChoice.valueOf(name) }.getOrNull()
-                }
                 val restoredPainLocation = restored.painLocationName?.let { name ->
                     runCatching { PainLocationOption.valueOf(name) }.getOrNull()
                 }
+                val restoredRedFlags = restored.answers
+                    .filter { (code, ans) -> code in ScreeningUiState.RED_FLAG_CODES_ALL && ans.asBoolean }
+                    .keys
                 savedStateHandle?.set(KEY_ACTIVE_DRAFT_UUID, restored.sessionUuid)
                 _uiState.update {
                     it.copy(
                         sessionUuid = restored.sessionUuid,
                         consentAtIso = restored.consentAtIso,
                         kb = kb,
-                        step = if (step == ScreeningStep.RESULT) ScreeningStep.SYMPTOMS else step,
+                        step = step,
                         subject = restored.subject,
-                        selfProfileSubject = selfSubject,
+                        selfProfileSubject = selfDefaults.subject,
+                        selfDefaultVulnerable = selfDefaults.isVulnerableManual,
+                        selfAllergyNote = selfDefaults.allergyNote,
                         primaryCategory = primary,
                         secondaryCategory = secondary,
                         inSecondaryPathway = restored.inSecondaryPathway == true && secondary != null,
                         answers = restored.answers,
-                        redFlagIndex = restored.redFlagIndex.coerceAtLeast(0),
+                        selectedRedFlags = restoredRedFlags,
                         symptomIndex = restored.symptomIndex.coerceAtLeast(0),
                         durationDays = restored.durationDays,
                         isVulnerableManual = restored.isVulnerable || restoredVulnerable.isNotEmpty(),
-                        hasAlarmSigns = restored.hasAlarmSigns || restoredAlarms.isNotEmpty(),
-                        hasDrugRiskFactor = restored.hasDrugRiskFactor || restoredDrugs.isNotEmpty(),
-                        hasAllergyHistory = restored.hasAllergyHistory == true,
+                        hasAlarmSigns = restored.hasAlarmSigns || !restored.alarmSignItems.isNullOrEmpty(),
+                        hasDrugRiskFactor = restored.hasDrugRiskFactor || !restored.drugRiskItems.isNullOrEmpty(),
+                        hasAllergyHistory = restored.hasAllergyHistory ?: (!restored.allergyNote.isNullOrBlank()),
+                        allergyNote = restored.allergyNote ?: if (restored.subject.isSelf) selfDefaults.allergyNote else null,
                         selectedVulnerableItems = restoredVulnerable,
-                        selectedAlarmSigns = restoredAlarms,
-                        selectedDrugRiskItems = restoredDrugs,
+                        selectedRiskItemIds = restoredRiskIds,
                         selectedTriggers = restored.selectedTriggers.orEmpty(),
                         lastMealTime = restored.lastMealTime.orEmpty(),
-                        chestOpener = restoredChestOpener,
                         painLocation = restoredPainLocation,
                         primaryAnsweredSymptomCodes = restored.primaryAnsweredSymptomCodes.orEmpty(),
-                        primaryAskedTriggerCodes = restored.primaryAskedTriggerCodes.orEmpty(),
                         skippedSymptomCodes = restored.skippedSymptomCodes.orEmpty(),
                     )
                 }
@@ -393,30 +352,41 @@ class ScreeningViewModel(
                 _uiState.update {
                     it.copy(
                         kb = kb,
-                        subject = selfSubject,
-                        selfProfileSubject = selfSubject,
-                        isVulnerableManual = defaultVulnerable,
+                        subject = selfDefaults.subject,
+                        selfProfileSubject = selfDefaults.subject,
+                        selfDefaultVulnerable = selfDefaults.isVulnerableManual,
+                        selfAllergyNote = selfDefaults.allergyNote,
+                        isVulnerableManual = selfDefaults.isVulnerableManual,
+                        hasAllergyHistory = !selfDefaults.allergyNote.isNullOrBlank(),
+                        allergyNote = selfDefaults.allergyNote,
                     )
                 }
             }
         }
     }
 
+    private fun mapRestoredStep(raw: String): ScreeningStep = when (raw) {
+        "SUBJECT" -> ScreeningStep.COMPLAINT
+        "TRIGGERS" -> ScreeningStep.CONTEXT
+        "RESULT" -> ScreeningStep.CONTEXT
+        else -> runCatching { ScreeningStep.valueOf(raw) }.getOrDefault(ScreeningStep.COMPLAINT)
+    }
+
     fun onEvent(event: ScreeningEvent) {
         when (event) {
             ScreeningEvent.SelectSelfSubject -> {
-                val self = _uiState.value.selfProfileSubject
-                startedAtEpochMs = System.currentTimeMillis()
-                _uiState.update {
-                    val sanitizedVulnerable = if (self.gender == "P") it.selectedVulnerableItems
-                    else it.selectedVulnerableItems - ContextFactorCatalog.PREGNANT
-                    it.copy(
+                _uiState.update { s ->
+                    val self = s.selfProfileSubject
+                    val sanitizedVulnerable = if (self.isReproductiveFemale) s.selectedVulnerableItems
+                    else s.selectedVulnerableItems - ContextFactorCatalog.PREGNANT
+                    s.copy(
                         subject = self,
+                        isVulnerableManual = s.selfDefaultVulnerable || sanitizedVulnerable.isNotEmpty(),
                         selectedVulnerableItems = sanitizedVulnerable,
-                        step = ScreeningStep.COMPLAINT,
+                        hasAllergyHistory = !s.selfAllergyNote.isNullOrBlank(),
+                        allergyNote = s.selfAllergyNote,
                     )
                 }
-                autoSaveDraft()
             }
 
             is ScreeningEvent.SelectFamilySubject -> {
@@ -428,42 +398,44 @@ class ScreeningViewModel(
                     ageYears = age,
                     gender = gender,
                 )
-                startedAtEpochMs = System.currentTimeMillis()
                 _uiState.update {
                     it.copy(
                         subject = family,
                         isVulnerableManual = false,
                         selectedVulnerableItems = emptySet(),
-                        step = ScreeningStep.COMPLAINT,
+                        hasAllergyHistory = false,
+                        allergyNote = null,
                     )
                 }
-                autoSaveDraft()
             }
 
             is ScreeningEvent.SelectPrimaryComplaint -> selectPrimaryComplaint(event.code)
 
-            is ScreeningEvent.ToggleComplaint -> selectPrimaryComplaint(event.code)
-
             ScreeningEvent.ConfirmComplaints -> {
                 val s = _uiState.value
                 if (s.primaryCategory == null) return
-                _uiState.update {
-                    it.copy(
-                        step = ScreeningStep.RED_FLAG,
-                        redFlagIndex = 0,
-                    )
-                }
+                startedAtEpochMs = System.currentTimeMillis()
+                _uiState.update { it.copy(step = ScreeningStep.RED_FLAG) }
                 autoSaveDraft()
             }
 
-            is ScreeningEvent.AnswerRedFlag -> handleRedFlagAnswer(event.yes)
+            is ScreeningEvent.ToggleRedFlag -> handleToggleRedFlag(event.code)
+
+            ScreeningEvent.ConfirmRedFlags -> handleConfirmRedFlags()
 
             ScreeningEvent.SkipRemainingAfterRedFlag -> {
-                // K6: hanya diizinkan setelah minimal 1 red flag dilaporkan.
-                if (_uiState.value.hasReportedRedFlag) {
-                    evaluateAndCommit()
-                }
+                val s = _uiState.value
+                if (!s.hasReportedRedFlag) return
+                recordCurrentRedFlagAnswers()
+                evaluateAndCommit()
             }
+
+            is ScreeningEvent.SelectPainLocation ->
+                _uiState.update { it.copy(painLocation = event.location) }
+
+            ScreeningEvent.ConfirmPathwayOpener -> handleConfirmOpener()
+
+            is ScreeningEvent.AnswerSymptom -> handleSymptomAnswer(event.option)
 
             is ScreeningEvent.SetDuration ->
                 _uiState.update { it.copy(durationDays = event.days?.coerceIn(0, 365)) }
@@ -475,25 +447,6 @@ class ScreeningViewModel(
                         selectedVulnerableItems = if (event.value) it.selectedVulnerableItems else emptySet(),
                     )
                 }
-
-            is ScreeningEvent.SetAlarmSigns ->
-                _uiState.update {
-                    it.copy(
-                        hasAlarmSigns = event.value,
-                        selectedAlarmSigns = if (event.value) it.selectedAlarmSigns else emptySet(),
-                    )
-                }
-
-            is ScreeningEvent.SetDrugRiskFactor ->
-                _uiState.update {
-                    it.copy(
-                        hasDrugRiskFactor = event.value,
-                        selectedDrugRiskItems = if (event.value) it.selectedDrugRiskItems else emptySet(),
-                    )
-                }
-
-            is ScreeningEvent.SetAllergyHistory ->
-                _uiState.update { it.copy(hasAllergyHistory = event.value) }
 
             is ScreeningEvent.ToggleVulnerableItem ->
                 _uiState.update { s ->
@@ -508,69 +461,23 @@ class ScreeningViewModel(
                     )
                 }
 
-            is ScreeningEvent.ToggleAlarmSign ->
-                _uiState.update { s ->
-                    val next = if (event.id in s.selectedAlarmSigns) {
-                        s.selectedAlarmSigns - event.id
-                    } else {
-                        s.selectedAlarmSigns + event.id
-                    }
-                    s.copy(
-                        selectedAlarmSigns = next,
-                        hasAlarmSigns = next.isNotEmpty(),
-                    )
-                }
+            is ScreeningEvent.ToggleRiskItem -> handleToggleRiskItem(event.item)
 
-            is ScreeningEvent.ToggleDrugRiskItem ->
-                _uiState.update { s ->
-                    val next = if (event.id in s.selectedDrugRiskItems) {
-                        s.selectedDrugRiskItems - event.id
-                    } else {
-                        s.selectedDrugRiskItems + event.id
-                    }
-                    s.copy(
-                        selectedDrugRiskItems = next,
-                        hasDrugRiskFactor = next.isNotEmpty(),
-                    )
-                }
-
-            ScreeningEvent.ConfirmContext -> {
-                if (_uiState.value.durationDays == null) return
-                _uiState.update {
-                    it.copy(
-                        inSecondaryPathway = false,
-                        step = ScreeningStep.TRIGGERS,
-                    )
-                }
-                autoSaveDraft()
-            }
-
-            is ScreeningEvent.ToggleTrigger ->
-                _uiState.update { s ->
-                    val next = if (event.code in s.selectedTriggers) {
-                        s.selectedTriggers - event.code
-                    } else {
-                        s.selectedTriggers + event.code
-                    }
-                    s.copy(selectedTriggers = next)
-                }
+            is ScreeningEvent.SetAllergyHistory ->
+                _uiState.update { it.copy(hasAllergyHistory = event.value) }
 
             is ScreeningEvent.SetLastMealTime ->
                 _uiState.update { it.copy(lastMealTime = event.value.take(40)) }
 
-            ScreeningEvent.ConfirmTriggers -> handleConfirmTriggers()
+            ScreeningEvent.ConfirmContextAndEvaluate -> {
+                if (_uiState.value.durationDays == null) return
+                evaluateAndCommit()
+            }
 
-            is ScreeningEvent.SelectChestOpener ->
-                _uiState.update { it.copy(chestOpener = event.choice) }
-
-            is ScreeningEvent.SelectPainLocation ->
-                _uiState.update { it.copy(painLocation = event.location) }
-
-            ScreeningEvent.ConfirmPathwayOpener -> handleConfirmOpener()
-
-            is ScreeningEvent.AnswerSymptom -> handleSymptomAnswer(event.option)
-
-            ScreeningEvent.FinishWithoutAdditionalComplaint -> evaluateAndCommit()
+            ScreeningEvent.OpenAdditionalComplaint -> {
+                _uiState.update { it.copy(step = ScreeningStep.ADDITIONAL_COMPLAINT) }
+                autoSaveDraft()
+            }
 
             is ScreeningEvent.SelectAdditionalComplaint -> handleSelectAdditionalComplaint(event.code)
 
@@ -608,88 +515,74 @@ class ScreeningViewModel(
                     kb = prev.kb,
                     subject = prev.selfProfileSubject,
                     selfProfileSubject = prev.selfProfileSubject,
-                    isVulnerableManual = prev.isVulnerableManual,
+                    selfDefaultVulnerable = prev.selfDefaultVulnerable,
+                    selfAllergyNote = prev.selfAllergyNote,
+                    isVulnerableManual = prev.selfDefaultVulnerable,
+                    hasAllergyHistory = !prev.selfAllergyNote.isNullOrBlank(),
+                    allergyNote = prev.selfAllergyNote,
                 )
             }
         }
     }
 
-    /** K10: Pilih 1 keluhan utama yang paling mengganggu (single-select). */
     private fun selectPrimaryComplaint(code: String) {
         _uiState.update { s ->
             val changed = s.primaryCategory != code
             s.copy(
                 primaryCategory = code,
                 secondaryCategory = if (s.secondaryCategory == code) null else s.secondaryCategory,
-                chestOpener = if (changed && code != ScreeningPathwayCatalog.CAT_CHEST) null else s.chestOpener,
                 painLocation = if (changed && code != ScreeningPathwayCatalog.CAT_ABDOMINAL) null else s.painLocation,
             )
         }
     }
 
-    private fun handleRedFlagAnswer(yes: Boolean) {
-        val s = _uiState.value
-        val q = s.currentRedFlag ?: return
-        val answer = SymptomAnswer(
-            optionId = if (yes) "yes" else "no",
-            rawLabel = if (yes) "Ya" else "Tidak",
-            cfUser = if (yes) 1.0 else 0.0,
-        )
-        val updatedAnswers = s.answers + (q.code to answer)
-        // K6: Tidak early-stop! Catat fakta red flag, tampilkan banner 119, lanjut ke soal berikutnya.
-        if (s.redFlagIndex + 1 < s.redFlags.size) {
-            _uiState.update { it.copy(answers = updatedAnswers, redFlagIndex = s.redFlagIndex + 1) }
-        } else {
-            _uiState.update { it.copy(answers = updatedAnswers, step = ScreeningStep.CONTEXT) }
+    /** K13 + K6: centang/batal tanda bahaya di 1 Layar Fokus; banner 119 langsung aktif saat >= 1 dicentang. */
+    private fun handleToggleRedFlag(code: String) {
+        _uiState.update { s ->
+            val nextSet = if (code in s.selectedRedFlags) s.selectedRedFlags - code else s.selectedRedFlags + code
+            val updatedAnswers = if (code in nextSet) {
+                s.answers + (code to SymptomAnswer("yes", "Ya", 1.0))
+            } else {
+                s.answers - code
+            }
+            s.copy(selectedRedFlags = nextSet, answers = updatedAnswers)
         }
         autoSaveDraft()
     }
 
-    private fun handleConfirmTriggers() {
-        val s = _uiState.value
-        val cat = s.activeCategory ?: return
-        val updatedAsked = if (!s.inSecondaryPathway) {
-            ScreeningPathwayCatalog.triggersForCategory(cat).map { it.code }.toSet()
-        } else {
-            s.primaryAskedTriggerCodes
-        }
-
-        if (ScreeningPathwayCatalog.hasOpenerStepFor(cat)) {
-            _uiState.update {
-                it.copy(
-                    primaryAskedTriggerCodes = updatedAsked,
-                    step = ScreeningStep.PATHWAY_OPENER,
+    private fun recordCurrentRedFlagAnswers() {
+        _uiState.update { s ->
+            val rfEntries = s.redFlags.associate { rf ->
+                val isYes = rf.code in s.selectedRedFlags
+                rf.code to SymptomAnswer(
+                    optionId = if (isYes) "yes" else "no",
+                    rawLabel = if (isYes) "Ya" else "Tidak",
+                    cfUser = if (isYes) 1.0 else 0.0,
                 )
             }
+            s.copy(answers = s.answers + rfEntries)
+        }
+    }
+
+    private fun handleConfirmRedFlags() {
+        recordCurrentRedFlagAnswers()
+        val s = _uiState.value
+        val cat = s.activeCategory ?: return
+        if (ScreeningPathwayCatalog.hasOpenerStepFor(cat)) {
+            _uiState.update { it.copy(step = ScreeningStep.PATHWAY_OPENER) }
             autoSaveDraft()
             return
         }
-
-        _uiState.update {
-            it.copy(
-                primaryAskedTriggerCodes = updatedAsked,
-                step = ScreeningStep.SYMPTOMS,
-                symptomIndex = 0,
-            )
+        _uiState.update { it.copy(step = ScreeningStep.SYMPTOMS, symptomIndex = 0) }
+        if (_uiState.value.activeSymptomSteps.isEmpty()) {
+            _uiState.update { it.copy(step = ScreeningStep.CONTEXT) }
         }
-        val after = _uiState.value
-        if (after.activeSymptomSteps.isEmpty()) {
-            finishCurrentPathway()
-        } else {
-            autoSaveDraft()
-        }
+        autoSaveDraft()
     }
 
     private fun handleConfirmOpener() {
         val s = _uiState.value
-        val cat = s.activeCategory ?: return
-        val valid = when (cat) {
-            ScreeningPathwayCatalog.CAT_CHEST -> s.chestOpener != null
-            ScreeningPathwayCatalog.CAT_ABDOMINAL -> s.painLocation != null
-            else -> true
-        }
-        if (!valid) return
-
+        if (s.activeCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL && s.painLocation == null) return
         _uiState.update { it.copy(step = ScreeningStep.SYMPTOMS, symptomIndex = 0) }
         if (_uiState.value.activeSymptomSteps.isEmpty()) {
             finishCurrentPathway()
@@ -744,31 +637,48 @@ class ScreeningViewModel(
                 it.copy(
                     primaryAnsweredSymptomCodes = answeredNonRf,
                     skippedSymptomCodes = mergedSkipped,
-                    step = ScreeningStep.ADDITIONAL_COMPLAINT,
+                    step = ScreeningStep.CONTEXT,
                 )
             }
-            autoSaveDraft()
         } else {
-            _uiState.update { it.copy(skippedSymptomCodes = mergedSkipped) }
-            evaluateAndCommit()
+            _uiState.update {
+                it.copy(
+                    skippedSymptomCodes = mergedSkipped,
+                    step = ScreeningStep.CONTEXT,
+                )
+            }
+        }
+        autoSaveDraft()
+    }
+
+    private fun handleToggleRiskItem(item: PathwayRiskItem) {
+        _uiState.update { s ->
+            val nextIds = if (item.id in s.selectedRiskItemIds) {
+                s.selectedRiskItemIds - item.id
+            } else {
+                s.selectedRiskItemIds + item.id
+            }
+            val selectedItems = s.activeRiskItems.filter { it.id in nextIds }
+            val hasAlarm = selectedItems.any { it.bucket == RiskBucket.ALARM_F03 }
+            val hasDrug = selectedItems.any { it.bucket == RiskBucket.DRUG_RISK_F04 }
+            val triggerCodes = selectedItems
+                .filter { it.bucket == RiskBucket.TRIGGER_E }
+                .mapNotNull { it.triggerCode }
+                .toSet()
+            s.copy(
+                selectedRiskItemIds = nextIds,
+                hasAlarmSigns = hasAlarm,
+                hasDrugRiskFactor = hasDrug,
+                selectedTriggers = triggerCodes,
+            )
         }
     }
 
     private fun handleSelectAdditionalComplaint(code: String) {
         val s = _uiState.value
         if (code == s.primaryCategory) return
-        val hasAskedLastMeal = s.primaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL
-        val needsTriggers = ScreeningPathwayCatalog.hasTriggerStepFor(
-            category = code,
-            alreadyAskedTriggers = s.primaryAskedTriggerCodes,
-            hasAskedLastMeal = hasAskedLastMeal,
-        )
         val needsOpener = ScreeningPathwayCatalog.hasOpenerStepFor(code)
-        val nextStep = when {
-            needsTriggers -> ScreeningStep.TRIGGERS
-            needsOpener -> ScreeningStep.PATHWAY_OPENER
-            else -> ScreeningStep.SYMPTOMS
-        }
+        val nextStep = if (needsOpener) ScreeningStep.PATHWAY_OPENER else ScreeningStep.SYMPTOMS
 
         _uiState.update {
             it.copy(
@@ -780,56 +690,22 @@ class ScreeningViewModel(
         }
         val after = _uiState.value
         if (after.step == ScreeningStep.SYMPTOMS && after.activeSymptomSteps.isEmpty()) {
-            evaluateAndCommit()
-        } else {
-            autoSaveDraft()
+            _uiState.update { it.copy(step = ScreeningStep.CONTEXT) }
         }
+        autoSaveDraft()
     }
 
-    /**
-     * Kembali ke langkah sebelumnya: pada RED_FLAG dan SYMPTOMS, jawaban langkah sebelumnya
-     * dihapus dari Working Memory agar gerbang & draf tetap akurat.
-     */
     private fun handleBack() {
         val s = _uiState.value
         when (s.step) {
-            ScreeningStep.SUBJECT -> _effects.tryEmit(ScreeningEffect.ExitToHome)
-
-            ScreeningStep.COMPLAINT -> {
-                _uiState.update { it.copy(step = ScreeningStep.SUBJECT) }
-            }
+            ScreeningStep.COMPLAINT -> _effects.tryEmit(ScreeningEffect.ExitToHome)
 
             ScreeningStep.RED_FLAG -> {
-                if (s.redFlagIndex > 0) {
-                    val prevIdx = s.redFlagIndex - 1
-                    val prevCode = s.redFlags.getOrNull(prevIdx)?.code
-                    _uiState.update {
-                        it.copy(
-                            redFlagIndex = prevIdx,
-                            answers = if (prevCode != null) it.answers - prevCode else it.answers,
-                        )
-                    }
-                    autoSaveDraft()
-                } else {
-                    _uiState.update { it.copy(step = ScreeningStep.COMPLAINT) }
-                    autoSaveDraft()
-                }
-            }
-
-            ScreeningStep.CONTEXT -> {
-                val lastRfIdx = (s.redFlags.size - 1).coerceAtLeast(0)
-                val lastRfCode = s.redFlags.getOrNull(lastRfIdx)?.code
-                _uiState.update {
-                    it.copy(
-                        step = ScreeningStep.RED_FLAG,
-                        redFlagIndex = lastRfIdx,
-                        answers = if (lastRfCode != null) it.answers - lastRfCode else it.answers,
-                    )
-                }
+                _uiState.update { it.copy(step = ScreeningStep.COMPLAINT) }
                 autoSaveDraft()
             }
 
-            ScreeningStep.TRIGGERS -> {
+            ScreeningStep.PATHWAY_OPENER -> {
                 if (s.inSecondaryPathway) {
                     _uiState.update {
                         it.copy(
@@ -839,30 +715,7 @@ class ScreeningViewModel(
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(step = ScreeningStep.CONTEXT) }
-                }
-                autoSaveDraft()
-            }
-
-            ScreeningStep.PATHWAY_OPENER -> {
-                val cat = s.activeCategory
-                val cameFromTriggers = !s.inSecondaryPathway || (
-                    cat != null && ScreeningPathwayCatalog.hasTriggerStepFor(
-                        category = cat,
-                        alreadyAskedTriggers = s.primaryAskedTriggerCodes,
-                        hasAskedLastMeal = s.primaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL,
-                    )
-                    )
-                if (cameFromTriggers) {
-                    _uiState.update { it.copy(step = ScreeningStep.TRIGGERS) }
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            inSecondaryPathway = false,
-                            secondaryCategory = null,
-                            step = ScreeningStep.ADDITIONAL_COMPLAINT,
-                        )
-                    }
+                    _uiState.update { it.copy(step = ScreeningStep.RED_FLAG) }
                 }
                 autoSaveDraft()
             }
@@ -880,53 +733,47 @@ class ScreeningViewModel(
                     autoSaveDraft()
                 } else {
                     val cat = s.activeCategory
-                    val prevStep = when {
-                        cat != null && ScreeningPathwayCatalog.hasOpenerStepFor(cat) -> ScreeningStep.PATHWAY_OPENER
-                        !s.inSecondaryPathway -> ScreeningStep.TRIGGERS
-                        cat != null && ScreeningPathwayCatalog.hasTriggerStepFor(
-                            category = cat,
-                            alreadyAskedTriggers = s.primaryAskedTriggerCodes,
-                            hasAskedLastMeal = s.primaryCategory == ScreeningPathwayCatalog.CAT_ABDOMINAL,
-                        ) -> ScreeningStep.TRIGGERS
-                        else -> ScreeningStep.ADDITIONAL_COMPLAINT
-                    }
-                    _uiState.update {
-                        if (prevStep == ScreeningStep.ADDITIONAL_COMPLAINT) {
-                            it.copy(
-                                inSecondaryPathway = false,
-                                secondaryCategory = null,
-                                step = prevStep,
-                            )
-                        } else {
-                            it.copy(step = prevStep)
-                        }
+                    when {
+                        cat != null && ScreeningPathwayCatalog.hasOpenerStepFor(cat) ->
+                            _uiState.update { it.copy(step = ScreeningStep.PATHWAY_OPENER) }
+                        s.inSecondaryPathway ->
+                            _uiState.update {
+                                it.copy(
+                                    inSecondaryPathway = false,
+                                    secondaryCategory = null,
+                                    step = ScreeningStep.ADDITIONAL_COMPLAINT,
+                                )
+                            }
+                        else -> _uiState.update { it.copy(step = ScreeningStep.RED_FLAG) }
                     }
                     autoSaveDraft()
                 }
             }
 
-            ScreeningStep.ADDITIONAL_COMPLAINT -> {
-                val primarySteps = s.copy(inSecondaryPathway = false).activeSymptomSteps
-                if (primarySteps.isNotEmpty()) {
-                    val lastIdx = primarySteps.lastIndex
-                    val lastCode = primarySteps[lastIdx].symptom.code
+            ScreeningStep.CONTEXT -> {
+                val steps = s.activeSymptomSteps
+                if (steps.isNotEmpty()) {
+                    val lastIdx = steps.lastIndex
+                    val lastCode = steps[lastIdx].symptom.code
                     _uiState.update {
                         it.copy(
-                            inSecondaryPathway = false,
-                            secondaryCategory = null,
                             step = ScreeningStep.SYMPTOMS,
                             symptomIndex = lastIdx,
                             answers = it.answers - lastCode,
                         )
                     }
                 } else {
-                    _uiState.update {
-                        it.copy(
-                            inSecondaryPathway = false,
-                            secondaryCategory = null,
-                            step = ScreeningStep.TRIGGERS,
-                        )
-                    }
+                    _uiState.update { it.copy(step = ScreeningStep.RED_FLAG) }
+                }
+                autoSaveDraft()
+            }
+
+            ScreeningStep.ADDITIONAL_COMPLAINT -> {
+                _uiState.update {
+                    it.copy(
+                        inSecondaryPathway = false,
+                        step = ScreeningStep.CONTEXT,
+                    )
                 }
                 autoSaveDraft()
             }
@@ -947,6 +794,7 @@ class ScreeningViewModel(
             hasDrugRiskFactor = s.hasDrugRiskFactor,
             subject = s.subject,
             triggers = s.effectiveTriggers,
+            allergyNote = s.allergyNote?.takeIf { it.isNotBlank() },
             lastMealTime = s.lastMealTime.takeIf { it.isNotBlank() },
             painLocation = s.painLocation?.label,
             skippedSymptomCodes = s.skippedSymptomCodes - s.answers.keys,
@@ -977,13 +825,11 @@ class ScreeningViewModel(
         lastCommitSnapshot = snapshot
         savedStateHandle?.remove<String>(KEY_ACTIVE_DRAFT_UUID)
 
-        // Transaksi atomik Room (< 20 ms) + jadwal FollowUpReminderWorker + Background Sync non-blocking.
         viewModelScope.launch {
             commitSnapshot(snapshot)
         }
     }
 
-    /** FUNC-04: coba kirim ulang sesi idempoten (clientUuid sama) dari layar hasil S6 saat koneksi kembali. */
     private fun retryCommitSync() {
         val state = _uiState.value
         val snapshot = lastCommitSnapshot ?: return
@@ -1011,8 +857,6 @@ class ScreeningViewModel(
 
         val result = snapshot.localResult
         val server = outcome?.serverResult
-        // FUNC-02 (K9): bila server menilai ulang dengan KB lebih baru & memberi triase/dugaan berbeda,
-        // hasil server yang otoritatif ditampilkan dan KB perangkat disinkronkan otomatis.
         val serverChanged = server != null && (
             server.triageCode != result.triageCode ||
                 (server.primarySuspected?.code != null && server.primarySuspected.code != result.primarySuspected?.code)
@@ -1054,14 +898,16 @@ class ScreeningViewModel(
     }
 
     private fun buildDraftPayload(s: ScreeningUiState): ScreeningDraftPayload? {
-        if (s.step == ScreeningStep.SUBJECT || s.step == ScreeningStep.RESULT) return null
+        if ((s.step == ScreeningStep.COMPLAINT && s.primaryCategory == null) || s.step == ScreeningStep.RESULT) {
+            return null
+        }
         return ScreeningDraftPayload(
             sessionUuid = s.sessionUuid,
             consentAtIso = s.consentAtIso,
             stepName = s.step.name,
             subject = s.subject,
             selectedCategories = s.selectedCategories.toList(),
-            redFlagIndex = s.redFlagIndex,
+            redFlagIndex = 0,
             symptomIndex = s.symptomIndex,
             durationDays = s.durationDays,
             isVulnerable = s.isVulnerableManual,
@@ -1070,19 +916,17 @@ class ScreeningViewModel(
             answers = s.answers,
             startedAtEpochMs = startedAtEpochMs,
             vulnerableItems = s.selectedVulnerableItems.takeIf { it.isNotEmpty() },
-            alarmSignItems = s.selectedAlarmSigns.takeIf { it.isNotEmpty() },
-            drugRiskItems = s.selectedDrugRiskItems.takeIf { it.isNotEmpty() },
             primaryCategory = s.primaryCategory,
             secondaryCategory = s.secondaryCategory,
             inSecondaryPathway = s.inSecondaryPathway,
             selectedTriggers = s.selectedTriggers.takeIf { it.isNotEmpty() },
             hasAllergyHistory = s.hasAllergyHistory,
             lastMealTime = s.lastMealTime.takeIf { it.isNotBlank() },
-            chestOpenerName = s.chestOpener?.name,
             painLocationName = s.painLocation?.name,
             primaryAnsweredSymptomCodes = s.primaryAnsweredSymptomCodes.takeIf { it.isNotEmpty() },
-            primaryAskedTriggerCodes = s.primaryAskedTriggerCodes.takeIf { it.isNotEmpty() },
             skippedSymptomCodes = s.skippedSymptomCodes.takeIf { it.isNotEmpty() },
+            allergyNote = s.allergyNote,
+            selectedRiskItemIds = s.selectedRiskItemIds.takeIf { it.isNotEmpty() },
         )
     }
 

@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -127,59 +126,65 @@ fun ComplaintAnatomyCard(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Ilustrasi anatomi tubuh + highlight zona interaktif
-            Box(
+            // Ilustrasi anatomi tubuh + highlight zona interaktif (bingkai halus agar menyatu di Dark Mode)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isDark) Color(0xFFF3F8FA) else Color.White,
+                border = if (isDark) BorderStroke(1.dp, ScrenaTheme.colors.hairline) else null,
                 modifier = Modifier
                     .weight(0.54f)
-                    .aspectRatio(ANATOMY_ASPECT_RATIO)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val hit = findTappedAnatomyZone(
-                                tapXFrac = offset.x / size.width.coerceAtLeast(1),
-                                tapYFrac = offset.y / size.height.coerceAtLeast(1),
-                            )
-                            if (hit != null) onToggleCategory(hit)
-                        }
-                    },
+                    .aspectRatio(ANATOMY_ASPECT_RATIO),
             ) {
-                Image(
-                    painter = painterResource(R.drawable.img_complaint_anatomy),
-                    contentDescription = stringResource(R.string.screening_anatomy_cd),
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.matchParentSize(),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val hit = findTappedAnatomyZone(
+                                    tapXFrac = offset.x / size.width.coerceAtLeast(1),
+                                    tapYFrac = offset.y / size.height.coerceAtLeast(1),
+                                )
+                                if (hit != null) onToggleCategory(hit)
+                            }
+                        },
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.img_complaint_anatomy),
+                        contentDescription = stringResource(R.string.screening_anatomy_cd),
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.matchParentSize(),
+                    )
 
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val strokePx = 2.dp.toPx()
-                    val dotRadius = 4.5.dp.toPx()
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val w = size.width
+                        val h = size.height
+                        val strokePx = 2.dp.toPx()
+                        val dotRadius = 4.5.dp.toPx()
 
-                    ANATOMY_ZONES.forEach { zone ->
-                        if (zone.categoryCode in selectedCategories) {
-                            val accent = zoneStyles[zone.categoryCode]?.accentBorder ?: Color(0xFF0891B2)
-                            val rectSize = Size(w * zone.widthFrac, h * zone.heightFrac)
-                            val radius = rectSize.height / 2f
-                            drawRoundRect(
-                                color = accent.copy(alpha = 0.24f),
-                                topLeft = Offset(w * zone.leftFrac, h * zone.topFrac),
-                                size = rectSize,
-                                cornerRadius = CornerRadius(radius, radius),
-                            )
-                            drawRoundRect(
-                                color = accent,
-                                topLeft = Offset(w * zone.leftFrac, h * zone.topFrac),
-                                size = rectSize,
-                                cornerRadius = CornerRadius(radius, radius),
-                                style = Stroke(width = strokePx),
-                            )
-                            drawCircle(
-                                color = accent,
-                                radius = dotRadius,
-                                center = Offset(w * zone.dotXFrac, h * zone.dotYFrac),
-                            )
+                        ANATOMY_ZONES.forEach { zone ->
+                            if (zone.categoryCode in selectedCategories) {
+                                val accent = zoneStyles[zone.categoryCode]?.accentBorder ?: Color(0xFF0891B2)
+                                val rectSize = Size(w * zone.widthFrac, h * zone.heightFrac)
+                                val radius = rectSize.height / 2f
+                                drawRoundRect(
+                                    color = accent.copy(alpha = 0.24f),
+                                    topLeft = Offset(w * zone.leftFrac, h * zone.topFrac),
+                                    size = rectSize,
+                                    cornerRadius = CornerRadius(radius, radius),
+                                )
+                                drawRoundRect(
+                                    color = accent,
+                                    topLeft = Offset(w * zone.leftFrac, h * zone.topFrac),
+                                    size = rectSize,
+                                    cornerRadius = CornerRadius(radius, radius),
+                                    style = Stroke(width = strokePx),
+                                )
+                                drawCircle(
+                                    color = accent,
+                                    radius = dotRadius,
+                                    center = Offset(w * zone.dotXFrac, h * zone.dotYFrac),
+                                )
+                            }
                         }
                     }
                 }

@@ -91,7 +91,7 @@ object ScreeningPdfExporter {
         val titlePaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 18f
-            color = Color.parseColor("#0E7C7B")
+            color = Color.parseColor("#0891B2")
         }
         val sectionPaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -153,7 +153,9 @@ object ScreeningPdfExporter {
         }
         result.painLocation?.let { loc -> drawWrapped("Lokasi nyeri: $loc", bodyPaint) }
         result.lastMealTime?.let { meal -> drawWrapped("Jam terakhir makan/minum (E09): $meal", bodyPaint) }
-        if ("E11" in result.triggers) {
+        if (!result.allergyNote.isNullOrBlank()) {
+            drawWrapped("Riwayat alergi (profil / E11): ${result.allergyNote}", bodyPaint)
+        } else if ("E11" in result.triggers) {
             drawWrapped("Riwayat alergi makanan / intoleransi laktosa (E11): Ya", bodyPaint)
         }
         y += 8f
@@ -240,7 +242,7 @@ object ScreeningPdfExporter {
         val titlePaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 18f
-            color = Color.parseColor("#0E7C7B")
+            color = Color.parseColor("#0891B2")
         }
         val sectionPaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
