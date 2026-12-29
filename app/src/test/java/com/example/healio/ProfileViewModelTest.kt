@@ -81,7 +81,7 @@ class ProfileViewModelTest {
         assertTrue("tanggalLahir" in vm.uiState.value.fieldErrors)
         assertNull(repo.lastProfileUpdate)
 
-        // Input valid -> PATCH /users/me berhasil
+        // Input valid (termasuk riwayat alergi T38) -> PATCH /users/me berhasil
         vm.onEvent(
             ProfileEvent.SubmitEditProfile(
                 nama = "Dina Rahma",
@@ -89,12 +89,14 @@ class ProfileViewModelTest {
                 tanggalLahir = "2006-05-10",
                 jenisKelamin = "P",
                 kelompokRentanManual = true,
+                riwayatAlergi = "Udang, susu sapi",
             )
         )
         advanceUntilIdle()
         assertTrue(vm.uiState.value.fieldErrors.isEmpty())
         assertEquals(2006, repo.lastProfileUpdate?.tahunLahir)
         assertEquals("P", repo.lastProfileUpdate?.jenisKelamin)
+        assertEquals("Udang, susu sapi", repo.lastProfileUpdate?.riwayatAlergi)
         assertNotNull(vm.uiState.value.message)
     }
 

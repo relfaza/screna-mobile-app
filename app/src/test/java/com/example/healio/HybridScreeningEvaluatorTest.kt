@@ -318,4 +318,69 @@ class HybridScreeningEvaluatorTest {
         }.isFailure
         assertTrue("Build release wajib menolak cleartext HTTP", rejected)
     }
+
+    @Test
+    fun k13StreamlinedRulesDetectAllFiveConditionsWithCondensedSymptoms() {
+        // K13 R04: G01 >= 2 hari tanpa G02/G03/G04 -> P01 (65%)
+        val gerdOnly = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G01" to ans(1.0, "≥ 2 hari")),
+                durationDays = 5,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+            )
+        )
+        assertEquals("P01", gerdOnly.primarySuspected?.code)
+        assertEquals(65, gerdOnly.primarySuspected?.cfPercent)
+        assertEquals("T3", gerdOnly.triageCode)
+
+        // K13 R05: G05 + G06 (tanpa G07/G08) -> P02 (80%)
+        val gastritis = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G05" to ans(1.0), "G06" to ans(1.0)),
+                durationDays = 4,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+            )
+        )
+        assertEquals("P02", gastritis.primarySuspected?.code)
+        assertEquals(80, gastritis.primarySuspected?.cfPercent)
+
+        // K13 R10: G13 + G14 (tanpa G07) -> P04 (75%)
+        val constipation = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G13" to ans(1.0), "G14" to ans(1.0)),
+                durationDays = 5,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+            )
+        )
+        assertEquals("P04", constipation.primarySuspected?.code)
+        assertEquals(75, constipation.primarySuspected?.cfPercent)
+
+        // K13 R12: G16 + G11 (tanpa G08) -> P05 (80%) -> T1 IGD
+        val appendicitis = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = mapOf("G16" to ans(1.0), "G11" to ans(1.0)),
+                durationDays = 1,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+            )
+        )
+        assertEquals("P05", appendicitis.primarySuspected?.code)
+        assertEquals("T1", appendicitis.triageCode)
+
+        // K13 R20: F04 NSAID tanpa dugaan spesifik -> T2 Konsultasi Dokter
+        val nsaidUnidentified = evaluator.evaluate(
+            HybridScreeningInput(
+                answers = emptyMap(),
+                durationDays = 2,
+                isVulnerable = false,
+                hasAlarmSigns = false,
+                hasDrugRiskFactor = true,
+            )
+        )
+        assertTrue(nsaidUnidentified.unidentified)
+        assertEquals("T2", nsaidUnidentified.triageCode)
+    }
 }
