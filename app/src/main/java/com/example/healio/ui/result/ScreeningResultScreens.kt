@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -68,7 +69,10 @@ import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.ui.common.FacilityMapsHelper
 import com.example.healio.ui.common.FacilitySearchType
 import com.example.healio.ui.common.NearbyFacilitySheet
+import com.example.healio.ui.components.Body3DViewMode
+import com.example.healio.ui.components.InteractiveBody3DView
 import com.example.healio.ui.components.ScrenaBadgeTone
+import com.example.healio.ui.components.resolveAnatomySummary
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaDestructiveButton
@@ -76,6 +80,7 @@ import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaProgressBar
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
 import com.example.healio.ui.theme.ScrenaTheme
@@ -164,8 +169,10 @@ fun EmergencyResultScreen(
 
         Column(
             modifier = Modifier.padding(
-                horizontal = ScrenaTheme.spacing.screenHorizontal,
-                vertical = ScrenaTheme.spacing.lg,
+                start = ScrenaTheme.spacing.screenHorizontal,
+                end = ScrenaTheme.spacing.screenHorizontal,
+                top = ScrenaTheme.spacing.lg,
+                bottom = 130.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
@@ -261,6 +268,25 @@ fun EmergencyResultScreen(
                         }
                     }
                 }
+            }
+
+            val s5Anatomy = remember(result) {
+                resolveAnatomySummary(
+                    primaryCategory = result.primaryCategory,
+                    secondaryCategory = result.secondaryCategory,
+                    diseaseCode = result.primarySuspected?.code,
+                    painLocationLabel = result.painLocation,
+                )
+            }
+            if (s5Anatomy != null) {
+                InteractiveBody3DView(
+                    mode = Body3DViewMode.READONLY_SUMMARY,
+                    selectedCategories = s5Anatomy.categories,
+                    selectedPainLocation = s5Anatomy.painLocation,
+                    summaryTitle = stringResource(R.string.anatomy_summary_result_title),
+                    summaryBadge = s5Anatomy.focusBadge,
+                    summarySubtitle = s5Anatomy.description,
+                )
             }
 
             val baseDonts = result.triage.dontList?.takeIf { it.isNotEmpty() } ?: listOf(
@@ -398,17 +424,21 @@ fun TriageResultScreen(
         if (granted) actionNote = notifGrantedMsg
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                horizontal = ScrenaTheme.spacing.screenHorizontal,
-                vertical = ScrenaTheme.spacing.lg,
-            )
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 200.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = ScrenaTheme.spacing.lg,
+                    bottom = 130.dp,
+                )
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
         Text(
             text = stringResource(R.string.result_title),
             style = ScrenaTheme.textScale.largeTitle,
@@ -478,6 +508,25 @@ fun TriageResultScreen(
             onAction = onRetrySync,
             actionEnabled = !isSyncing,
         )
+
+        val s6Anatomy = remember(result) {
+            resolveAnatomySummary(
+                primaryCategory = result.primaryCategory,
+                secondaryCategory = result.secondaryCategory,
+                diseaseCode = result.primarySuspected?.code,
+                painLocationLabel = result.painLocation,
+            )
+        }
+        if (s6Anatomy != null) {
+            InteractiveBody3DView(
+                mode = Body3DViewMode.READONLY_SUMMARY,
+                selectedCategories = s6Anatomy.categories,
+                selectedPainLocation = s6Anatomy.painLocation,
+                summaryTitle = stringResource(R.string.anatomy_summary_result_title),
+                summaryBadge = s6Anatomy.focusBadge,
+                summarySubtitle = s6Anatomy.description,
+            )
+        }
 
         SectionCard(stringResource(R.string.s6_ranking_title)) {
             if (result.suspectedWithCf.isEmpty()) {
@@ -589,6 +638,7 @@ fun TriageResultScreen(
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
         )
+        }
     }
 
     if (showFacilitySheet) {

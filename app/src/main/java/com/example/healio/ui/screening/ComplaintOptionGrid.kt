@@ -215,7 +215,7 @@ private fun ComplaintBentoTile(
 
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) 0.97f else 1f,
-        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
         label = "complaint_tile_scale",
     )
     val borderColor by animateColorAsState(
@@ -248,7 +248,7 @@ private fun ComplaintBentoTile(
         label = "complaint_tile_elev",
     )
 
-    val tileShape = RoundedCornerShape(20.dp)
+    val tileShape = RoundedCornerShape(ScrenaTheme.radius.sm)
     val baseSurface = MaterialTheme.colorScheme.surface
     val selectedGradient = Brush.linearGradient(
         colors = listOf(
@@ -332,13 +332,13 @@ private fun ComplaintBentoTile(
                 }
             }
 
-            // Judul keluhan + pill lokasi anatomi
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            // Judul keluhan + pill lokasi anatomi (lineHeight lega agar huruf i/y/g/p tidak pernah terpotong)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = category.label,
                     style = ScrenaTheme.textScale.headline.copy(
                         fontSize = 15.sp,
-                        lineHeight = 20.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = if (selected) style.accentFg else MaterialTheme.colorScheme.onSurface,
@@ -347,29 +347,30 @@ private fun ComplaintBentoTile(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = style.tintBg,
                 ) {
                     Text(
                         text = stringResource(style.regionBadgeRes),
                         style = ScrenaTheme.textScale.caption2.copy(
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = style.accentFg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
 
-            // Deskripsi ringkas gejala khas
+            // Deskripsi ringkas gejala khas dengan lineHeight lega
             Text(
                 text = category.hint,
                 style = ScrenaTheme.textScale.caption1.copy(
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Normal,
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

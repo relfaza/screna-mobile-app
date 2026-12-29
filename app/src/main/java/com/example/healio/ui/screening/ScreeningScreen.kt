@@ -84,11 +84,14 @@ import com.example.healio.ui.components.ScrenaCheckRow
 import com.example.healio.ui.components.ScrenaDestructiveButton
 import com.example.healio.ui.components.ScrenaDialog
 import com.example.healio.ui.components.ScrenaFilterChip
-import com.example.healio.ui.components.ScrenaIconButton
+import com.example.healio.ui.components.ScrenaGlassCircleButton
+import com.example.healio.ui.components.ScrenaIosSegmentedControl
 import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaProgressBar
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSegmentOption
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
 import com.example.healio.ui.result.EmergencyResultScreen
@@ -165,23 +168,34 @@ fun ScreeningScreen(
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(scroll)
-            .padding(
-                horizontal = ScrenaTheme.spacing.screenHorizontal,
-                vertical = ScrenaTheme.spacing.md,
-            ),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-    ) {
-        // Header tahap ringkas (4 tahap K13) & tombol Batal
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 180.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scroll)
+                .padding(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = ScrenaTheme.spacing.md,
+                    bottom = 136.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+        // Header ringkas ala iOS: tombol kembali bundar kaca di kiri, badge langkah di tengah, tutup di kanan
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            ScrenaGlassCircleButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(
+                    if (state.step == ScreeningStep.COMPLAINT) R.string.screening_nav_home else R.string.screening_nav_back
+                ),
+                onClick = { vm.onEvent(ScreeningEvent.Back) },
+            )
             val stageLabel = stringResource(
                 when (state.stageNumber) {
                     1 -> R.string.screening_k13_stage_1
@@ -194,10 +208,9 @@ fun ScreeningScreen(
                 text = stageLabel,
                 tone = if (state.step == ScreeningStep.RED_FLAG) ScrenaBadgeTone.DANGER else ScrenaBadgeTone.CYAN,
             )
-            ScrenaIconButton(
+            ScrenaGlassCircleButton(
                 icon = Icons.Outlined.Close,
                 contentDescription = stringResource(R.string.screening_cd_cancel),
-                tintedBackground = true,
                 onClick = {
                     if (state.step == ScreeningStep.COMPLAINT && state.primaryCategory == null) onExit()
                     else vm.onEvent(ScreeningEvent.RequestCancel)
@@ -255,25 +268,6 @@ fun ScreeningScreen(
                 }
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ScrenaTertiaryButton(
-                text = stringResource(if (state.step == ScreeningStep.COMPLAINT) R.string.screening_nav_home else R.string.screening_nav_back),
-                leadingIcon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = { vm.onEvent(ScreeningEvent.Back) },
-            )
-            if (state.step != ScreeningStep.COMPLAINT || state.primaryCategory != null) {
-                ScrenaTertiaryButton(
-                    text = stringResource(R.string.action_cancel),
-                    contentColor = ScrenaTheme.colors.dangerFg,
-                    onClick = { vm.onEvent(ScreeningEvent.RequestCancel) },
-                )
-            }
         }
     }
 
@@ -394,33 +388,34 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
         )
     }
 
-    // Toggle subjek ringkas (T09)
+    // Pemilih subjek bergaya iOS Segmented Control (T09)
     ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
         Text(
             text = stringResource(R.string.screening_subject_compact_label),
             style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            ScrenaFilterChip(
-                label = stringResource(R.string.screening_subject_self_title),
-                selected = !familyMode,
-                leadingIcon = Icons.Outlined.Person,
-                onClick = {
+        ScrenaIosSegmentedControl(
+            options = listOf(
+                ScrenaSegmentOption(
+                    label = stringResource(R.string.screening_subject_self_title),
+                    icon = Icons.Outlined.Person,
+                ),
+                ScrenaSegmentOption(
+                    label = stringResource(R.string.screening_subject_family_short),
+                    icon = Icons.Outlined.FamilyRestroom,
+                ),
+            ),
+            selectedIndex = if (familyMode) 1 else 0,
+            onSelect = { idx ->
+                if (idx == 0) {
                     familyMode = false
                     vm.onEvent(ScreeningEvent.SelectSelfSubject)
-                },
-            )
-            ScrenaFilterChip(
-                label = stringResource(R.string.screening_subject_family_short),
-                selected = familyMode,
-                leadingIcon = Icons.Outlined.FamilyRestroom,
-                onClick = { familyMode = true },
-            )
-        }
+                } else {
+                    familyMode = true
+                }
+            },
+        )
         if (!familyMode) {
             Text(
                 text = stringResource(R.string.screening_subject_self_base) + selfAge + selfGender,

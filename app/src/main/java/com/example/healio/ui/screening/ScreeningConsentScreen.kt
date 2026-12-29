@@ -35,7 +35,8 @@ import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaCheckRow
-import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaObsidianButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
@@ -54,22 +55,24 @@ fun ScreeningConsentScreen(
 ) {
     var agreed by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScrenaTopBar(
-            title = stringResource(R.string.screening_consent_title),
-            onBack = onDecline,
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 180.dp)
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScrenaTopBar(
+                title = stringResource(R.string.screening_consent_title),
+                onBack = onDecline,
+            )
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = ScrenaTheme.spacing.screenHorizontal,
-                    vertical = ScrenaTheme.spacing.md,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = ScrenaTheme.spacing.screenHorizontal,
+                        vertical = ScrenaTheme.spacing.md,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+            ) {
             ScrenaCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -119,7 +122,7 @@ fun ScreeningConsentScreen(
 
             Spacer(Modifier.height(ScrenaTheme.spacing.xs))
 
-            ScrenaPrimaryButton(
+            ScrenaObsidianButton(
                 text = stringResource(R.string.screening_consent_agree),
                 enabled = agreed,
                 onClick = onAgree,
@@ -131,6 +134,7 @@ fun ScreeningConsentScreen(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
             )
+            }
         }
     }
 }
