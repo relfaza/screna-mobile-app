@@ -17,6 +17,31 @@ data class KnowledgeBase(
     val rules: List<RuleDefinition>,
     /** Konfigurasi jalur pertanyaan & gerbang data-driven (KB v2, dikelola Ahli Pakar S9 & Admin S10 — K13). */
     val pathways: List<PathwayDefinition>? = null,
+    /** Modul panduan praktis pencernaan tambahan (KB v2, dikelola Ahli Pakar S9 & Admin S10). */
+    val educationGuides: List<EducationGuideDef>? = null,
+)
+
+data class MythFactDef(
+    val myth: String,
+    val fact: String,
+)
+
+data class GuideSectionDef(
+    val heading: String,
+    val summary: String? = null,
+    val points: List<String> = emptyList(),
+)
+
+data class EducationGuideDef(
+    val code: String,
+    val category: String,
+    val badgeLabel: String,
+    val title: String,
+    val shortDescription: String,
+    val readMinutes: Int = 3,
+    val sections: List<GuideSectionDef> = emptyList(),
+    val mythsVsFacts: List<MythFactDef>? = null,
+    val references: List<String>? = null,
 )
 
 data class PathwayGate(
@@ -79,6 +104,13 @@ data class DiseaseInfo(
     val educationDo: List<String>?,
     val educationAvoid: List<String>?,
     val educationSeeDoctor: List<String>?,
+    /** Field opsional KB v2 untuk edukasi mendalam tervalidasi Ahli Pakar S9. */
+    val overview: String? = null,
+    val typicalSymptoms: List<String>? = null,
+    val causesAndTriggers: List<String>? = null,
+    val emergencySigns: List<String>? = null,
+    val mythsVsFacts: List<MythFactDef>? = null,
+    val references: List<String>? = null,
 )
 
 data class SymptomInfo(

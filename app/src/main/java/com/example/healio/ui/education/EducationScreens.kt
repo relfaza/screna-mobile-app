@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,12 +12,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,8 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
+import com.example.healio.domain.education.EducationCategory
+import com.example.healio.domain.education.MythFact
+import com.example.healio.domain.education.RichEducationArticle
+import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
@@ -69,7 +77,7 @@ fun EducationListScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.edu_subtitle),
+                    text = stringResource(R.string.edu_subtitle_rich, state.allArticles.size),
                     style = ScrenaTheme.textScale.footnote,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -80,7 +88,7 @@ fun EducationListScreen(
             ScrenaSearchBar(
                 query = state.query,
                 onQueryChange = { vm.onEvent(EducationEvent.QueryChanged(it)) },
-                placeholder = stringResource(R.string.edu_search_placeholder),
+                placeholder = stringResource(R.string.edu_search_placeholder_rich),
             )
         }
 
@@ -89,24 +97,24 @@ fun EducationListScreen(
                 item(key = "all") {
                     ScrenaFilterChip(
                         label = stringResource(R.string.edu_filter_all),
-                        selected = state.selectedCode == null,
-                        onClick = { vm.onEvent(EducationEvent.FilterSelected(null)) },
+                        selected = state.selectedCategory == null,
+                        onClick = { vm.onEvent(EducationEvent.CategorySelected(null)) },
                     )
                 }
-                items(state.allItems, key = { it.diseaseCode }) { item ->
+                items(EducationCategory.entries, key = { it.name }) { cat ->
                     ScrenaFilterChip(
-                        label = item.title.substringBefore(" ("),
-                        selected = state.selectedCode == item.diseaseCode,
+                        label = cat.label,
+                        selected = state.selectedCategory == cat,
                         onClick = {
-                            val next = if (state.selectedCode == item.diseaseCode) null else item.diseaseCode
-                            vm.onEvent(EducationEvent.FilterSelected(next))
+                            val next = if (state.selectedCategory == cat) null else cat
+                            vm.onEvent(EducationEvent.CategorySelected(next))
                         },
                     )
                 }
             }
         }
 
-        if (state.filteredItems.isEmpty()) {
+        if (state.filteredArticles.isEmpty()) {
             item(key = "empty") {
                 ScrenaEmptyState(
                     title = stringResource(R.string.edu_empty_title),
@@ -115,26 +123,56 @@ fun EducationListScreen(
                 )
             }
         } else {
-            items(state.filteredItems, key = { it.diseaseCode }) { item ->
-                ScrenaCard(onClick = { onOpenDetail(item.diseaseCode) }) {
-                    ScrenaPillBadge(
-                        text = triageRangeLabel(item.triageRange, fallback = item.diseaseCode),
-                        tone = triageRangeBadgeTone(item.triageRange),
-                    )
-                    Text(
-                        text = item.title,
-                        style = ScrenaTheme.textScale.headline,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = item.shortDescription,
-                        style = ScrenaTheme.textScale.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            items(state.filteredArticles, key = { it.code }) { article ->
+                EducationArticleListCard(
+                    article = article,
+                    onClick = { onOpenDetail(article.code) },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun EducationArticleListCard(
+    article: RichEducationArticle,
+    onClick: () -> Unit,
+) {
+    val badgeText = if (article.isDiseaseProfile) {
+        triageRangeLabel(article.badgeLabel, fallback = article.code)
+    } else {
+        article.badgeLabel
+    }
+    val badgeTone = when {
+        article.isDiseaseProfile -> triageRangeBadgeTone(article.badgeLabel)
+        article.isDangerBadge -> ScrenaBadgeTone.DANGER
+        else -> ScrenaBadgeTone.CYAN
+    }
+
+    ScrenaCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ScrenaPillBadge(text = badgeText, tone = badgeTone)
+            Text(
+                text = stringResource(R.string.edu_read_minutes, article.readMinutes),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
+        }
+        Text(
+            text = article.title,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = article.shortDescription,
+            style = ScrenaTheme.textScale.footnote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -146,22 +184,16 @@ fun EducationDetailScreen(
     onBack: () -> Unit,
     onStartScreening: () -> Unit,
 ) {
-    val detailFlow = remember(diseaseCode) { vm.observeDetail(diseaseCode) }
-    val item by detailFlow.collectAsStateWithLifecycle()
-    var selectedTab by rememberSaveable(diseaseCode) { mutableIntStateOf(0) }
+    val articleFlow = remember(diseaseCode) { vm.observeArticle(diseaseCode) }
+    val article by articleFlow.collectAsStateWithLifecycle()
 
-    if (item == null) {
+    if (article == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
         return
     }
-    val data = item!!
-    val tabs = listOf(
-        stringResource(R.string.result_edu_tab_do),
-        stringResource(R.string.result_edu_tab_avoid),
-        stringResource(R.string.edu_detail_tab_doctor_er),
-    )
+    val data = article!!
 
     Column(Modifier.fillMaxSize()) {
         ScrenaTopBar(title = data.title, onBack = onBack)
@@ -176,44 +208,61 @@ fun EducationDetailScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
-            ScrenaPillBadge(
-                text = stringResource(
+            val badgeText = if (data.isDiseaseProfile) {
+                stringResource(
                     R.string.edu_detail_meta,
-                    triageRangeLabel(data.triageRange, fallback = "-"),
+                    triageRangeLabel(data.badgeLabel, fallback = "-"),
                     data.kbVersion,
-                ),
-                tone = triageRangeBadgeTone(data.triageRange),
-            )
-            Text(
-                text = data.shortDescription,
-                style = ScrenaTheme.textScale.body,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            ScrenaSegmentedTabs(
-                tabs = tabs,
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-            )
-
-            val bullets = when (selectedTab) {
-                0 -> data.doList
-                1 -> data.avoidList
-                else -> data.seeDoctorList
+                )
+            } else {
+                stringResource(R.string.edu_guide_meta, data.badgeLabel, data.readMinutes)
             }
+            val badgeTone = when {
+                data.isDiseaseProfile -> triageRangeBadgeTone(data.badgeLabel)
+                data.isDangerBadge -> ScrenaBadgeTone.DANGER
+                else -> ScrenaBadgeTone.CYAN
+            }
+
+            ScrenaPillBadge(text = badgeText, tone = badgeTone)
+
+            // Gambaran umum / mekanisme awam
             ScrenaCard {
-                if (bullets.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.edu_sec_overview),
+                    style = ScrenaTheme.textScale.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = data.overview,
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            if (data.isDiseaseProfile) {
+                DiseaseDetailContent(data)
+            } else {
+                GuideDetailContent(data)
+            }
+
+            // Mitos vs Fakta Klinis
+            if (data.mythsVsFacts.isNotEmpty()) {
+                MythsVsFactsCard(data.mythsVsFacts)
+            }
+
+            // Referensi Pedoman Klinis
+            if (data.references.isNotEmpty()) {
+                ScrenaCard {
                     Text(
-                        text = stringResource(R.string.edu_detail_no_selfcare),
-                        style = ScrenaTheme.textScale.callout,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.edu_sec_references),
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                } else {
-                    bullets.forEach { point ->
+                    data.references.forEachIndexed { idx, ref ->
                         Text(
-                            text = "•  $point",
-                            style = ScrenaTheme.textScale.callout,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = "${idx + 1}. $ref",
+                            style = ScrenaTheme.textScale.caption1,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -228,6 +277,154 @@ fun EducationDetailScreen(
                 text = stringResource(R.string.edu_detail_cta),
                 onClick = onStartScreening,
             )
+        }
+    }
+}
+
+@Composable
+private fun DiseaseDetailContent(data: RichEducationArticle) {
+    var selectedTab by rememberSaveable(data.code) { mutableIntStateOf(0) }
+    val tabs = listOf(
+        stringResource(R.string.result_edu_tab_do),
+        stringResource(R.string.result_edu_tab_avoid),
+        stringResource(R.string.edu_detail_tab_doctor_er),
+    )
+
+    if (data.typicalSymptoms.isNotEmpty()) {
+        BulletSectionCard(
+            title = stringResource(R.string.edu_sec_typical_symptoms),
+            points = data.typicalSymptoms,
+        )
+    }
+
+    if (data.causesAndTriggers.isNotEmpty()) {
+        BulletSectionCard(
+            title = stringResource(R.string.edu_sec_causes),
+            points = data.causesAndTriggers,
+        )
+    }
+
+    // Tab praktis Lakukan / Hindari / Ke Dokter & IGD
+    ScrenaSegmentedTabs(
+        tabs = tabs,
+        selectedIndex = selectedTab,
+        onSelect = { selectedTab = it },
+    )
+
+    val bullets = when (selectedTab) {
+        0 -> data.doList
+        1 -> data.avoidList
+        else -> data.seeDoctorList
+    }
+
+    ScrenaCard {
+        if (selectedTab == 2 && data.emergencySigns.isNotEmpty()) {
+            ScrenaBanner(
+                title = stringResource(R.string.edu_sec_emergency_t1),
+                message = data.emergencySigns.joinToString("\n") { "•  $it" },
+                tone = ScrenaBannerTone.DANGER,
+            )
+        }
+        if (bullets.isEmpty()) {
+            Text(
+                text = stringResource(R.string.edu_detail_no_selfcare),
+                style = ScrenaTheme.textScale.callout,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            if (selectedTab == 2) {
+                Text(
+                    text = stringResource(R.string.edu_sec_doctor_t2),
+                    style = ScrenaTheme.textScale.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            bullets.forEach { point ->
+                Text(
+                    text = "•  $point",
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideDetailContent(data: RichEducationArticle) {
+    data.sections.forEach { section ->
+        ScrenaCard {
+            Text(
+                text = section.heading,
+                style = ScrenaTheme.textScale.headline,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            section.summary?.takeIf { it.isNotBlank() }?.let { summary ->
+                Text(
+                    text = summary,
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            section.points.forEach { point ->
+                Text(
+                    text = "•  $point",
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BulletSectionCard(title: String, points: List<String>) {
+    ScrenaCard {
+        Text(
+            text = title,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        points.forEach { point ->
+            Text(
+                text = "•  $point",
+                style = ScrenaTheme.textScale.callout,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MythsVsFactsCard(items: List<MythFact>) {
+    ScrenaCard {
+        Text(
+            text = stringResource(R.string.edu_sec_myths_facts),
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        items.forEach { pair ->
+            Surface(
+                color = ScrenaTheme.colors.surfaceSubtle,
+                shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(ScrenaTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+                ) {
+                    Text(
+                        text = stringResource(R.string.edu_myth_prefix, pair.myth),
+                        style = ScrenaTheme.textScale.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                        color = ScrenaTheme.colors.dangerFg,
+                    )
+                    Text(
+                        text = stringResource(R.string.edu_fact_prefix, pair.fact),
+                        style = ScrenaTheme.textScale.callout,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
