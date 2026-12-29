@@ -79,7 +79,7 @@ sealed interface AnswerType {
         val DEFAULT_TEMPERATURE = listOf(
             AnswerOption("normal", "Tidak demam (< 37,5 °C)", cfUser = 0.0),
             AnswerOption("felt_hot", "Badan terasa panas", "Belum diukur dengan termometer", cfUser = 1.0),
-            AnswerOption("fever_mid", "37,5 – 38,4 °C", "Demam ringan–sedang", cfUser = 1.0),
+            AnswerOption("fever_mid", "37,5 - 38,4 °C", "Demam ringan-sedang", cfUser = 1.0),
             AnswerOption("fever_high", "≥ 38,5 °C", "Demam tinggi", cfUser = 1.0, isHighFever = true),
         )
 
@@ -137,10 +137,10 @@ object AnswerTypeCatalog {
             )
         ),
         "G09" to AnswerType.Frequency(
-            promptHint = "Berapa kali BAB cair/lembek (Bristol tipe 6–7) dalam 24 jam terakhir?",
+            promptHint = "Berapa kali BAB cair/lembek (Bristol tipe 6-7) dalam 24 jam terakhir?",
             options = listOf(
-                AnswerOption("g09_0_2", "0–2 kali dalam 24 jam", "Di bawah ambang diare WHO", cfUser = 0.0),
-                AnswerOption("g09_3_5", "3–5 kali dalam 24 jam", "Memenuhi kriteria diare akut", cfUser = 1.0),
+                AnswerOption("g09_0_2", "0-2 kali dalam 24 jam", "Di bawah ambang diare WHO", cfUser = 0.0),
+                AnswerOption("g09_3_5", "3-5 kali dalam 24 jam", "Memenuhi kriteria diare akut", cfUser = 1.0),
                 AnswerOption("g09_6", "≥ 6 kali dalam 24 jam", "Diare sering", cfUser = 1.0),
             ),
         ),
@@ -156,7 +156,7 @@ object AnswerTypeCatalog {
             promptHint = "Berapa kali Anda buang air besar dalam 7 hari terakhir?",
             options = listOf(
                 AnswerOption("g12_lt3", "Kurang dari 3 kali (< 3/minggu)", "Jarang BAB (kriteria Rome IV)", cfUser = 1.0),
-                AnswerOption("g12_3_6", "3–6 kali seminggu", "Frekuensi normal", cfUser = 0.0),
+                AnswerOption("g12_3_6", "3-6 kali seminggu", "Frekuensi normal", cfUser = 0.0),
                 AnswerOption("g12_ge7", "≥ 7 kali seminggu", "Setiap hari / normal", cfUser = 0.0),
             ),
         ),

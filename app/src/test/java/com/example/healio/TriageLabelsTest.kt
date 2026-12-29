@@ -22,7 +22,7 @@ class TriageLabelsTest {
 
     @Test
     fun triageFullLabelFormatsWithoutRedundancy() {
-        assertEquals("IGD — Gawat Darurat", triageFullLabel("T1", "Gawat Darurat"))
+        assertEquals("IGD - Gawat Darurat", triageFullLabel("T1", "Gawat Darurat"))
         assertEquals("Konsultasi Dokter", triageFullLabel("T2", "Perlu Konsultasi Dokter"))
         assertEquals("Rawat Mandiri & Pemantauan", triageFullLabel("T3", "Perawatan Mandiri & Pemantauan"))
         assertEquals("Khusus", triageFullLabel("X", "Khusus"))
@@ -30,10 +30,10 @@ class TriageLabelsTest {
 
     @Test
     fun triageRangeLabelMapsKbRangesAndFallback() {
-        assertEquals("Rawat Mandiri – Dokter", triageRangeLabel("T3 sampai T2"))
-        assertEquals("Rawat Mandiri – IGD", triageRangeLabel("T3 sampai T1"))
+        assertEquals("Rawat Mandiri - Dokter", triageRangeLabel("T3 sampai T2"))
+        assertEquals("Rawat Mandiri - IGD", triageRangeLabel("T3 sampai T1"))
         assertEquals("Segera IGD", triageRangeLabel("Selalu T1"))
-        assertEquals("Dokter – IGD", triageRangeLabel("T2 sampai T1"))
+        assertEquals("Dokter - IGD", triageRangeLabel("T2 sampai T1"))
         assertEquals("P01", triageRangeLabel("", fallback = "P01"))
         assertEquals("Rawat Mandiri atau IGD", triageRangeLabel("T3 atau T1"))
     }

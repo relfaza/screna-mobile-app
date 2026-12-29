@@ -105,7 +105,7 @@ object ScreeningPathwayCatalog {
         TriggerOption(
             code = "E06",
             title = "Kebiasaan makan pemicu asam lambung",
-            description = "Makan ≤ 2–3 jam sebelum tidur, porsi besar/berlemak, pedas, kopi, cokelat, alkohol, atau merokok.",
+            description = "Makan <= 2-3 jam sebelum tidur, porsi besar/berlemak, pedas, kopi, cokelat, alkohol, atau merokok.",
         ),
         TriggerOption(
             code = "E07",
@@ -133,8 +133,8 @@ object ScreeningPathwayCatalog {
     /** Opsi cepat E09 (jam terakhir makan/minum — tampil kondisional bila ada indikasi IGD/RLQ). */
     val LAST_MEAL_QUICK_OPTIONS: List<String> = listOf(
         "< 2 jam yang lalu",
-        "2–6 jam yang lalu",
-        "6–12 jam yang lalu",
+        "2-6 jam yang lalu",
+        "6-12 jam yang lalu",
         "> 12 jam yang lalu",
     )
 
@@ -147,27 +147,27 @@ object ScreeningPathwayCatalog {
         return when (category) {
             CAT_CHEST -> listOf(
                 QuickChip("< 7 hari", 3),
-                QuickChip("7–13 hari", 10),
+                QuickChip("7-13 hari", 10),
                 QuickChip("≥ 14 hari", 14),
             )
             CAT_DIARRHEA -> listOf(
                 QuickChip("< 3 hari", 1),
-                QuickChip("3–6 hari", 4),
+                QuickChip("3-6 hari", 4),
                 QuickChip("≥ 7 hari", 7),
             )
             CAT_CONSTIPATION -> listOf(
                 QuickChip("< 7 hari", 3),
-                QuickChip("7–20 hari", 14),
+                QuickChip("7-20 hari", 14),
                 QuickChip("≥ 21 hari", 21),
             )
             CAT_ABDOMINAL -> listOf(
                 QuickChip("< 24 jam", 0),
-                QuickChip("1–2 hari", 2),
+                QuickChip("1-2 hari", 2),
                 QuickChip("≥ 3 hari", 3),
             )
             else -> listOf(
                 QuickChip("< 3 hari", 1),
-                QuickChip("3–13 hari", 7),
+                QuickChip("3-13 hari", 7),
                 QuickChip("≥ 14 hari", 14),
             )
         }
@@ -539,13 +539,13 @@ object ScreeningPathwayCatalog {
             tips.add("Sampaikan riwayat konsumsi antibiotik dalam 3 bulan terakhir kepada dokter; jangan menghentikan atau memulai obat sendiri tanpa arahan dokter.")
         }
         if ("E06" in triggers) {
-            tips.add("Beri jeda 2–3 jam antara waktu makan dan tidur, makan dalam porsi kecil, serta kurangi makanan berlemak/pedas, kopi, cokelat, alkohol, dan rokok.")
+            tips.add("Beri jeda 2-3 jam antara waktu makan dan tidur, makan dalam porsi kecil, serta kurangi makanan berlemak/pedas, kopi, cokelat, alkohol, dan rokok.")
         }
         if ("E07" in triggers) {
             tips.add("Biasakan makan secara teratur pada jam yang konsisten dan kelola stres dengan istirahat yang cukup.")
         }
         if ("E08" in triggers) {
-            tips.add("Tingkatkan asupan serat 25–30 g/hari, minum air cukup, aktif bergerak, jangan menahan BAB, serta tanyakan ke dokter atau apoteker bila sembelit muncul setelah obat/suplemen baru.")
+            tips.add("Tingkatkan asupan serat 25-30 g/hari, minum air cukup, aktif bergerak, jangan menahan BAB, serta tanyakan ke dokter atau apoteker bila sembelit muncul setelah obat/suplemen baru.")
         }
         if ("E10" in triggers || "E11" in triggers) {
             tips.add("Catat makanan yang dicurigai memicu keluhan dan hindari sementara, selalu baca label kemasan, serta pastikan ke dokter bila reaksi baru terjadi pertama kali.")

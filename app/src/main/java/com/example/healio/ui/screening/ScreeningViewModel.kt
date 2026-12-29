@@ -864,7 +864,7 @@ class ScreeningViewModel(
         val finalResult = if (serverChanged) result.copy(baseResult = server) else result
         val finalNotice = if (serverChanged) {
             "Basis pengetahuan server lebih baru (v${server.kbVersion}) dan memberi tingkat triase/dugaan berbeda. " +
-                "Hasil di atas sudah diperbarui mengikuti penilaian server — ikuti hasil ini."
+                "Hasil di atas sudah diperbarui mengikuti penilaian server, ikuti hasil ini."
         } else {
             outcome?.notice
         }

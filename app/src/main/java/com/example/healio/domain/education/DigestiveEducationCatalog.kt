@@ -30,7 +30,7 @@ data class EducationSection(
 )
 
 /**
- * Model terpadu untuk seluruh materi edukasi (5 gangguan pencernaan utama P01–P05 + 8 panduan praktis).
+ * Model terpadu untuk seluruh materi edukasi (5 gangguan pencernaan utama P01-P05 + 8 panduan praktis).
  * 100% non-farmakologis (tanpa rekomendasi obat/dosis), berlabel bukan diagnosis, dan siap sinkron KB v2.
  */
 @Immutable
@@ -89,25 +89,25 @@ object DigestiveEducationCatalog {
             typicalSymptoms = listOf(
                 "Sensasi panas atau terbakar di belakang tulang dada (heartburn) yang sering terasa menjalar ke leher atau tenggorokan.",
                 "Regurgitasi: rasa cairan asam, pahit, atau sisa makanan yang naik kembali ke mulut tanpa didahului muntah hebat.",
-                "Keluhan memburuk saat langsung berbaring, membungkuk, atau dalam 1–2 jam setelah makan porsi besar/berlemak.",
+                "Keluhan memburuk saat langsung berbaring, membungkuk, atau dalam 1-2 jam setelah makan porsi besar/berlemak.",
                 "Sering terbangun malam hari karena dada terasa panas, tenggorokan mengganjal, atau mulut terasa asam saat bangun tidur.",
                 "Gejala tambahan di luar saluran cerna yang kadang menyertai: batuk kering berkepanjangan, suara serak di pagi hari, atau sering berdehem.",
             ),
             causesAndTriggers = listOf(
-                "Langsung berbaring atau tidur kurang dari 2–3 jam setelah makan — saat itu terbentuk 'kantong asam' (postprandial acid pocket) tepat di puncak isi lambung.",
+                "Langsung berbaring atau tidur kurang dari 2-3 jam setelah makan, saat itu terbentuk 'kantong asam' (postprandial acid pocket) tepat di puncak isi lambung.",
                 "Posisi tidur miring ke sisi kanan, yang secara anatomi membuat muara kerongkongan berada lebih rendah dari cairan lambung.",
                 "Makan dalam porsi terlalu besar sekaligus sehingga meningkatkan tekanan di dalam lambung.",
                 "Makanan dan minuman pemicu relaksasi katup kerongkongan: gorengan/lemak tinggi, cokelat, kopi/kafein, minuman bersoda, alkohol, makanan sangat pedas atau asam.",
                 "Kelebihan berat badan di area perut (obesitas sentral), kehamilan, dan pakaian atau ikat pinggang yang terlalu ketat.",
-                "Kebiasaan merokok — nikotin secara langsung melemahkan katup kerongkongan dan mengurangi produksi air liur yang berfungsi menetralkan asam.",
+                "Kebiasaan merokok, nikotin secara langsung melemahkan katup kerongkongan dan mengurangi produksi air liur yang berfungsi menetralkan asam.",
             ),
             extraDo = listOf(
                 "Tidur dengan posisi miring ke sisi kiri (left lateral decubitus): studi pH-metri yang dikutip ACG 2022 menunjukkan posisi miring kiri secara nyata mengurangi paparan asam malam hari dibanding miring kanan.",
-                "Tinggikan bagian kepala tempat tidur atau gunakan bantal penyangga miring (wedge pillow) setinggi 15–20 cm dari pinggang ke atas — bukan sekadar menumpuk bantal biasa yang hanya menekuk leher.",
-                "Beri jeda minimal 2–3 jam antara makan malam terakhir dan waktu berbaring/tidur.",
-                "Makan dalam porsi kecil hingga sedang namun lebih sering (5–6 kali sehari) dan kunyah makanan secara perlahan.",
+                "Tinggikan bagian kepala tempat tidur atau gunakan bantal penyangga miring (wedge pillow) setinggi 15-20 cm dari pinggang ke atas, bukan sekadar menumpuk bantal biasa yang hanya menekuk leher.",
+                "Beri jeda minimal 2-3 jam antara makan malam terakhir dan waktu berbaring/tidur.",
+                "Makan dalam porsi kecil hingga sedang namun lebih sering (5-6 kali sehari) dan kunyah makanan secara perlahan.",
                 "Latih pernapasan diafragma (tarik napas dalam lewat hidung hingga perut mengembang, hembuskan perlahan) untuk membantu memperkuat otot sekitar sfingter esofagus dan meredakan stres.",
-                "Jaga berat badan ideal — penurunan berat badan bertahap pada individu dengan berat berlebih terbukti kuat menurunkan frekuensi refluks.",
+                "Jaga berat badan ideal, penurunan berat badan bertahap pada individu dengan berat berlebih terbukti kuat menurunkan frekuensi refluks.",
             ),
             extraAvoid = listOf(
                 "Hindari makan larut malam, ngemil tepat sebelum tidur, atau langsung rebahan setelah makan siang/malam.",
@@ -118,13 +118,13 @@ object DigestiveEducationCatalog {
             ),
             doctorVisitSigns = listOf(
                 "Gejala berlangsung ≥ 14 hari atau sering kambuh (≥ 2 hari per minggu) meski pola makan dan tidur sudah diperbaiki.",
-                "Keluhan baru muncul pertama kali pada usia ≥ 50–60 tahun.",
+                "Keluhan baru muncul pertama kali pada usia ≥ 50-60 tahun.",
                 "Disertai sulit menelan (disfagia), nyeri saat menelan (odinofagia), atau terasa ada makanan tersangkut di dada/tenggorokan.",
                 "Berat badan turun tanpa penyebab jelas, muntah berulang, atau tubuh terasa sangat pucat/lemas.",
                 "Rutin mengonsumsi obat antinyeri golongan NSAID (ibuprofen, asam mefenamat, diklofenak, aspirin) atau sedang hamil.",
             ),
             emergencySigns = listOf(
-                "Nyeri dada berat seperti ditekan, diremas, atau ditindih beban berat yang menjalar ke lengan kiri, bahu, leher, rahang, atau punggung, atau disertai sesak napas dan keringat dingin — bisa merupakan serangan jantung, SEGERA ke IGD / hubungi 119.",
+                "Nyeri dada berat seperti ditekan, diremas, atau ditindih beban berat yang menjalar ke lengan kiri, bahu, leher, rahang, atau punggung, atau disertai sesak napas dan keringat dingin, bisa merupakan serangan jantung, SEGERA ke IGD / hubungi 119.",
                 "Muntah darah merah segar atau muntah berwarna hitam seperti ampas kopi.",
                 "BAB berwarna hitam pekat dan lengket seperti aspal (melena).",
             ),
@@ -134,8 +134,8 @@ object DigestiveEducationCatalog {
                     fact = "Nyeri serangan jantung sering terasa mirip nyeri ulu hati atau heartburn. Jika nyeri dada terasa berat/tertekan, menjalar ke lengan/rahang/punggung, atau disertai keringat dingin dan sesak napas, wajib anggap darurat jantung dan segera ke IGD.",
                 ),
                 MythFact(
-                    myth = "Menumpuk 2–3 bantal kepala biasa sudah cukup untuk mencegah asam naik saat tidur.",
-                    fact = "Menumpuk bantal biasa sering hanya menekuk leher sementara dada tetap datar dan perut terlipat, sehingga tekanan perut justru meningkat. Yang dianjurkan adalah meninggikan rangka kepala kasur 15–20 cm atau memakai bantal miring (wedge) dari punggung atas.",
+                    myth = "Menumpuk 2-3 bantal kepala biasa sudah cukup untuk mencegah asam naik saat tidur.",
+                    fact = "Menumpuk bantal biasa sering hanya menekuk leher sementara dada tetap datar dan perut terlipat, sehingga tekanan perut justru meningkat. Yang dianjurkan adalah meninggikan rangka kepala kasur 15-20 cm atau memakai bantal miring (wedge) dari punggung atas.",
                 ),
                 MythFact(
                     myth = "Minum susu dingin dalam jumlah banyak selalu menyembuhkan GERD.",
@@ -146,7 +146,7 @@ object DigestiveEducationCatalog {
                 "Katz PO, et al. ACG Clinical Guideline for the Diagnosis and Management of GERD (Am J Gastroenterol, 2022).",
                 "NICE Clinical Guideline CG184: Gastro-oesophageal reflux disease and dyspepsia in adults.",
                 "Vakil N, et al. Montreal Definition and Classification of GERD (Am J Gastroenterol, 2006).",
-                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP — Refluks Gastroesofageal (Kompetensi 4A).",
+                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP, Refluks Gastroesofageal (Kompetensi 4A).",
             ),
             keywords = "asam lambung heartburn dada panas miring kiri bantal wedge regurgitasi pahit mulut serangan jantung",
         ),
@@ -169,14 +169,14 @@ object DigestiveEducationCatalog {
                 "Konsumsi berlebihan makanan berlemak tinggi, gorengan, makanan sangat pedas/asam, kafein pekat, alkohol, serta kebiasaan merokok.",
             ),
             extraDo = listOf(
-                "Makan secara teratur pada jam yang konsisten dalam porsi kecil hingga sedang (5–6 kali sehari) agar lambung tidak kosong terlalu lama dan tidak terlalu penuh.",
+                "Makan secara teratur pada jam yang konsisten dalam porsi kecil hingga sedang (5-6 kali sehari) agar lambung tidak kosong terlalu lama dan tidak terlalu penuh.",
                 "Pilih makanan lembut, rendah lemak, dan mudah dicerna (nasi tim, bubur, oatmeal, pisang matang, tahu/tempe kukus, ikan/ayam tanpa kulit yang direbus/dikukus).",
-                "Kelola stres dan kelelahan secara aktif: tidur cukup 7–8 jam, berjalan santai, atau latihan relaksasi pernapasan — stres terbukti memperberat nyeri ulu hati.",
+                "Kelola stres dan kelelahan secara aktif: tidur cukup 7-8 jam, berjalan santai, atau latihan relaksasi pernapasan, stres terbukti memperberat nyeri ulu hati.",
                 "Jaga kebersihan tangan (cuci tangan pakai sabun sebelum makan) dan kebersihan makanan/air untuk menurunkan risiko paparan H. pylori.",
                 "Catat pemicu pribadi (makanan, jam makan, tingkat stres) untuk membantu mengenali pola kambuh dan mempermudah evaluasi bila perlu ke dokter.",
             ),
             extraAvoid = listOf(
-                "Jangan mengonsumsi obat antinyeri golongan NSAID atau jamu pegal linu tanpa anjuran dokter — bila membutuhkan pereda nyeri, konsultasikan pilihan yang aman untuk lambung kepada dokter atau apoteker.",
+                "Jangan mengonsumsi obat antinyeri golongan NSAID atau jamu pegal linu tanpa anjuran dokter, bila membutuhkan pereda nyeri, konsultasikan pilihan yang aman untuk lambung kepada dokter atau apoteker.",
                 "Hindari makan porsi besar tinggi lemak (gorengan, santan kental, daging berlemak) karena memperlambat pengosongan lambung dan memicu begah.",
                 "Batasi kopi pekat (terutama saat perut kosong), minuman berenergi, minuman bersoda, alkohol, serta makanan terlalu pedas dan asam.",
                 "Berhenti merokok karena nikotin memperlambat penyembuhan dinding lambung dan meningkatkan risiko tukak.",
@@ -184,7 +184,7 @@ object DigestiveEducationCatalog {
             ),
             doctorVisitSigns = listOf(
                 "Keluhan berlangsung ≥ 14 hari atau berulang terus-menerus meski pola makan sudah diperbaiki.",
-                "Keluhan dispepsia/maag baru muncul pertama kali pada usia ≥ 50–60 tahun.",
+                "Keluhan dispepsia/maag baru muncul pertama kali pada usia ≥ 50-60 tahun.",
                 "Sedang rutin mengonsumsi obat antinyeri NSAID atau pengencer darah.",
                 "Disertai tanda waspada: sulit menelan, berat badan turun tanpa sebab jelas, muntah berulang, pucat/lemas ekstrem (curiga anemia), atau nyeri ulu hati menjalar tembus ke punggung.",
                 "Memerlukan pemeriksaan non-invasif H. pylori atau evaluasi medis lanjutan oleh dokter.",
@@ -213,16 +213,16 @@ object DigestiveEducationCatalog {
                 "Moayyedi P, et al. ACG and CAG Clinical Guideline: Management of Dyspepsia (Am J Gastroenterol, 2017).",
                 "NICE Clinical Guideline CG184: Dyspepsia and gastro-oesophageal reflux disease in adults.",
                 "Stanghellini V, et al. Rome IV Criteria: Gastroduodenal Disorders (Gastroenterology, 2016).",
-                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP — Gastritis & Dispepsia (Kompetensi 4A).",
+                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP, Gastritis & Dispepsia (Kompetensi 4A).",
             ),
             keywords = "maag lambung ulu hati perih mual begah cepat kenyang dispepsia h pylori nsaid antinyeri stres",
         ),
 
         "P03" to DiseaseEnrichment(
-            overview = "Diare akut menurut WHO adalah buang air besar (BAB) dengan tinja cair atau lembek berair (Skala Bristol tipe 6–7) sebanyak 3 kali atau lebih dalam 24 jam dan berlangsung kurang dari 14 hari. Sebagian besar diare akut disebabkan oleh infeksi virus atau bakteri dari makanan dan minuman yang terkontaminasi (gastroenteritis akut), serta dapat pula dipicu intoleransi makanan atau efek samping antibiotik.\n\nBahaya utama diare akut bukanlah frekuensi BAB-nya semata, melainkan kehilangan cairan dan garam elektrolit tubuh (dehidrasi) yang dapat terjadi cepat, terutama pada balita, lansia, dan ibu hamil. Karena itu, fokus terpenting penanganan awal adalah penggantian cairan sesegera mungkin dan tetap memberi asupan nutrisi.",
+            overview = "Diare akut menurut WHO adalah buang air besar (BAB) dengan tinja cair atau lembek berair (Skala Bristol tipe 6-7) sebanyak 3 kali atau lebih dalam 24 jam dan berlangsung kurang dari 14 hari. Sebagian besar diare akut disebabkan oleh infeksi virus atau bakteri dari makanan dan minuman yang terkontaminasi (gastroenteritis akut), serta dapat pula dipicu intoleransi makanan atau efek samping antibiotik.\n\nBahaya utama diare akut bukanlah frekuensi BAB-nya semata, melainkan kehilangan cairan dan garam elektrolit tubuh (dehidrasi) yang dapat terjadi cepat, terutama pada balita, lansia, dan ibu hamil. Karena itu, fokus terpenting penanganan awal adalah penggantian cairan sesegera mungkin dan tetap memberi asupan nutrisi.",
             readMinutes = 5,
             typicalSymptoms = listOf(
-                "BAB cair atau lembek berair ≥ 3 kali dalam 24 jam (Bristol tipe 6–7).",
+                "BAB cair atau lembek berair ≥ 3 kali dalam 24 jam (Bristol tipe 6-7).",
                 "Perut terasa kram, mulas, atau melilit yang sering muncul menjelang BAB.",
                 "Dapat disertai mual, muntah, perut kembung, atau nafsu makan menurun.",
                 "Kadang disertai demam ringan hingga tinggi (≥ 37,5 °C atau ≥ 38,5 °C bila infeksi bakteri/radang).",
@@ -238,20 +238,20 @@ object DigestiveEducationCatalog {
             extraDo = listOf(
                 "Mulai penggantian cairan SEGERA sejak BAB cair pertama: minum larutan rehidrasi oral (Oralit sesuai takaran pada kemasan), air matang, atau kuah sup bening setiap selesai BAB cair.",
                 "Minum sedikit demi sedikit tetapi sering (misalnya tiap beberapa menit dengan sendok atau tegukan kecil) bila disertai mual agar tidak memicu muntah.",
-                "Lanjutkan makan lebih awal (early refeeding, dalam 4–6 jam setelah rehidrasi berjalan): pilih makanan lunak mudah cerna seperti bubur, nasi tim, pisang, roti panggang, kentang rebus, atau sup ayam rendah lemak — JANGAN memuasakan tubuh!",
+                "Lanjutkan makan lebih awal (early refeeding, dalam 4-6 jam setelah rehidrasi berjalan): pilih makanan lunak mudah cerna seperti bubur, nasi tim, pisang, roti panggang, kentang rebus, atau sup ayam rendah lemak, JANGAN memuasakan tubuh!",
                 "Pada bayi/balita yang masih menyusu: TERUSKAN pemberian ASI sesering yang diinginkan anak sepanjang episode diare.",
                 "Cuci tangan menggunakan sabun dan air mengalir minimal 20 detik setiap selesai dari toilet, mengganti popok, dan sebelum menyiapkan/menyantap makanan untuk mencegah penularan ke anggota keluarga.",
-                "Pantau frekuensi dan warna buang air kecil setiap 4–6 jam sebagai indikator sederhana kecukupan cairan tubuh.",
+                "Pantau frekuensi dan warna buang air kecil setiap 4-6 jam sebagai indikator sederhana kecukupan cairan tubuh.",
             ),
             extraAvoid = listOf(
-                "Jangan meminum antibiotik sisa atau membeli antibiotik sendiri tanpa pemeriksaan dokter — mayoritas diare akut disebabkan virus sehingga antibiotik tidak berguna dan justru merusak flora usus.",
+                "Jangan meminum antibiotik sisa atau membeli antibiotik sendiri tanpa pemeriksaan dokter, mayoritas diare akut disebabkan virus sehingga antibiotik tidak berguna dan justru merusak flora usus.",
                 "Jangan mengonsumsi obat penghenti diare sembarangan bila diare disertai demam tinggi atau darah/lendir pada tinja, karena menahan keluarnya kuman/toksin dapat memperburuk infeksi usus.",
                 "Hindari minuman sangat manis (jus kemasan, soda, teh manis pekat, minuman energi) karena kadar gula tinggi menarik air ke dalam usus dan memperparah diare (diare osmotik).",
                 "Hindari sementara susu tinggi laktosa, makanan berminyak/gorengan, pedas, serta minuman berkafein atau beralkohol hingga BAB kembali normal.",
                 "Jangan menunda ke fasilitas kesehatan bila diare dialami balita, lansia ≥ 60 tahun, ibu hamil, atau penderita penyakit kronis.",
             ),
             doctorVisitSigns = listOf(
-                "Diare berlangsung ≥ 3 hari (≥ 48–72 jam) tanpa tanda perbaikan.",
+                "Diare berlangsung ≥ 3 hari (≥ 48-72 jam) tanpa tanda perbaikan.",
                 "Disertai demam (≥ 37,5 °C, terutama demam tinggi ≥ 38,5 °C).",
                 "Muncul setelah konsumsi antibiotik dalam 3 bulan terakhir (waspada infeksi C. difficile).",
                 "Orang lain yang menyantap makanan yang sama juga ikut mengalami diare/mual.",
@@ -270,7 +270,7 @@ object DigestiveEducationCatalog {
                 ),
                 MythFact(
                     myth = "Semua diare harus langsung diobati dengan antibiotik agar cepat sembuh.",
-                    fact = "Sebagian besar diare akut disebabkan oleh virus yang akan sembuh sendiri dengan cairan dan nutrisi dalam 2–3 hari. Antibiotik tidak membunuh virus, memicu resistensi, dan malah bisa menyebabkan diare C. difficile.",
+                    fact = "Sebagian besar diare akut disebabkan oleh virus yang akan sembuh sendiri dengan cairan dan nutrisi dalam 2-3 hari. Antibiotik tidak membunuh virus, memicu resistensi, dan malah bisa menyebabkan diare C. difficile.",
                 ),
                 MythFact(
                     myth = "Minuman bersoda atau jus buah manis cocok menggantikan cairan saat diare.",
@@ -281,17 +281,17 @@ object DigestiveEducationCatalog {
                 "Riddle MS, et al. ACG Clinical Guideline: Diagnosis, Treatment, and Prevention of Acute Diarrheal Infections in Adults (Am J Gastroenterol, 2016).",
                 "World Gastroenterology Organisation (WGO) Global Guidelines: Acute Diarrhea in Adults and Children.",
                 "WHO Guidelines: Treatment of Diarrhoea & Five Keys to Safer Food Manual.",
-                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP — Gastroenteritis Akut (Kompetensi 4A).",
+                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP, Gastroenteritis Akut (Kompetensi 4A).",
             ),
             keywords = "diare mencret bab cair oralit dehidrasi keracunan makanan antibiotik c difficile asi balita kram mulas",
         ),
 
         "P04" to DiseaseEnrichment(
-            overview = "Konstipasi (sembelit) adalah gangguan buang air besar yang ditandai oleh frekuensi BAB jarang (< 3 kali seminggu), tinja berbentuk keras/berbutir kering (Skala Bristol tipe 1–2), keharusan mengejan kuat, atau rasa BAB tidak tuntas. Konstipasi bukan hanya soal 'berapa hari tidak BAB', melainkan juga konsistensi tinja dan kenyamanan saat mengeluarkannya.\n\nMenurut kriteria Rome IV dan pedoman gabungan AGA/ACG, pondasi utama penanganan konstipasi ringan adalah kombinasi 4 pilar non-farmakologis: peningkatan serat secara bertahap, kecukupan cairan, optimalisasi postur BAB dan refleks alami usus, serta aktivitas fisik teratur.",
+            overview = "Konstipasi (sembelit) adalah gangguan buang air besar yang ditandai oleh frekuensi BAB jarang (< 3 kali seminggu), tinja berbentuk keras/berbutir kering (Skala Bristol tipe 1-2), keharusan mengejan kuat, atau rasa BAB tidak tuntas. Konstipasi bukan hanya soal 'berapa hari tidak BAB', melainkan juga konsistensi tinja dan kenyamanan saat mengeluarkannya.\n\nMenurut kriteria Rome IV dan pedoman gabungan AGA/ACG, pondasi utama penanganan konstipasi ringan adalah kombinasi 4 pilar non-farmakologis: peningkatan serat secara bertahap, kecukupan cairan, optimalisasi postur BAB dan refleks alami usus, serta aktivitas fisik teratur.",
             readMinutes = 4,
             typicalSymptoms = listOf(
                 "Frekuensi buang air besar kurang dari 3 kali dalam seminggu.",
-                "Tinja keras, kering, berbentuk bulat-bulat seperti kacang atau menggumpal (Skala Bristol tipe 1–2).",
+                "Tinja keras, kering, berbentuk bulat-bulat seperti kacang atau menggumpal (Skala Bristol tipe 1-2).",
                 "Harus mengejan kuat atau berlama-lama di toilet saat BAB.",
                 "Rasa masih ada sisa tinja yang mengganjal atau BAB terasa tidak tuntas setelah selesai.",
                 "Perut terasa penuh, begah, kembung, atau tidak nyaman di perut bagian bawah.",
@@ -304,17 +304,17 @@ object DigestiveEducationCatalog {
                 "Efek samping obat atau suplemen tertentu: suplemen zat besi, suplemen kalsium, antasida berbahan aluminium, beberapa obat antinyeri, obat antihipertensi tertentu, atau antidepresan.",
             ),
             extraDo = listOf(
-                "Tingkatkan asupan serat secara BERTAHAP menuju target 20–30 gram/hari selama beberapa minggu (jangan langsung mendadak agar tidak kembung): padukan serat larut pelunak tinja (oatmeal, chia, apel/pir dengan kulit, pepaya, alpukat, kacang-kacangan) dan serat tak larut penambah volume (sayuran hijau, beras merah, roti gandum utuh).",
-                "WAJIB imbangi peningkatan serat dengan minum air putih minimal 1,5–2 liter per hari (kecuali ada pembatasan cairan dari dokter untuk kondisi jantung/ginjal) — serat tanpa cukup air justru membuat tinja makin keras.",
+                "Tingkatkan asupan serat secara BERTAHAP menuju target 20-30 gram/hari selama beberapa minggu (jangan langsung mendadak agar tidak kembung): padukan serat larut pelunak tinja (oatmeal, chia, apel/pir dengan kulit, pepaya, alpukat, kacang-kacangan) dan serat tak larut penambah volume (sayuran hijau, beras merah, roti gandum utuh).",
+                "WAJIB imbangi peningkatan serat dengan minum air putih minimal 1,5-2 liter per hari (kecuali ada pembatasan cairan dari dokter untuk kondisi jantung/ginjal), serat tanpa cukup air justru membuat tinja makin keras.",
                 "Perbaiki biomekanik postur BAB: gunakan posisi jongkok atau letakkan bangku kecil penyangga kaki di depan kloset duduk agar lutut lebih tinggi dari pinggul (sudut fleksi ~35°). Posisi ini melemaskan otot puborectalis dan meluruskan jalur pembuangan sehingga tidak perlu mengejan keras.",
-                "Manfaatkan Refleks Gastrokolik alami: biasakan duduk santai di toilet selama 5–10 menit sekitar 15–30 menit setelah sarapan pagi (atau setelah minum air hangat), saat usus besar berkontraksi paling aktif.",
-                "Aktif bergerak minimal 20–30 menit per hari (jalan cepat, peregangan, bersepeda ringan) untuk merangsang gerak peristaltik usus.",
-                "Bila sembelit muncul setelah mulai suplemen/obat baru (zat besi, kalsium, antasida), diskusikan penyesuaiannya dengan dokter atau apoteker — jangan menghentikan obat rutin secara sepihak.",
+                "Manfaatkan Refleks Gastrokolik alami: biasakan duduk santai di toilet selama 5-10 menit sekitar 15-30 menit setelah sarapan pagi (atau setelah minum air hangat), saat usus besar berkontraksi paling aktif.",
+                "Aktif bergerak minimal 20-30 menit per hari (jalan cepat, peregangan, bersepeda ringan) untuk merangsang gerak peristaltik usus.",
+                "Bila sembelit muncul setelah mulai suplemen/obat baru (zat besi, kalsium, antasida), diskusikan penyesuaiannya dengan dokter atau apoteker, jangan menghentikan obat rutin secara sepihak.",
             ),
             extraAvoid = listOf(
                 "Jangan menunda atau menahan keinginan BAB ketika sinyal sudah muncul.",
                 "Jangan mengejan terlalu keras atau duduk terlalu lama (> 10 menit sambil bermain ponsel di toilet), karena dapat memicu wasir (hemoroid) dan luka robek anus (fisura ani).",
-                "Hindari pemakaian obat pencahar stimulan secara rutin tanpa pengawasan dokter — penggunaan jangka panjang dapat membuat usus bergantung pada rangsangan obat.",
+                "Hindari pemakaian obat pencahar stimulan secara rutin tanpa pengawasan dokter, penggunaan jangka panjang dapat membuat usus bergantung pada rangsangan obat.",
                 "Kurangi pola makan tinggi makanan ultra-olahan (fast food, gorengan, camilan rendah serat).",
                 "Jangan langsung menaikkan serat dari rendah ke 30 gram dalam sehari tanpa penyesuaian cairan karena bisa menyebabkan kembung dan kram hebat.",
             ),
@@ -326,13 +326,13 @@ object DigestiveEducationCatalog {
                 "Terjadi pada anak kecil, lansia ≥ 60 tahun, atau ibu hamil dengan keluhan mengganggu.",
             ),
             emergencySigns = listOf(
-                "Sembelit disertai nyeri perut yang sangat hebat, perut tampak membesar/kaku seperti papan, muntah berulang, dan sama sekali tidak bisa buang angin (kentut) — curiga sumbatan usus (ileus/obstruksi), SEGERA ke IGD.",
+                "Sembelit disertai nyeri perut yang sangat hebat, perut tampak membesar/kaku seperti papan, muntah berulang, dan sama sekali tidak bisa buang angin (kentut), curiga sumbatan usus (ileus/obstruksi), SEGERA ke IGD.",
                 "BAB disertai darah merah segar yang banyak atau tinja berwarna hitam pekat seperti aspal.",
             ),
             mythsVsFacts = listOf(
                 MythFact(
                     myth = "Orang sehat wajib BAB setiap hari; kalau tidak BAB 1 hari berarti sudah sembelit.",
-                    fact = "Frekuensi BAB normal bervariasi luas antara 3 kali sehari hingga 3 kali seminggu, selama tinja lunak (Bristol tipe 3–5) dan keluar tanpa mengejan keras.",
+                    fact = "Frekuensi BAB normal bervariasi luas antara 3 kali sehari hingga 3 kali seminggu, selama tinja lunak (Bristol tipe 3-5) dan keluar tanpa mengejan keras.",
                 ),
                 MythFact(
                     myth = "Makin banyak makan serat sekaligus, sembelit pasti langsung sembuh dalam sehari.",
@@ -347,19 +347,19 @@ object DigestiveEducationCatalog {
                 "Chang L, et al. AGA-ACG Clinical Practice Guideline: Pharmacological & Lifestyle Management of Chronic Idiopathic Constipation (Gastroenterology / Am J Gastroenterol, 2023).",
                 "Mearin F, et al. Rome IV Criteria: Bowel Disorders (Gastroenterology, 2016).",
                 "World Gastroenterology Organisation (WGO) Global Guidelines: Constipation.",
-                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP — Konstipasi (Kompetensi 4A).",
+                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP, Konstipasi (Kompetensi 4A).",
             ),
             keywords = "sembelit susah bab keras mengejan serat air jongkok gastrokolik bristol pencahar wasir",
         ),
 
         "P05" to DiseaseEnrichment(
-            overview = "Apendisitis akut adalah peradangan mendadak pada usus buntu (apendiks) — kantong kecil berbentuk jari yang menempel di pangkal usus besar sisi kanan bawah perut. Kondisi ini biasanya terjadi akibat tersumbatnya rongga usus buntu oleh gumpalan feses keras (fekolit) atau pembengkakan jaringan limfoid setelah infeksi, sehingga memicu pembengkakan, penurunan aliran darah, dan pertumbuhan bakteri cepat.\n\nApendisitis akut adalah KEGAWATDARURATAN BEDAH (Kompetensi 3B di PPK FKTP: wajib segera dirujuk ke IGD rumah sakit). Tanpa penanganan medis segera, usus buntu yang meradang dapat pecah (perforasi) dalam 48–72 jam dan menyebarkan infeksi ke seluruh rongga perut (peritonitis) yang mengancam jiwa. TIDAK ADA perawatan mandiri di rumah untuk kecurigaan apendisitis.",
+            overview = "Apendisitis akut adalah peradangan mendadak pada usus buntu (apendiks), kantong kecil berbentuk jari yang menempel di pangkal usus besar sisi kanan bawah perut. Kondisi ini biasanya terjadi akibat tersumbatnya rongga usus buntu oleh gumpalan feses keras (fekolit) atau pembengkakan jaringan limfoid setelah infeksi, sehingga memicu pembengkakan, penurunan aliran darah, dan pertumbuhan bakteri cepat.\n\nApendisitis akut adalah KEGAWATDARURATAN BEDAH (Kompetensi 3B di PPK FKTP: wajib segera dirujuk ke IGD rumah sakit). Tanpa penanganan medis segera, usus buntu yang meradang dapat pecah (perforasi) dalam 48-72 jam dan menyebarkan infeksi ke seluruh rongga perut (peritonitis) yang mengancam jiwa. TIDAK ADA perawatan mandiri di rumah untuk kecurigaan apendisitis.",
             readMinutes = 4,
             typicalSymptoms = listOf(
-                "Pola nyeri klasik (fase awal/viseral): nyeri tumpul atau tidak nyaman bermula di sekitar pusar atau ulu hati selama beberapa jam (12–24 jam pertama).",
+                "Pola nyeri klasik (fase awal/viseral): nyeri tumpul atau tidak nyaman bermula di sekitar pusar atau ulu hati selama beberapa jam (12-24 jam pertama).",
                 "Migrasi nyeri (fase somatik): nyeri kemudian berpindah dan menetap tajam di perut kanan bawah (titik McBurney, antara pusar dan tulang pinggul kanan).",
                 "Nyeri kanan bawah bertambah tajam saat berjalan, melompat, batuk, tertawa, terkena guncangan kendaraan, atau saat area tersebut ditekan.",
-                "Hilangnya nafsu makan (anoreksia — salah satu tanda dini yang sangat sering muncul), diikuti mual dan kadang muntah setelah nyeri dimulai.",
+                "Hilangnya nafsu makan (anoreksia, salah satu tanda dini yang sangat sering muncul), diikuti mual dan kadang muntah setelah nyeri dimulai.",
                 "Demam ringan hingga sedang (≥ 37,5 °C) yang dapat meningkat bila peradangan memberat.",
                 "WASPADA GEJALA ATIPIKAL: pada ibu hamil nyeri bisa terasa lebih tinggi di sisi kanan atas/pinggang karena rahim mendorong usus buntu; pada anak kecil atau lansia nyeri sering samar dan bisa disertai diare atau sulit melokalisasi nyeri.",
             ),
@@ -379,13 +379,13 @@ object DigestiveEducationCatalog {
                 "JANGAN minum obat pencahar atau melakukan enema: merangsang gerakan usus meningkatkan tekanan di dalam usus buntu yang bengkak dan mempercepat risiko PECAH (perforasi).",
                 "JANGAN minum obat pereda nyeri kuat atau antinyeri sebelum diperiksa dokter IGD: dapat menyamarkan rasa nyeri dan ketegangan perut (masking symptoms) sehingga mengaburkan penilaian dokter.",
                 "JANGAN mengompres perut dengan air panas/bantal pemanas dan JANGAN memijat atau mengurut perut: panas meningkatkan aliran darah lokal dan pijatan mekanis dapat memicu pecahnya usus buntu.",
-                "JANGAN menunda berangkat ke IGD hanya karena nyeri sempat mereda sebentar — pada beberapa kasus, nyeri yang mendadak terasa berkurang sejenak diikuti demam tinggi justru bisa menandakan usus buntu baru saja pecah!",
+                "JANGAN menunda berangkat ke IGD hanya karena nyeri sempat mereda sebentar, pada beberapa kasus, nyeri yang mendadak terasa berkurang sejenak diikuti demam tinggi justru bisa menandakan usus buntu baru saja pecah!",
             ),
             doctorVisitSigns = listOf(
-                "Setiap kecurigaan apendisitis akut TIDAK menunggu jadwal poliklinik biasa — langsung evaluasi di IGD rumah sakit.",
+                "Setiap kecurigaan apendisitis akut TIDAK menunggu jadwal poliklinik biasa, langsung evaluasi di IGD rumah sakit.",
             ),
             emergencySigns = listOf(
-                "Nyeri berpindah dari sekitar pusar/ulu hati ke perut kanan bawah dan bertambah tajam saat bergerak, batuk, atau ditekan — SEGERA ke IGD / 119.",
+                "Nyeri berpindah dari sekitar pusar/ulu hati ke perut kanan bawah dan bertambah tajam saat bergerak, batuk, atau ditekan, SEGERA ke IGD / 119.",
                 "Nyeri perut kanan bawah disertai demam, mual/muntah, atau tidak nafsu makan.",
                 "Perut teraba kaku/keras seperti papan, nyeri menyebar ke seluruh perut, demam tinggi, atau penderita tampak sangat lemas/pucat (tanda bahaya perforasi/peritonitis).",
                 "Pada perempuan usia reproduktif: nyeri perut bawah hebat disertai telat haid atau perdarahan jalan lahir (perlu segera disingkirkan kehamilan ektopik di IGD).",
@@ -407,8 +407,8 @@ object DigestiveEducationCatalog {
             references = listOf(
                 "Di Saverio S, et al. WSES Jerusalem Guidelines for Diagnosis and Treatment of Acute Appendicitis (World J Emerg Surg, 2020).",
                 "Alvarado A. A practical score for the early diagnosis of acute appendicitis (Ann Emerg Med, 1986).",
-                "NHS & Mayo Clinic Patient Guide: Acute Appendicitis — Symptoms, Causes, and Emergency Care.",
-                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP — Apendisitis Akut (Kompetensi 3B — Wajib Rujuk IGD).",
+                "NHS & Mayo Clinic Patient Guide: Acute Appendicitis, Symptoms, Causes, and Emergency Care.",
+                "Kemenkes RI: Panduan Praktik Klinis (PPK) Dokter di FKTP, Apendisitis Akut (Kompetensi 3B, Wajib Rujuk IGD).",
             ),
             keywords = "usus buntu apendisitis kanan bawah mcburney alvarado biji cabai pijat kompres panas puasa operasi igd peritonitis",
         ),
@@ -432,7 +432,7 @@ object DigestiveEducationCatalog {
                     heading = "1. Perdarahan Saluran Cerna Atas & Bawah (G17 & G18)",
                     summary = "Kehilangan darah dari saluran cerna dapat menurunkan tekanan darah dengan cepat.",
                     points = listOf(
-                        "Muntah darah merah segar atau muntahan hitam kecokelatan seperti ampas kopi (hematemesis) — menandakan perdarahan dari kerongkongan atau lambung.",
+                        "Muntah darah merah segar atau muntahan hitam kecokelatan seperti ampas kopi (hematemesis), menandakan perdarahan dari kerongkongan atau lambung.",
                         "BAB berdarah merah segar dalam jumlah banyak (hematokezia) atau tinja hitam pekat, lengket, berbau khas seperti aspal (melena).",
                         "Tindakan sambil menuju IGD: baringkan penderita miring bila mual/muntah agar tidak tersedak, jangan beri makan/minum, dan segera hubungi 119.",
                     ),
@@ -443,7 +443,7 @@ object DigestiveEducationCatalog {
                     points = listOf(
                         "Sangat lemas, mengantuk berlebihan, bingung, atau pusing seperti mau pingsan saat berdiri.",
                         "Sama sekali tidak mampu minum karena muntah terus-menerus.",
-                        "Tidak buang air kecil lebih dari 8 jam (atau popok kering > 6–8 jam pada bayi/balita), mata cekung, cubitan kulit kembali sangat lambat (≥ 2 detik).",
+                        "Tidak buang air kecil lebih dari 8 jam (atau popok kering > 6-8 jam pada bayi/balita), mata cekung, cubitan kulit kembali sangat lambat (≥ 2 detik).",
                     ),
                 ),
                 EducationSection(
@@ -459,14 +459,14 @@ object DigestiveEducationCatalog {
                     heading = "4. Nyeri Dada Curiga Jantung (G21)",
                     summary = "Serangan jantung bagian bawah (inferior MI) sering disalahartikan sebagai sakit maag/GERD.",
                     points = listOf(
-                        "Nyeri dada berat seperti ditekan, diremas, atau ditindih beban berat — terutama yang menjalar ke lengan kiri, bahu, leher, rahang, atau punggung.",
+                        "Nyeri dada berat seperti ditekan, diremas, atau ditindih beban berat, terutama yang menjalar ke lengan kiri, bahu, leher, rahang, atau punggung.",
                         "Disertai sesak napas, keringat dingin membasahi tubuh, mual mendadak, atau pusing mau pingsan.",
                         "Jangan mengemudi sendiri ke rumah sakit; segera hubungi 119 atau minta orang lain mengantar ke IGD.",
                     ),
                 ),
                 EducationSection(
                     heading = "5. Kegawatan Obstetri / Kehamilan Ektopik (G22)",
-                    summary = "Khusus perempuan usia reproduktif (12–50 tahun).",
+                    summary = "Khusus perempuan usia reproduktif (12-50 tahun).",
                     points = listOf(
                         "Nyeri perut bagian bawah yang hebat atau tajam satu sisi disertai telat haid, kemungkinan hamil, atau perdarahan dari jalan lahir.",
                         "Kehamilan di luar kandungan (ektopik) yang pecah dapat menyebabkan perdarahan dalam rongga perut yang mengancam jiwa dan butuh penanganan IGD segera.",
@@ -477,7 +477,7 @@ object DigestiveEducationCatalog {
                     summary = "Reaksi alergi sistemik yang berkembang dalam hitungan menit setelah paparan makanan atau obat.",
                     points = listOf(
                         "Gejala perut (kram hebat, muntah mendadak) setelah makan/minum/minum obat yang disertai salah satu tanda berikut: bengkak bibir/lidah/kelopak mata, biduran/gatal luas, sesak napas atau napas berbunyi mengi, suara serak, atau pusing seperti mau pingsan.",
-                        "Segera hentikan paparan makanan/obat tersebut, baringkan dengan kaki sedikit ditinggikan (kecuali bila sesak — posisikan setengah duduk), ikuti rencana tindakan alergi dokter bila ada, dan SEGERA hubungi 119.",
+                        "Segera hentikan paparan makanan/obat tersebut, baringkan dengan kaki sedikit ditinggikan (kecuali bila sesak, posisikan setengah duduk), ikuti rencana tindakan alergi dokter bila ada, dan SEGERA hubungi 119.",
                     ),
                 ),
             ),
@@ -504,7 +504,7 @@ object DigestiveEducationCatalog {
                     points = listOf(
                         "GERD: sensasi panas/terbakar di belakang tulang dada yang terasa NAIK ke arah tenggorokan atau mulut.",
                         "Gastritis / Maag: nyeri, perih, atau begah yang MENETAP di ulu hati (perut atas tengah, tepat di bawah tulang dada).",
-                        "Apendisitis Akut (Usus Buntu): awalnya samar di sekitar pusar atau ulu hati, lalu dalam 12–24 jam BERPINDAH dan MENETAP tajam di perut KANAN BAWAH.",
+                        "Apendisitis Akut (Usus Buntu): awalnya samar di sekitar pusar atau ulu hati, lalu dalam 12-24 jam BERPINDAH dan MENETAP tajam di perut KANAN BAWAH.",
                     ),
                 ),
                 EducationSection(
@@ -527,7 +527,7 @@ object DigestiveEducationCatalog {
                     heading = "4. Tingkat Urgensi Penanganan",
                     points = listOf(
                         "GERD & Gastritis ringan (< 14 hari tanpa tanda bahaya/NSAID/kelompok rentan): Rawat Mandiri (T3) dan pantau; bila ≥ 14 hari atau berisiko → Konsultasi Dokter (T2).",
-                        "Apendisitis Akut: SELALU GAWAT DARURAT (T1) — wajib segera ke IGD rumah sakit, tanpa perawatan mandiri di rumah!",
+                        "Apendisitis Akut: SELALU GAWAT DARURAT (T1), wajib segera ke IGD rumah sakit, tanpa perawatan mandiri di rumah!",
                     ),
                 ),
             ),
@@ -549,8 +549,8 @@ object DigestiveEducationCatalog {
             category = EducationCategory.PRACTICAL,
             badgeLabel = "Panduan Feses",
             isDangerBadge = false,
-            title = "Panduan Lengkap Skala Tinja Bristol (1–7) & Arti Warna Feses",
-            shortDescription = "Memahami arti bentuk tinja tipe 1–7 serta perubahan warna feses (hitam aspal, merah segar, pucat seperti dempul) untuk deteksi dini masalah pencernaan.",
+            title = "Panduan Lengkap Skala Tinja Bristol (1-7) & Arti Warna Feses",
+            shortDescription = "Memahami arti bentuk tinja tipe 1-7 serta perubahan warna feses (hitam aspal, merah segar, pucat seperti dempul) untuk deteksi dini masalah pencernaan.",
             overview = "Bentuk dan warna tinja adalah cerminan langsung kecepatan gerak usus (transit kolon) dan kesehatan saluran cerna. Skala Tinja Bristol (Bristol Stool Form Scale) dipakai secara internasional oleh dokter dan panduan Rome IV untuk membedakan sembelit, BAB normal, dan diare secara objektif.",
             readMinutes = 4,
             kbVersion = 1,
@@ -558,13 +558,13 @@ object DigestiveEducationCatalog {
                 EducationSection(
                     heading = "1. Skala Tinja Bristol (Tipe 1 sampai 7)",
                     points = listOf(
-                        "Tipe 1 — Butiran keras terpisah seperti kacang (sulit keluar): Sembelit berat. Tinja terlalu lama berada di usus besar sehingga airnya terserap habis.",
-                        "Tipe 2 — Berbentuk sosis tetapi menggumpal & berbenjol keras: Sembelit ringan–sedang. Perlu evaluasi serat, cairan, dan postur BAB.",
-                        "Tipe 3 — Seperti sosis dengan retakan di permukaan: Normal & sehat.",
-                        "Tipe 4 — Halus, lunak, seperti sosis atau ular: Kondisi paling ideal! Menandakan kecukupan serat, air, dan gerak usus seimbang.",
-                        "Tipe 5 — Potongan lunak bertepi jelas (mudah keluar): Umumnya normal, kadang menandakan asupan serat agak kurang atau transit sedikit cepat.",
-                        "Tipe 6 — Potongan lembut/bubur dengan tepi tidak beraturan: Diare ringan atau gerak usus terlalu cepat.",
-                        "Tipe 7 — Cair sepenuhnya tanpa bagian padat: Diare berat! Usus hampir tidak sempat menyerap air — risiko dehidrasi tinggi.",
+                        "Tipe 1, Butiran keras terpisah seperti kacang (sulit keluar): Sembelit berat. Tinja terlalu lama berada di usus besar sehingga airnya terserap habis.",
+                        "Tipe 2, Berbentuk sosis tetapi menggumpal & berbenjol keras: Sembelit ringan-sedang. Perlu evaluasi serat, cairan, dan postur BAB.",
+                        "Tipe 3, Seperti sosis dengan retakan di permukaan: Normal & sehat.",
+                        "Tipe 4, Halus, lunak, seperti sosis atau ular: Kondisi paling ideal! Menandakan kecukupan serat, air, dan gerak usus seimbang.",
+                        "Tipe 5, Potongan lunak bertepi jelas (mudah keluar): Umumnya normal, kadang menandakan asupan serat agak kurang atau transit sedikit cepat.",
+                        "Tipe 6, Potongan lembut/bubur dengan tepi tidak beraturan: Diare ringan atau gerak usus terlalu cepat.",
+                        "Tipe 7, Cair sepenuhnya tanpa bagian padat: Diare berat! Usus hampir tidak sempat menyerap air, risiko dehidrasi tinggi.",
                     ),
                 ),
                 EducationSection(
@@ -572,9 +572,9 @@ object DigestiveEducationCatalog {
                     summary = "Warna cokelat normal berasal dari empedu yang diolah bakteri usus. Waspadai perubahan warna menetap berikut:",
                     points = listOf(
                         "Cokelat muda hingga cokelat tua: NORMAL dan sehat.",
-                        "Hitam pekat, lengket, dan berbau tajam (Melena): TANDA BAHAYA PERDARAHAN SALURAN CERNA ATAS (lambung/kerongkongan) — segera ke IGD! (Catatan: suplemen zat besi, arang aktif, atau bismut juga bisa menghitamkan feses sementara, tetapi bila tidak mengonsumsinya atau disertai lemas/pusing, wajib segera ke IGD).",
+                        "Hitam pekat, lengket, dan berbau tajam (Melena): TANDA BAHAYA PERDARAHAN SALURAN CERNA ATAS (lambung/kerongkongan), segera ke IGD! (Catatan: suplemen zat besi, arang aktif, atau bismut juga bisa menghitamkan feses sementara, tetapi bila tidak mengonsumsinya atau disertai lemas/pusing, wajib segera ke IGD).",
                         "Merah segar (Hematokezia): Menandakan perdarahan saluran cerna bawah (wasir, luka anus, radang usus, atau polip). Bila darah banyak, menetes terus, atau disertai pusing/lemas → segera ke IGD; bila sedikit dan berulang → segera periksa ke dokter.",
-                        "Pucat, putih, atau abu-abu seperti dempul (Akolik): Menandakan kurangnya cairan empedu yang mencapai usus — perlu segera diperiksa dokter untuk mengevaluasi hati, empedu, atau pankreas.",
+                        "Pucat, putih, atau abu-abu seperti dempul (Akolik): Menandakan kurangnya cairan empedu yang mencapai usus, perlu segera diperiksa dokter untuk mengevaluasi hati, empedu, atau pankreas.",
                         "Hijau: Sering tidak berbahaya (banyak makan sayuran hijau/pewarna makanan, atau gerak usus cepat saat diare sehingga empedu belum berubah cokelat sempurna).",
                     ),
                 ),
@@ -594,31 +594,31 @@ object DigestiveEducationCatalog {
             isDangerBadge = false,
             title = "Panduan Hidrasi & Mengenali Dehidrasi pada Dewasa dan Anak",
             shortDescription = "Cara membedakan dehidrasi ringan vs berat pada dewasa dan anak, teknik rehidrasi oral yang benar saat diare/muntah, serta kesalahan umum yang harus dihindari.",
-            overview = "Saat diare atau muntah, tubuh tidak hanya kehilangan air tetapi juga natrium, kalium, dan bikarbonat yang menjaga fungsi jantung, otot, dan otak. Mengenali tanda dehidrasi sejak dini adalah kunci mencegah syok cairan — terutama pada balita dan lansia yang cadangan cairannya jauh lebih kecil.",
+            overview = "Saat diare atau muntah, tubuh tidak hanya kehilangan air tetapi juga natrium, kalium, dan bikarbonat yang menjaga fungsi jantung, otot, dan otak. Mengenali tanda dehidrasi sejak dini adalah kunci mencegah syok cairan, terutama pada balita dan lansia yang cadangan cairannya jauh lebih kecil.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
                     heading = "1. Tanda Dehidrasi pada Orang Dewasa",
                     points = listOf(
-                        "Ringan–Sedang (segera tingkatkan cairan oral): rasa haus kuat, mulut dan lidah kering, sakit kepala ringan, badan terasa lelah, frekuensi BAK berkurang dan warna urine kuning pekat.",
-                        "Berat (DARURAT — wajib ke IGD untuk cairan infus): bingung/linglung, tidak sanggup berdiri karena pusing hebat/hampir pingsan, denyut nadi cepat dan lemah, tidak BAK > 8 jam, atau tidak mampu menelan cairan sama sekali.",
+                        "Ringan-Sedang (segera tingkatkan cairan oral): rasa haus kuat, mulut dan lidah kering, sakit kepala ringan, badan terasa lelah, frekuensi BAK berkurang dan warna urine kuning pekat.",
+                        "Berat (DARURAT, wajib ke IGD untuk cairan infus): bingung/linglung, tidak sanggup berdiri karena pusing hebat/hampir pingsan, denyut nadi cepat dan lemah, tidak BAK > 8 jam, atau tidak mampu menelan cairan sama sekali.",
                     ),
                 ),
                 EducationSection(
                     heading = "2. Tanda Dehidrasi pada Bayi & Anak (Wajib Waspada Ekstra!)",
                     points = listOf(
-                        "Ringan–Sedang: anak gelisah atau rewel, tampak sangat haus (minum dengan lahap), bibir/mulut kering, mata agak cekung, popok basah lebih sedikit dari biasa, cubitan kulit perut kembali agak lambat (1–2 detik).",
-                        "Berat (DARURAT — SEGERA ke IGD): anak tampak sangat lemas/mengantuk/sulit dibangunkan, menangis tanpa keluar air mata, mata sangat cekung, tidak mau/tidak bisa minum, popok kering > 6–8 jam, tangan/kaki terasa dingin, cubitan kulit kembali sangat lambat (> 2 detik).",
+                        "Ringan-Sedang: anak gelisah atau rewel, tampak sangat haus (minum dengan lahap), bibir/mulut kering, mata agak cekung, popok basah lebih sedikit dari biasa, cubitan kulit perut kembali agak lambat (1-2 detik).",
+                        "Berat (DARURAT, SEGERA ke IGD): anak tampak sangat lemas/mengantuk/sulit dibangunkan, menangis tanpa keluar air mata, mata sangat cekung, tidak mau/tidak bisa minum, popok kering > 6-8 jam, tangan/kaki terasa dingin, cubitan kulit kembali sangat lambat (> 2 detik).",
                     ),
                 ),
                 EducationSection(
                     heading = "3. Teknik Rehidrasi Oral yang Benar (WHO / WGO)",
                     points = listOf(
-                        "Gunakan larutan rehidrasi oral (Oralit) yang dilarutkan dengan air matang bersih PERSIS sesuai petunjuk kemasan — jangan terlalu kental dan jangan terlalu encer.",
-                        "Jika sedang mual atau baru muntah: tunggu 5–10 menit, lalu berikan 1 sendok teh/makan setiap 1–2 menit secara sabar daripada langsung minum segelas penuh yang memicu muntah ulang.",
+                        "Gunakan larutan rehidrasi oral (Oralit) yang dilarutkan dengan air matang bersih PERSIS sesuai petunjuk kemasan, jangan terlalu kental dan jangan terlalu encer.",
+                        "Jika sedang mual atau baru muntah: tunggu 5-10 menit, lalu berikan 1 sendok teh/makan setiap 1-2 menit secara sabar daripada langsung minum segelas penuh yang memicu muntah ulang.",
                         "Alternatif pendamping di rumah: kuah sup bening sedikit asin, air tajin, atau air kelapa muda segar; tetap prioritaskan Oralit bila BAB cair sering.",
-                        "Lanjutkan ASI tanpa jeda pada bayi dan mulai makanan lunak bergizi dalam 4–6 jam.",
+                        "Lanjutkan ASI tanpa jeda pada bayi dan mulai makanan lunak bergizi dalam 4-6 jam.",
                     ),
                 ),
                 EducationSection(
@@ -630,7 +630,7 @@ object DigestiveEducationCatalog {
                 ),
             ),
             references = listOf(
-                "WHO: The Treatment of Diarrhoea — A manual for physicians and other senior health workers.",
+                "WHO: The Treatment of Diarrhoea, A manual for physicians and other senior health workers.",
                 "WGO Global Guidelines: Acute Diarrhea in Adults and Children.",
             ),
             searchKeywords = "dehidrasi oralit cairan air minum balita anak lansia urine muntah infus igd rehidrasi",
@@ -649,7 +649,7 @@ object DigestiveEducationCatalog {
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
-                    heading = "Kunci 1 — Jaga Kebersihan (Keep Clean)",
+                    heading = "Kunci 1, Jaga Kebersihan (Keep Clean)",
                     points = listOf(
                         "Cuci tangan dengan sabun dan air mengalir sebelum menyentuh makanan, sesering mungkin saat memasak, dan wajib setelah dari toilet.",
                         "Cuci dan sanitasi seluruh permukaan meja, pisau, dan talenan yang dipakai menyiapkan bahan pangan.",
@@ -657,7 +657,7 @@ object DigestiveEducationCatalog {
                     ),
                 ),
                 EducationSection(
-                    heading = "Kunci 2 — Pisahkan Makanan Mentah dan Matang (Separate Raw & Cooked)",
+                    heading = "Kunci 2, Pisahkan Makanan Mentah dan Matang (Separate Raw & Cooked)",
                     points = listOf(
                         "Pisahkan daging mentah, unggas, dan makanan laut (seafood) dari makanan siap santap saat berbelanja maupun di dalam kulkas.",
                         "Gunakan pisau dan talenan terpisah untuk bahan mentah dan bahan matang agar tidak terjadi kontaminasi silang bakteri.",
@@ -665,23 +665,23 @@ object DigestiveEducationCatalog {
                     ),
                 ),
                 EducationSection(
-                    heading = "Kunci 3 — Masak Hingga Matang Sempurna (Cook Thoroughly)",
+                    heading = "Kunci 3, Masak Hingga Matang Sempurna (Cook Thoroughly)",
                     points = listOf(
-                        "Masak daging, unggas, telur, dan seafood hingga matang merata (suhu inti ≥ 70 °C — bakteri berbahaya mati cepat pada suhu ini).",
+                        "Masak daging, unggas, telur, dan seafood hingga matang merata (suhu inti ≥ 70 °C, bakteri berbahaya mati cepat pada suhu ini).",
                         "Pastikan sup dan makanan berkuah benar-benar mendidih; pada daging/ayam pastikan cairan daging bening, bukan merah muda.",
                         "Panaskan kembali makanan sisa hingga benar-benar panas mengepul merata sebelum disantap.",
                     ),
                 ),
                 EducationSection(
-                    heading = "Kunci 4 — Simpan Makanan pada Suhu Aman (Keep Food at Safe Temperatures)",
+                    heading = "Kunci 4, Simpan Makanan pada Suhu Aman (Keep Food at Safe Temperatures)",
                     points = listOf(
-                        "Bakteri berkembang biak sangat cepat di 'zona bahaya' suhu 5 °C – 60 °C.",
-                        "JANGAN biarkan makanan matang di suhu ruang lebih dari 2 jam (di cuaca panas tropis Indonesia, idealnya tidak lebih dari 1–2 jam).",
+                        "Bakteri berkembang biak sangat cepat di 'zona bahaya' suhu 5 °C - 60 °C.",
+                        "JANGAN biarkan makanan matang di suhu ruang lebih dari 2 jam (di cuaca panas tropis Indonesia, idealnya tidak lebih dari 1-2 jam).",
                         "Segera simpan makanan mudah basi di lemari es (< 5 °C) dan jangan mencairkan makanan beku di suhu ruang terbuka (cairkan di rak kulkas).",
                     ),
                 ),
                 EducationSection(
-                    heading = "Kunci 5 — Gunakan Air dan Bahan Baku yang Aman",
+                    heading = "Kunci 5, Gunakan Air dan Bahan Baku yang Aman",
                     points = listOf(
                         "Gunakan air bersih matang atau air kemasan terpercaya untuk minum, membuat es batu, dan mencuci buah/sayur siap makan.",
                         "Pilih produk susu/jus yang telah dipasteurisasi, cuci buah dan sayur di bawah air mengalir, serta selalu periksa tanggal kedaluwarsa.",
@@ -717,7 +717,7 @@ object DigestiveEducationCatalog {
                     ),
                 ),
                 EducationSection(
-                    heading = "2. Mengenali Tanda Bahaya Anafilaksis (G23 — Wajib ke IGD!)",
+                    heading = "2. Mengenali Tanda Bahaya Anafilaksis (G23, Wajib ke IGD!)",
                     summary = "Reaksi alergi berat melibatkan ≥ 2 sistem tubuh dan berkembang cepat:",
                     points = listOf(
                         "Kulit/mukosa: biduran menyebar luas, gatal hebat, wajah memerah, atau bengkak pada bibir, lidah, atau kelopak mata.",
@@ -758,7 +758,7 @@ object DigestiveEducationCatalog {
                 EducationSection(
                     heading = "1. Obat Antinyeri NSAID & Risiko Tukak / Perdarahan Lambung",
                     points = listOf(
-                        "NSAID (seperti ibuprofen, asam mefenamat, diklofenak, naproksen, aspirin) bekerja menghambat prostaglandin — zat yang justru melindungi dinding lambung dari asam.",
+                        "NSAID (seperti ibuprofen, asam mefenamat, diklofenak, naproksen, aspirin) bekerja menghambat prostaglandin, zat yang justru melindungi dinding lambung dari asam.",
                         "Pemakaian rutin, dosis tinggi, atau berbarengan dengan alkohol/jamu pegal linu dapat mengikis mukosa lambung secara diam-diam hingga menyebabkan tukak (luka dalam) dan perdarahan lambung (muntah darah / BAB hitam).",
                         "Periksa label obat flu/sakit kepala kombinasi karena sering mengandung NSAID tersembunyi.",
                     ),
@@ -775,7 +775,7 @@ object DigestiveEducationCatalog {
                     heading = "3. Pencahar Stimulan Jangka Panjang & Ketergantungan Usus",
                     points = listOf(
                         "Menggunakan obat pencahar perangsang otot usus terus-menerus tanpa mencari akar penyebab sembelit dapat melemahkan gerak alami usus besar.",
-                        "Bila konstipasi bertahan > 3 minggu atau muncul pada usia ≥ 50 tahun, wajib diperiksa dokter — bukan ditutupi dengan pencahar harian.",
+                        "Bila konstipasi bertahan > 3 minggu atau muncul pada usia ≥ 50 tahun, wajib diperiksa dokter, bukan ditutupi dengan pencahar harian.",
                     ),
                 ),
                 EducationSection(
@@ -819,7 +819,7 @@ object DigestiveEducationCatalog {
                 EducationSection(
                     heading = "2. Tambahan Wajib Bila Menuju IGD",
                     points = listOf(
-                        "Catat JAM TERAKHIR MAKAN DAN MINUM — informasi vital bila dokter perlu tindakan medis atau anestesi segera.",
+                        "Catat JAM TERAKHIR MAKAN DAN MINUM, informasi vital bila dokter perlu tindakan medis atau anestesi segera.",
                         "Bawa identitas diri, kartu jaminan kesehatan/BPJS, dan nomor kontak darurat keluarga.",
                         "Tunjukkan Ringkasan Cepat PDF hasil skrining Screna kepada perawat/dokter triase IGD.",
                     ),
@@ -827,7 +827,7 @@ object DigestiveEducationCatalog {
                 EducationSection(
                     heading = "3. Manfaatkan Fitur Berbagi Aman di Screna",
                     points = listOf(
-                        "Untuk konsultasi dokter (T2): gunakan fitur 'Bagikan ke Dokter' dari halaman hasil atau Riwayat — Anda bebas memilih cakupan data dan masa berlaku akses (1, 3, atau 7 hari), serta bisa mencabut akses kapan saja (UU PDP).",
+                        "Untuk konsultasi dokter (T2): gunakan fitur 'Bagikan ke Dokter' dari halaman hasil atau Riwayat, Anda bebas memilih cakupan data dan masa berlaku akses (1, 3, atau 7 hari), serta bisa mencabut akses kapan saja (UU PDP).",
                         "Saat offline atau di IGD: gunakan tombol 'Unduh PDF' yang bekerja 100% lokal tanpa internet.",
                     ),
                 ),
@@ -855,16 +855,16 @@ object DigestiveEducationCatalog {
                     points = listOf(
                         "Umumnya lebih ramah lambung: nasi tim/bubur, oatmeal, kentang rebus/kukus, pisang matang, pepaya, melon, wortel/labu kukus, tahu/tempe kukus, dada ayam tanpa kulit, ikan kukus/panggang rendah minyak, dan air putih hangat.",
                         "Pemicu tersering yang perlu dibatasi: gorengan & makanan berlemak tinggi (memperlambat pengosongan lambung), santan kental, sambal/pedas berlebih, buah sangat asam (jeruk/tomat pekat), cokelat, daun mint berlebih, kopi pekat, minuman bersoda, dan alkohol.",
-                        "Ingat: pemicu bersifat individual — catat makanan yang benar-benar memicu keluhan Anda daripada memantang seluruh makanan bergizi tanpa alasan.",
+                        "Ingat: pemicu bersifat individual, catat makanan yang benar-benar memicu keluhan Anda daripada memantang seluruh makanan bergizi tanpa alasan.",
                     ),
                 ),
                 EducationSection(
                     heading = "2. Aturan Emas Tidur & Postur Setelah Makan (ACG 2022)",
                     points = listOf(
-                        "Tunggu minimal 2–3 jam setelah makan sebelum berbaring atau tidur agar 'kantong asam' (postprandial acid pocket) sudah turun.",
+                        "Tunggu minimal 2-3 jam setelah makan sebelum berbaring atau tidur agar 'kantong asam' (postprandial acid pocket) sudah turun.",
                         "Tidur miring ke sisi KIRI (left lateral decubitus) untuk mengurangi refluks malam hari; hindari tidur miring kanan bila dada sering panas di malam hari.",
-                        "Tinggikan kepala tempat tidur 15–20 cm dengan ganjal kaki ranjang bagian kepala atau bantal miring (wedge pillow) yang menopang dari punggung atas — jangan hanya menumpuk bantal biasa.",
-                        "Hindari olahraga berat yang menekan perut (sit-up, angkat beban berat) dalam 1–2 jam setelah makan; jalan santai 10–15 menit justru membantu pengosongan lambung.",
+                        "Tinggikan kepala tempat tidur 15-20 cm dengan ganjal kaki ranjang bagian kepala atau bantal miring (wedge pillow) yang menopang dari punggung atas, jangan hanya menumpuk bantal biasa.",
+                        "Hindari olahraga berat yang menekan perut (sit-up, angkat beban berat) dalam 1-2 jam setelah makan; jalan santai 10-15 menit justru membantu pengosongan lambung.",
                     ),
                 ),
                 EducationSection(
@@ -872,8 +872,8 @@ object DigestiveEducationCatalog {
                     summary = "Bagi penderita GERD/dispepsia ringan-terkontrol yang diizinkan dokter berpuasa:",
                     points = listOf(
                         "Jangan pernah melewatkan sahur: pilih karbohidrat kompleks + protein rendah lemak (oatmeal, nasi merah/putih, telur rebus, ikan/ayam kukus, sayur bening) agar kenyang lebih stabil.",
-                        "JANGAN langsung tidur setelah sahur! Tunggu 2–3 jam atau duduk bersandar tegak bila sangat mengantuk.",
-                        "Berbuka secara bertahap (hindari 'balas dendam' makan porsi raksasa): awali dengan air putih suhu ruang dan makanan ringan lembut (2–3 butir kurma atau sup bening), beri jeda shalat, baru santap makan utama porsi sedang.",
+                        "JANGAN langsung tidur setelah sahur! Tunggu 2-3 jam atau duduk bersandar tegak bila sangat mengantuk.",
+                        "Berbuka secara bertahap (hindari 'balas dendam' makan porsi raksasa): awali dengan air putih suhu ruang dan makanan ringan lembut (2-3 butir kurma atau sup bening), beri jeda shalat, baru santap makan utama porsi sedang.",
                         "Cukupi minum secara merata antara waktu berbuka hingga sahur (hindari meneguk 1 liter air sekaligus saat makan karena meregangkan lambung).",
                         "Segera batalkan puasa dan periksa ke dokter/IGD bila muncul nyeri dada hebat, muntah berulang, nyeri ulu hati tak tertahankan, muntah darah, atau BAB hitam.",
                     ),
@@ -892,9 +892,9 @@ object DigestiveEducationCatalog {
             category = EducationCategory.PRACTICAL,
             badgeLabel = "Otak & Pencernaan",
             isDangerBadge = false,
-            title = "Hubungan Stres, Kecemasan, dan Sakit Perut (Gut–Brain Axis) + Latihan Napas Diafragma",
+            title = "Hubungan Stres, Kecemasan, dan Sakit Perut (Gut-Brain Axis) + Latihan Napas Diafragma",
             shortDescription = "Mengapa stres langsung memicu perih ulu hati, mual, begah, atau mulas, dan bagaimana latihan napas diafragma terbukti secara klinis membantu meredakan GERD & dispepsia.",
-            overview = "Saluran cerna memiliki ratusan juta sel saraf yang terhubung langsung ke otak melalui saraf vagus (sumbu otak-usus / gut–brain axis). Saat Anda stres, cemas, atau kurang tidur, sistem saraf simpatis ('fight-or-flight') aktif: aliran darah ke lambung berkurang, gerak usus melambat atau melonjak tidak teratur, dan saraf perut menjadi jauh lebih peka terhadap rasa nyeri maupun asam.",
+            overview = "Saluran cerna memiliki ratusan juta sel saraf yang terhubung langsung ke otak melalui saraf vagus (sumbu otak-usus / gut-brain axis). Saat Anda stres, cemas, atau kurang tidur, sistem saraf simpatis ('fight-or-flight') aktif: aliran darah ke lambung berkurang, gerak usus melambat atau melonjak tidak teratur, dan saraf perut menjadi jauh lebih peka terhadap rasa nyeri maupun asam.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
@@ -908,20 +908,20 @@ object DigestiveEducationCatalog {
                 ),
                 EducationSection(
                     heading = "2. Latihan Napas Diafragma (Terbukti Uji Klinis untuk GERD & Dispepsia!)",
-                    summary = "Berbagai uji acak terkontrol (RCT) menunjukkan latihan napas diafragma 15–20 menit/hari secara rutin memperkuat otot diafragma penjepit sfingter esofagus sekaligus mengaktifkan saraf vagus (mode tenang 'rest-and-digest'):",
+                    summary = "Berbagai uji acak terkontrol (RCT) menunjukkan latihan napas diafragma 15-20 menit/hari secara rutin memperkuat otot diafragma penjepit sfingter esofagus sekaligus mengaktifkan saraf vagus (mode tenang 'rest-and-digest'):",
                     points = listOf(
                         "Duduk tegak santai atau berbaring telentang dengan lutut ditekuk (lakukan saat perut tidak terlalu penuh).",
                         "Letakkan satu tangan di dada atas dan tangan lain di perut tepat di bawah tulang rusuk.",
                         "Tarik napas perlahan lewat hidung selama 4 detik hingga tangan di PERUT mengembang naik (usahakan tangan di dada tetap tenang).",
                         "Hembuskan napas perlahan lewat mulut yang sedikit mengerucut selama 6 detik sambil merasakan perut mengempis lembut.",
-                        "Ulangi 10–15 menit setiap hari (terutama menjelang tidur atau saat keluhan mulai terasa tegang).",
+                        "Ulangi 10-15 menit setiap hari (terutama menjelang tidur atau saat keluhan mulai terasa tegang).",
                     ),
                 ),
                 EducationSection(
                     heading = "3. Kebiasaan Penjaga Sumbu Otak-Usus",
                     points = listOf(
-                        "Tidur cukup 7–8 jam dengan jam tidur konsisten — kurang tidur meningkatkan hormon stres kortisol dan memperberat refluks keesokan harinya.",
-                        "Aktivitas fisik intensitas ringan–sedang (jalan kaki 20–30 menit, yoga ringan, peregangan) menurunkan ketegangan saraf dan melancarkan gerak usus.",
+                        "Tidur cukup 7-8 jam dengan jam tidur konsisten, kurang tidur meningkatkan hormon stres kortisol dan memperberat refluks keesokan harinya.",
+                        "Aktivitas fisik intensitas ringan-sedang (jalan kaki 20-30 menit, yoga ringan, peregangan) menurunkan ketegangan saraf dan melancarkan gerak usus.",
                         "Makan dengan tenang (mindful eating): duduk santai, kunyah perlahan, dan hindari makan sambil bekerja penuh tekanan atau menatap layar penuh emosi.",
                     ),
                 ),
@@ -939,17 +939,17 @@ object DigestiveEducationCatalog {
             category = EducationCategory.NUTRITION,
             badgeLabel = "Panduan Serat",
             isDangerBadge = false,
-            title = "Panduan Lengkap Serat Harian (20–30 g/hari) dengan Bahan Makanan Lokal",
+            title = "Panduan Lengkap Serat Harian (20-30 g/hari) dengan Bahan Makanan Lokal",
             shortDescription = "Perbedaan serat larut vs tak larut, daftar takaran praktis makanan sehari-hari di Indonesia untuk mencapai target serat tanpa kembung, dan aturan wajib air putih.",
-            overview = "Rata-rata asupan serat masyarakat perkotaan hanya 8–12 gram per hari — jauh di bawah rekomendasi klinis AGA/ACG dan Kemenkes RI sebesar 20–30 gram per hari. Memahami jenis serat dan cara menaikkannya secara bertahap adalah cara paling efektif mencegah dan mengatasi sembelit ringan.",
+            overview = "Rata-rata asupan serat masyarakat perkotaan hanya 8-12 gram per hari, jauh di bawah rekomendasi klinis AGA/ACG dan Kemenkes RI sebesar 20-30 gram per hari. Memahami jenis serat dan cara menaikkannya secara bertahap adalah cara paling efektif mencegah dan mengatasi sembelit ringan.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
                     heading = "1. Dua Jenis Serat yang Sama Pentingnya",
                     points = listOf(
-                        "Serat Larut (Soluble Fiber — pelunak tinja): larut dalam air membentuk gel lembut yang menjaga tinja tetap lunak dan mudah keluar. Contoh: oatmeal, biji chia, pepaya, alpukat, apel/pir dengan kulit, pisang, kacang hijau, kacang merah, dan agar-agar/rumput laut.",
-                        "Serat Tak Larut (Insoluble Fiber — penambah volume & pendorong gerak usus): menambah massa tinja sehingga mempercepat perjalanan di usus besar. Contoh: bayam, kangkung, brokoli, buncis, wortel, jagung, beras merah, dan roti gandum utuh.",
+                        "Serat Larut (Soluble Fiber, pelunak tinja): larut dalam air membentuk gel lembut yang menjaga tinja tetap lunak dan mudah keluar. Contoh: oatmeal, biji chia, pepaya, alpukat, apel/pir dengan kulit, pisang, kacang hijau, kacang merah, dan agar-agar/rumput laut.",
+                        "Serat Tak Larut (Insoluble Fiber, penambah volume & pendorong gerak usus): menambah massa tinja sehingga mempercepat perjalanan di usus besar. Contoh: bayam, kangkung, brokoli, buncis, wortel, jagung, beras merah, dan roti gandum utuh.",
                     ),
                 ),
                 EducationSection(
@@ -957,18 +957,18 @@ object DigestiveEducationCatalog {
                     points = listOf(
                         "1 mangkuk oatmeal matang (±40 g kering): ±4 gram serat.",
                         "1 porsi nasi merah (150 g): ±3 gram serat (vs nasi putih hanya ±0,6 gram).",
-                        "1 potong besar pepaya (±150 g) atau 1 buah pir/apel sedang dengan kulit: ±3–4 gram serat.",
-                        "1/2 buah alpukat sedang (±100 g): ±6–7 gram serat!",
-                        "1 mangkuk sayuran matang (bayam, brokoli, kangkung, buncis, capcay): ±3–4 gram serat.",
-                        "1 potong tempe ukuran sedang (±100 g) atau 1 mangkuk bubur kacang hijau tanpa santan pekat: ±5–7 gram serat.",
+                        "1 potong besar pepaya (±150 g) atau 1 buah pir/apel sedang dengan kulit: ±3-4 gram serat.",
+                        "1/2 buah alpukat sedang (±100 g): ±6-7 gram serat!",
+                        "1 mangkuk sayuran matang (bayam, brokoli, kangkung, buncis, capcay): ±3-4 gram serat.",
+                        "1 potong tempe ukuran sedang (±100 g) atau 1 mangkuk bubur kacang hijau tanpa santan pekat: ±5-7 gram serat.",
                     ),
                 ),
                 EducationSection(
                     heading = "3. Tiga Aturan Agar Serat Bekerja Efektif & Tidak Bikin Kembung",
                     points = listOf(
-                        "Naikkan secara BERTAHAP (+3 sampai +5 gram setiap beberapa hari) selama 2–3 minggu agar bakteri baik usus sempat beradaptasi.",
-                        "WAJIB minum air putih minimal 1,5–2 liter per hari (sekitar 8 gelas, kecuali ada batasan cairan medis): serat tanpa air bekerja seperti spons kering yang malah menyumbat usus.",
-                        "Kombinasikan dengan gerak fisik 20–30 menit/hari dan posisi jongkok/bangku penyangga kaki saat BAB.",
+                        "Naikkan secara BERTAHAP (+3 sampai +5 gram setiap beberapa hari) selama 2-3 minggu agar bakteri baik usus sempat beradaptasi.",
+                        "WAJIB minum air putih minimal 1,5-2 liter per hari (sekitar 8 gelas, kecuali ada batasan cairan medis): serat tanpa air bekerja seperti spons kering yang malah menyumbat usus.",
+                        "Kombinasikan dengan gerak fisik 20-30 menit/hari dan posisi jongkok/bangku penyangga kaki saat BAB.",
                     ),
                 ),
             ),
@@ -987,15 +987,15 @@ object DigestiveEducationCatalog {
             isDangerBadge = false,
             title = "Keluhan Pencernaan pada Ibu Hamil: Wajar vs Tanda Bahaya",
             shortDescription = "Mengapa heartburn dan sembelit sangat umum saat hamil, langkah non-obat yang aman, perubahan posisi usus buntu saat hamil, serta tanda bahaya obstetri yang wajib ke IGD.",
-            overview = "Selama kehamilan, hormon progesteron melemaskan otot polos tubuh — termasuk katup kerongkongan dan otot usus — sementara rahim yang membesar mendorong lambung ke atas. Itulah sebabnya heartburn (GERD) dan sembelit sangat sering dialami ibu hamil. Namun ibu hamil juga masuk kelompok rentan (F02) yang membutuhkan kewaspadaan ekstra terhadap dehidrasi dan kegawatan kandungan.",
+            overview = "Selama kehamilan, hormon progesteron melemaskan otot polos tubuh, termasuk katup kerongkongan dan otot usus, sementara rahim yang membesar mendorong lambung ke atas. Itulah sebabnya heartburn (GERD) dan sembelit sangat sering dialami ibu hamil. Namun ibu hamil juga masuk kelompok rentan (F02) yang membutuhkan kewaspadaan ekstra terhadap dehidrasi dan kegawatan kandungan.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
                     heading = "1. Perawatan Non-Obat yang Aman untuk Heartburn & Sembelit Saat Hamil (ACOG / NHS)",
                     points = listOf(
-                        "Untuk heartburn/GERD: makan porsi kecil 5–6 kali sehari, tunggu 3 jam sebelum tidur, tidur miring kiri dengan bantal penyangga meninggikan dada/kepala 15–20 cm, kenakan pakaian longgar di area perut, hindari makanan berlemak/pedas/kafein/soda.",
-                        "Untuk sembelit: minum 8–10 gelas air (±2 liter/hari), tingkatkan serat dari buah/sayur/kacang/gandum utuh secara bertahap, gunakan bangku kecil penyangga kaki saat BAB, dan tetap berjalan kaki/olahraga ringan sesuai izin dokter kandungan/bidan.",
+                        "Untuk heartburn/GERD: makan porsi kecil 5-6 kali sehari, tunggu 3 jam sebelum tidur, tidur miring kiri dengan bantal penyangga meninggikan dada/kepala 15-20 cm, kenakan pakaian longgar di area perut, hindari makanan berlemak/pedas/kafein/soda.",
+                        "Untuk sembelit: minum 8-10 gelas air (±2 liter/hari), tingkatkan serat dari buah/sayur/kacang/gandum utuh secara bertahap, gunakan bangku kecil penyangga kaki saat BAB, dan tetap berjalan kaki/olahraga ringan sesuai izin dokter kandungan/bidan.",
                         "Jangan pernah minum obat bebas, pencahar, antinyeri NSAID, atau jamu tanpa berkonsultasi terlebih dahulu dengan dokter kandungan atau bidan!",
                     ),
                 ),
@@ -1011,8 +1011,8 @@ object DigestiveEducationCatalog {
                     summary = "Jangan pernah menganggap nyeri perut hebat saat hamil sebagai 'maag biasa' atau 'kram normal':",
                     points = listOf(
                         "Kehamilan awal (trimester 1): nyeri perut bawah hebat (terutama satu sisi) disertai telat haid/tes positif, flek atau perdarahan jalan lahir, nyeri ujung bahu, atau pusing mau pingsan → WASPADA KEHAMILAN EKTOPIK, SEGERA ke IGD!",
-                        "Kehamilan lanjut (trimester 2–3): nyeri ulu hati atau perut kanan atas yang hebat menetap disertai sakit kepala berat, pandangan kabur, atau bengkak mendadak → bisa merupakan tanda preeklamsia berat, SEGERA ke IGD!",
-                        "Waspada Apendisitis saat hamil: seiring rahim membesar, usus buntu terdorong NAIK ke sisi kanan tengah atau kanan atas perut — nyeri kanan yang menetap disertai demam dan mual tetap harus segera diperiksa di IGD.",
+                        "Kehamilan lanjut (trimester 2-3): nyeri ulu hati atau perut kanan atas yang hebat menetap disertai sakit kepala berat, pandangan kabur, atau bengkak mendadak → bisa merupakan tanda preeklamsia berat, SEGERA ke IGD!",
+                        "Waspada Apendisitis saat hamil: seiring rahim membesar, usus buntu terdorong NAIK ke sisi kanan tengah atau kanan atas perut, nyeri kanan yang menetap disertai demam dan mual tetap harus segera diperiksa di IGD.",
                     ),
                 ),
             ),
@@ -1031,25 +1031,25 @@ object DigestiveEducationCatalog {
             isDangerBadge = false,
             title = "Menangani Diare, Muntah, dan Nyeri Perut pada Balita & Anak",
             shortDescription = "Panduan orang tua mengenali dehidrasi anak sejak dini, langkah aman di rumah (ASI, Oralit, nutrisi), gejala usus buntu yang sering samar pada anak, dan kapan wajib ke IGD.",
-            overview = "Balita (< 5 tahun) memiliki cadangan cairan tubuh jauh lebih kecil dibandingkan orang dewasa sehingga diare dan muntah dapat memicu dehidrasi berat dalam hitungan jam. Selain itu, anak kecil sering belum mampu menggambarkan lokasi nyeri perutnya dengan jelas — sehingga pengamatan orang tua sangat menentukan.",
+            overview = "Balita (< 5 tahun) memiliki cadangan cairan tubuh jauh lebih kecil dibandingkan orang dewasa sehingga diare dan muntah dapat memicu dehidrasi berat dalam hitungan jam. Selain itu, anak kecil sering belum mampu menggambarkan lokasi nyeri perutnya dengan jelas, sehingga pengamatan orang tua sangat menentukan.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
                     heading = "1. Langkah Aman Pertama di Rumah Saat Anak Diare / Muntah (WHO / IDAI)",
                     points = listOf(
-                        "Berikan cairan lebih banyak SEGERA: teruskan ASI sesering mungkin pada bayi; berikan larutan Oralit sesuai petunjuk kemasan sedikit demi sedikit menggunakan sendok (1 sendok teh tiap 1–2 menit bila anak mual/muntah).",
+                        "Berikan cairan lebih banyak SEGERA: teruskan ASI sesering mungkin pada bayi; berikan larutan Oralit sesuai petunjuk kemasan sedikit demi sedikit menggunakan sendok (1 sendok teh tiap 1-2 menit bila anak mual/muntah).",
                         "JANGAN hentikan makan anak! Tetap berikan MPASI atau makanan lunak bergizi dalam porsi kecil tetapi sering (bubur, nasi tim, pisang, sup) agar dinding usus cepat pulih dan berat badan tidak merosot.",
                         "JANGAN berikan obat penghenti diare dewasa, antibiotik sisa, minuman bersoda, atau jus manis kemasan pada anak!",
                         "Konsultasikan ke dokter/puskesmas untuk evaluasi lanjutan (balita < 5 tahun selalu masuk kelompok rentan F02 sehingga disarankan mendapat penilaian medis).",
                     ),
                 ),
                 EducationSection(
-                    heading = "2. Tanda Dehidrasi & Bahaya pada Anak — SEGERA ke IGD!",
+                    heading = "2. Tanda Dehidrasi & Bahaya pada Anak, SEGERA ke IGD!",
                     points = listOf(
                         "Anak tampak sangat lemas, lunglai, mengantuk terus, atau sulit dibangunkan (letargi).",
                         "Menangis tanpa keluar air mata, mata tampak sangat cekung, atau ubun-ubun (pada bayi) tampak cekung.",
-                        "Popok tetap kering > 6–8 jam atau anak tidak buang air kecil sama sekali.",
+                        "Popok tetap kering > 6-8 jam atau anak tidak buang air kecil sama sekali.",
                         "Tidak mau atau tidak mampu minum sama sekali, atau muntah hijau kekuningan (empedu) / muntah darah.",
                         "Tinja berdarah/berlendir banyak, demam tinggi (≥ 38,5 °C), kejang, atau tangan dan kaki teraba dingin pucat.",
                     ),
@@ -1058,7 +1058,7 @@ object DigestiveEducationCatalog {
                     heading = "3. Waspada Nyeri Perut & Usus Buntu pada Anak",
                     points = listOf(
                         "Pada anak kecil, radang usus buntu sering tampil tidak khas: anak rewel, menolak makan, meringkuk memeluk perut, tidak mau melompat/berjalan karena perut sakit, kadang disertai demam dan sedikit diare.",
-                        "Bila anak mengalami nyeri perut yang terus memburuk, terutama saat berjalan atau disentuh di sisi kanan bawah, SEGERA bawa ke IGD — jangan berikan obat pereda nyeri atau pencahar terlebih dahulu.",
+                        "Bila anak mengalami nyeri perut yang terus memburuk, terutama saat berjalan atau disentuh di sisi kanan bawah, SEGERA bawa ke IGD, jangan berikan obat pereda nyeri atau pencahar terlebih dahulu.",
                     ),
                 ),
             ),
@@ -1077,14 +1077,14 @@ object DigestiveEducationCatalog {
             isDangerBadge = false,
             title = "Kesehatan Pencernaan pada Lansia (≥ 60 Tahun): Mengapa Lebih Rentan?",
             shortDescription = "Mengapa infeksi perut dan radang usus buntu pada lansia sering bergejala samar, risiko dehidrasi cepat, pengaruh banyak obat (polifarmasi), dan tanda wajib periksa dokter.",
-            overview = "Seiring bertambahnya usia (≥ 60 tahun), respon nyeri, demam, dan rasa haus tubuh melemah secara alami. Akibatnya, masalah pencernaan serius pada lansia sering kali tampak 'ringan' di awal padahal peradangannya sudah berat — itulah alasan usia ≥ 60 tahun otomatis menjadi kelompok rentan (F02) di Screna.",
+            overview = "Seiring bertambahnya usia (≥ 60 tahun), respon nyeri, demam, dan rasa haus tubuh melemah secara alami. Akibatnya, masalah pencernaan serius pada lansia sering kali tampak 'ringan' di awal padahal peradangannya sudah berat, itulah alasan usia ≥ 60 tahun otomatis menjadi kelompok rentan (F02) di Screna.",
             readMinutes = 4,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
                     heading = "1. Gejala Penyakit Serius pada Lansia Sering Tidak Khas (Atypical)",
                     points = listOf(
-                        "Radang usus buntu atau infeksi perut berat pada lansia bisa muncul TANPA demam tinggi dan TANPA nyeri kanan bawah yang tajam — kadang hanya berupa perut kembung, sembelit mendadak, nafsu makan hilang, sangat lemas, atau mendadak linglung/bingung (delirium).",
+                        "Radang usus buntu atau infeksi perut berat pada lansia bisa muncul TANPA demam tinggi dan TANPA nyeri kanan bawah yang tajam, kadang hanya berupa perut kembung, sembelit mendadak, nafsu makan hilang, sangat lemas, atau mendadak linglung/bingung (delirium).",
                         "Jangan menunggu nyeri menjadi hebat atau demam tinggi baru membawa lansia ke dokter/IGD.",
                     ),
                 ),
@@ -1092,15 +1092,15 @@ object DigestiveEducationCatalog {
                     heading = "2. Risiko Dehidrasi Cepat & Rasa Haus yang Menurun",
                     points = listOf(
                         "Lansia sering tidak merasa haus meski tubuh sudah kekurangan cairan, apalagi bila sedang mengonsumsi obat tekanan darah/diuretik.",
-                        "Saat diare atau muntah, dehidrasi pada lansia dapat cepat memicu penurunan fungsi ginjal dan pusing jatuh — pantau frekuensi buang air kecil dan kesadaran secara ketat, serta segera konsultasikan ke dokter.",
+                        "Saat diare atau muntah, dehidrasi pada lansia dapat cepat memicu penurunan fungsi ginjal dan pusing jatuh, pantau frekuensi buang air kecil dan kesadaran secara ketat, serta segera konsultasikan ke dokter.",
                     ),
                 ),
                 EducationSection(
                     heading = "3. Pengaruh Banyak Obat (Polifarmasi) & Tanda Waspada Usia Lanjut",
                     points = listOf(
                         "Obat antinyeri sendi (NSAID) rutin meningkatkan risiko tukak dan perdarahan lambung diam-diam pada lansia; suplemen zat besi/kalsium dan beberapa obat rutin sering memicu sembelit.",
-                        "Selalu bawa daftar lengkap seluruh obat & suplemen saat periksa ke dokter — jangan menghentikan obat rutin penyakit kronis sendiri tanpa instruksi dokter.",
-                        "Menurut ACG & NICE: keluhan maag/dispepsia baru atau perubahan pola BAB mendadak yang pertama kali muncul pada usia ≥ 50–60 tahun wajib dievaluasi oleh dokter untuk menyingkirkan penyebab organik serius.",
+                        "Selalu bawa daftar lengkap seluruh obat & suplemen saat periksa ke dokter, jangan menghentikan obat rutin penyakit kronis sendiri tanpa instruksi dokter.",
+                        "Menurut ACG & NICE: keluhan maag/dispepsia baru atau perubahan pola BAB mendadak yang pertama kali muncul pada usia ≥ 50-60 tahun wajib dievaluasi oleh dokter untuk menyingkirkan penyebab organik serius.",
                     ),
                 ),
             ),
@@ -1117,13 +1117,13 @@ object DigestiveEducationCatalog {
             badgeLabel = "Higiene WHO",
             isDangerBadge = false,
             title = "Cuci Tangan 6 Langkah WHO & Cara Mencegah Penularan Diare di Rumah",
-            shortDescription = "Panduan 6 langkah cuci tangan pakai sabun (40–60 detik), cara merebus air minum darurat yang benar, dan langkah disinfeksi rumah saat ada anggota keluarga yang sedang diare.",
-            overview = "Kuman penyebab diare dan muntaber (seperti Rotavirus, Norovirus, E. coli) menyebar sangat mudah lewat jalur fekal-oral — dari tangan, pegangan pintu, toilet, hingga makanan. Memutus rantai penularan di rumah jauh lebih mudah daripada mengobati seluruh anggota keluarga.",
+            shortDescription = "Panduan 6 langkah cuci tangan pakai sabun (40-60 detik), cara merebus air minum darurat yang benar, dan langkah disinfeksi rumah saat ada anggota keluarga yang sedang diare.",
+            overview = "Kuman penyebab diare dan muntaber (seperti Rotavirus, Norovirus, E. coli) menyebar sangat mudah lewat jalur fekal-oral, dari tangan, pegangan pintu, toilet, hingga makanan. Memutus rantai penularan di rumah jauh lebih mudah daripada mengobati seluruh anggota keluarga.",
             readMinutes = 3,
             kbVersion = 1,
             sections = listOf(
                 EducationSection(
-                    heading = "1. Enam Langkah Cuci Tangan Pakai Sabun (CTPS — 40–60 Detik, WHO)",
+                    heading = "1. Enam Langkah Cuci Tangan Pakai Sabun (CTPS, 40-60 Detik, WHO)",
                     summary = "Basahi tangan dengan air mengalir, tuang sabun secukupnya, lalu gosok seluruh permukaan tangan:",
                     points = listOf(
                         "Langkah 1: Gosok kedua telapak tangan saling bertemu.",
@@ -1164,7 +1164,7 @@ object DigestiveEducationCatalog {
         defaultPracticalGuides.associateBy { it.code }
 
     /**
-     * Memperkaya item penyakit dari Room/KB (P01–P05) dengan data KB v2 (bila sudah diisi Ahli Pakar S9)
+     * Memperkaya item penyakit dari Room/KB (P01-P05) dengan data KB v2 (bila sudah diisi Ahli Pakar S9)
      * dan katalog klinis mendalam offline sebagai fallback.
      */
     fun enrichDisease(item: EducationItem, kbDisease: DiseaseInfo? = null): RichEducationArticle {

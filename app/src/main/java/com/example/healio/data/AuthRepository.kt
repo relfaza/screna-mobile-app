@@ -57,7 +57,7 @@ sealed interface AuthState {
 enum class BootResult { NO_SESSION, SIGNED_IN, OFFLINE_SESSION, EXPIRED }
 
 const val STAFF_ACCOUNT_MESSAGE =
-    "Akun ini akun staf (pakar atau admin). Aplikasi Android khusus pasien — silakan masuk lewat portal web Screna."
+    "Akun ini akun staf (pakar atau admin). Aplikasi Android khusus pasien, silakan masuk lewat portal web Screna."
 const val SESSION_ENDED_MESSAGE = "Sesi Anda berakhir. Silakan masuk kembali."
 
 /** Token akses dianggap habis sedikit lebih awal agar tidak kedaluwarsa di tengah permintaan. */

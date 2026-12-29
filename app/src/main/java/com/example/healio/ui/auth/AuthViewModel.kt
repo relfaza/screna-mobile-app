@@ -341,10 +341,10 @@ class AuthViewModel(
             pw.length >= 8 && pw.any(Char::isLetter) && pw.any(Char::isDigit)
 
         fun validateRegisterForm(f: RegisterFormState): Map<String, String> = buildMap {
-            if (f.nama.trim().length !in 2..100) put("nama", "Nama wajib diisi (2–100 karakter).")
+            if (f.nama.trim().length !in 2..100) put("nama", "Nama wajib diisi (2-100 karakter).")
             if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(f.email.trim())) put("email", "Format email tidak valid.")
             val digits = f.noHp.filter(Char::isDigit)
-            if (f.noHp.isNotBlank() && digits.length !in 9..15) put("noHp", "Nomor HP tidak valid (9–15 digit).")
+            if (f.noHp.isNotBlank() && digits.length !in 9..15) put("noHp", "Nomor HP tidak valid (9-15 digit).")
             if (f.tanggalLahir == null) put("tanggalLahir", "Pilih tanggal lahir.")
             if (f.jenisKelamin == null) put("jenisKelamin", "Pilih jenis kelamin.")
             if (!isStrongPassword(f.password)) put("password", PASSWORD_RULE_TEXT)

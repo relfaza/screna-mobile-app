@@ -308,9 +308,9 @@ class ProfileViewModel(
             jenisKelamin: String?,
             today: LocalDate,
         ): Map<String, String> = buildMap {
-            if (nama.trim().length !in 2..100) put("nama", "Nama lengkap wajib diisi (2–100 karakter).")
+            if (nama.trim().length !in 2..100) put("nama", "Nama lengkap wajib diisi (2-100 karakter).")
             val digits = noHp.filter(Char::isDigit)
-            if (noHp.isNotBlank() && digits.length !in 9..15) put("noHp", "Nomor HP tidak valid (9–15 digit).")
+            if (noHp.isNotBlank() && digits.length !in 9..15) put("noHp", "Nomor HP tidak valid (9-15 digit).")
             if (tanggalLahir != null) {
                 val parsed = runCatching { LocalDate.parse(tanggalLahir) }.getOrNull()
                 if (parsed == null || parsed.year < 1900 || parsed.isAfter(today)) {

@@ -406,13 +406,13 @@ class ScreeningViewModelTest {
         assertTrue(vm.uiState.value.showLastMealInput) // E09 otomatis tampil karena RLQ + G16=Ya
 
         vm.onEvent(ScreeningEvent.SetDuration(1))
-        vm.onEvent(ScreeningEvent.SetLastMealTime("2–6 jam yang lalu"))
+        vm.onEvent(ScreeningEvent.SetLastMealTime("2-6 jam yang lalu"))
         vm.onEvent(ScreeningEvent.ConfirmContextAndEvaluate)
         advanceUntilIdle()
 
         assertEquals("P05", vm.uiState.value.result?.primarySuspected?.code)
         assertEquals("T1", vm.uiState.value.result?.triageCode)
-        assertEquals("2–6 jam yang lalu", vm.uiState.value.result?.lastMealTime)
+        assertEquals("2-6 jam yang lalu", vm.uiState.value.result?.lastMealTime)
     }
 
     @Test

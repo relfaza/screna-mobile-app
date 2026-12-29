@@ -68,7 +68,7 @@ class KnowledgeBaseRepository(
                 return@withContext SyncResult.Failed("Data basis pengetahuan dari server tidak konsisten.")
             }
             if (!isSafe(kb)) {
-                return@withContext SyncResult.Failed("Basis pengetahuan dari server gagal pemeriksaan keselamatan red flag — tidak dipakai.")
+                return@withContext SyncResult.Failed("Basis pengetahuan dari server gagal pemeriksaan keselamatan red flag, sehingga tidak dipakai.")
             }
             val tmp = File(context.filesDir, "knowledge_base.json.tmp")
             tmp.writeText(gson.toJson(kb))

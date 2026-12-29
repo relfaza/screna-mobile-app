@@ -50,7 +50,7 @@ class FakeHomeRepository(
     override suspend fun syncAndRefresh(isOnline: Boolean): HomeSyncOutcome {
         syncCallCount++
         if (!isOnline) {
-            return HomeSyncOutcome.OfflineOrError("Offline — menampilkan data tersimpan.")
+            return HomeSyncOutcome.OfflineOrError("Offline, menampilkan data tersimpan.")
         }
         return nextSyncOutcome
     }
