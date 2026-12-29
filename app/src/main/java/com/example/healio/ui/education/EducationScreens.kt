@@ -1,13 +1,19 @@
 package com.example.healio.ui.education
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,9 +21,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Emergency
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.LocalDining
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,15 +42,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
 import com.example.healio.domain.education.EducationCategory
 import com.example.healio.domain.education.MythFact
 import com.example.healio.domain.education.RichEducationArticle
+import com.example.healio.ui.components.Body3DViewMode
+import com.example.healio.ui.components.InteractiveBody3DView
+import com.example.healio.ui.components.LocalBottomDockClearance
+import com.example.healio.ui.components.resolveAnatomySummary
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
@@ -47,6 +67,9 @@ import com.example.healio.ui.components.ScrenaFilterChip
 import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSearchBar
+import com.example.healio.ui.components.ScrenaSkyBackdrop
+import com.example.healio.ui.components.ScrenaStatTile
+import com.example.healio.ui.components.ScrenaStatTileRow
 import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.components.triageRangeBadgeTone
 import com.example.healio.ui.components.triageRangeLabel
@@ -59,30 +82,60 @@ fun EducationListScreen(
     onOpenDetail: (String) -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockClearance = LocalBottomDockClearance.current
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            horizontal = ScrenaTheme.spacing.screenHorizontal,
-            vertical = ScrenaTheme.spacing.lg,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(key = "title") {
-            Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
-                Text(
-                    text = stringResource(R.string.edu_title),
-                    style = ScrenaTheme.textScale.largeTitle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.edu_subtitle_rich, state.allArticles.size),
-                    style = ScrenaTheme.textScale.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 240.dp)
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = ScrenaTheme.spacing.screenHorizontal,
+                end = ScrenaTheme.spacing.screenHorizontal,
+                top = ScrenaTheme.spacing.lg,
+                bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            item(key = "title") {
+                Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
+                    Text(
+                        text = stringResource(R.string.edu_title),
+                        style = ScrenaTheme.textScale.largeTitle,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = stringResource(R.string.edu_subtitle_rich, state.allArticles.size),
+                        style = ScrenaTheme.textScale.footnote,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item(key = "stats") {
+                ScrenaStatTileRow(
+                    items = listOf(
+                        ScrenaStatTile(
+                            icon = Icons.Outlined.MedicalServices,
+                            value = stringResource(R.string.edu_stat_diseases_val),
+                            label = stringResource(R.string.edu_stat_diseases_lbl),
+                        ),
+                        ScrenaStatTile(
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            value = stringResource(R.string.edu_stat_guides_val),
+                            label = stringResource(R.string.edu_stat_guides_lbl),
+                        ),
+                        ScrenaStatTile(
+                            icon = Icons.Outlined.OfflinePin,
+                            value = stringResource(R.string.edu_stat_offline_val),
+                            label = stringResource(R.string.edu_stat_offline_lbl),
+                        ),
+                    ),
                 )
             }
-        }
 
         item(key = "search") {
             ScrenaSearchBar(
@@ -130,6 +183,7 @@ fun EducationListScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -149,30 +203,68 @@ private fun EducationArticleListCard(
         else -> ScrenaBadgeTone.CYAN
     }
 
-    ScrenaCard(onClick = onClick) {
+    val thumbIcon = when {
+        article.isDangerBadge -> Icons.Outlined.Emergency
+        article.isDiseaseProfile -> Icons.Outlined.MedicalServices
+        article.category == EducationCategory.NUTRITION -> Icons.Outlined.LocalDining
+        article.category == EducationCategory.SAFETY -> Icons.Outlined.HealthAndSafety
+        else -> Icons.AutoMirrored.Outlined.MenuBook
+    }
+    val thumbBg = if (badgeTone == ScrenaBadgeTone.DANGER) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.skyTint
+    val thumbFg = if (badgeTone == ScrenaBadgeTone.DANGER) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary
+
+    ScrenaCard(onClick = onClick, contentPadding = ScrenaTheme.spacing.md) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            verticalAlignment = Alignment.Top,
         ) {
-            ScrenaPillBadge(text = badgeText, tone = badgeTone)
-            Text(
-                text = stringResource(R.string.edu_read_minutes, article.readMinutes),
-                style = ScrenaTheme.textScale.caption1,
-                color = ScrenaTheme.colors.textTertiary,
-            )
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
+                    .background(thumbBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = thumbIcon,
+                    contentDescription = null,
+                    tint = thumbFg,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ScrenaPillBadge(text = badgeText, tone = badgeTone)
+                    Text(
+                        text = stringResource(R.string.edu_read_minutes, article.readMinutes),
+                        style = ScrenaTheme.textScale.caption2,
+                        color = ScrenaTheme.colors.textTertiary,
+                    )
+                }
+                Text(
+                    text = article.title,
+                    style = ScrenaTheme.textScale.headline,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = article.shortDescription,
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Text(
-            text = article.title,
-            style = ScrenaTheme.textScale.headline,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = article.shortDescription,
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -195,16 +287,20 @@ fun EducationDetailScreen(
     }
     val data = article!!
 
-    Column(Modifier.fillMaxSize()) {
-        ScrenaTopBar(title = data.title, onBack = onBack)
+    Box(Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 170.dp)
+        Column(Modifier.fillMaxSize()) {
+            ScrenaTopBar(title = data.title, onBack = onBack)
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = ScrenaTheme.spacing.screenHorizontal,
-                    vertical = ScrenaTheme.spacing.sm,
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = ScrenaTheme.spacing.sm,
+                    bottom = 115.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
@@ -240,6 +336,19 @@ fun EducationDetailScreen(
             }
 
             if (data.isDiseaseProfile) {
+                val eduAnatomy = remember(data.code) {
+                    resolveAnatomySummary(diseaseCode = data.code)
+                }
+                if (eduAnatomy != null) {
+                    InteractiveBody3DView(
+                        mode = Body3DViewMode.READONLY_SUMMARY,
+                        selectedCategories = eduAnatomy.categories,
+                        selectedPainLocation = eduAnatomy.painLocation,
+                        summaryTitle = stringResource(R.string.anatomy_summary_edu_title),
+                        summaryBadge = eduAnatomy.focusBadge,
+                        summarySubtitle = eduAnatomy.description,
+                    )
+                }
                 DiseaseDetailContent(data)
             } else {
                 GuideDetailContent(data)
@@ -277,6 +386,7 @@ fun EducationDetailScreen(
                 text = stringResource(R.string.edu_detail_cta),
                 onClick = onStartScreening,
             )
+            }
         }
     }
 }

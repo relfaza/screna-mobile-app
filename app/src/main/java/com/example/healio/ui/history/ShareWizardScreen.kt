@@ -55,6 +55,7 @@ import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaProgressBar
 import com.example.healio.ui.components.ScrenaSearchBar
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTintedCard
 import com.example.healio.ui.components.ScrenaTopBar
@@ -82,9 +83,11 @@ fun ShareWizardScreen(
         vm.onEvent(ShareWizardEvent.Back)
     }
 
-    Column(Modifier.fillMaxSize()) {
-        ScrenaTopBar(
-            title = stringResource(R.string.wizard_title),
+    Box(Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 170.dp)
+        Column(Modifier.fillMaxSize()) {
+            ScrenaTopBar(
+                title = stringResource(R.string.wizard_title),
             onBack = {
                 when (state.step) {
                     ShareWizardStep.STEP2_SCOPE_TTL, ShareWizardStep.STEP3_CONSENT -> vm.onEvent(ShareWizardEvent.Back)
@@ -363,6 +366,7 @@ fun ShareWizardScreen(
                     )
                 }
             }
+        }
         }
     }
 }

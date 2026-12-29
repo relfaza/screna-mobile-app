@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +43,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
@@ -83,14 +88,17 @@ import com.example.healio.data.location.ResolvedLocation
 import com.example.healio.domain.location.OsmTileMath
 import com.example.healio.ui.common.FacilityMapsHelper
 import com.example.healio.ui.common.FacilitySearchType
+import com.example.healio.ui.components.LocalBottomDockClearance
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaInfoSubTile
+import com.example.healio.ui.components.ScrenaObsidianButton
 import com.example.healio.ui.components.ScrenaPillBadge
-import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
 import com.example.healio.ui.components.ScrenaTintedCard
@@ -144,15 +152,23 @@ fun FacilityScreen(
     }
 
     val loc = state.resolvedLocation
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockClearance = LocalBottomDockClearance.current
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            horizontal = ScrenaTheme.spacing.screenHorizontal,
-            vertical = ScrenaTheme.spacing.lg,
-        ),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 240.dp)
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = ScrenaTheme.spacing.screenHorizontal,
+                end = ScrenaTheme.spacing.screenHorizontal,
+                top = ScrenaTheme.spacing.lg,
+                bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
         // Header + Jaminan privasi lokasi on-device (UU PDP)
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
@@ -302,6 +318,7 @@ fun FacilityScreen(
                 tone = ScrenaBannerTone.INFO,
             )
         }
+        }
     }
 }
 
@@ -363,7 +380,7 @@ private fun LocationSetupCard(
             }
         }
 
-        ScrenaPrimaryButton(
+        ScrenaObsidianButton(
             text = stringResource(
                 if (isLocating) R.string.facilities_locating_gps else R.string.facilities_btn_use_gps
             ),
@@ -671,36 +688,27 @@ private fun ResolvedLocationDetailCard(
                 onClick = onToggleChange,
             )
         }
+        Text(
+            text = location.displayAddress,
+            style = ScrenaTheme.textScale.headline,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Row(
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.LocationOn,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(ScrenaTheme.iconSize.sm),
-            )
-            Column(
+            ScrenaInfoSubTile(
+                icon = Icons.Outlined.LocationOn,
+                label = stringResource(R.string.facilities_subtile_area),
+                value = location.areaName,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = location.displayAddress,
-                    style = ScrenaTheme.textScale.headline,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.facilities_coords_label,
-                        OsmTileMath.formatCoordinates(location.latitude, location.longitude),
-                    ),
-                    style = ScrenaTheme.textScale.caption1,
-                    color = ScrenaTheme.colors.textTertiary,
-                )
-            }
+            )
+            ScrenaInfoSubTile(
+                icon = Icons.Outlined.Public,
+                label = stringResource(R.string.facilities_subtile_coords),
+                value = OsmTileMath.formatCoordinates(location.latitude, location.longitude),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -762,6 +770,11 @@ private fun FacilityOptionCard(
                             text = stringResource(R.string.facilities_badge_recommended),
                             tone = ScrenaBadgeTone.CYAN,
                         )
+                    } else if (hasPreciseLocation) {
+                        ScrenaPillBadge(
+                            text = "Terdekat",
+                            tone = if (isEmergency) ScrenaBadgeTone.DANGER else ScrenaBadgeTone.NEUTRAL,
+                        )
                     }
                 }
                 Text(
@@ -789,12 +802,28 @@ private fun FacilityOptionCard(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = if (isEmergency) ScrenaTheme.colors.dangerFg else ScrenaTheme.colors.textTertiary,
-                modifier = Modifier.size(ScrenaTheme.iconSize.sm),
-            )
+            Surface(
+                shape = RoundedCornerShape(ScrenaTheme.radius.pill),
+                color = if (isEmergency) ScrenaTheme.colors.dangerSolid else ScrenaTheme.colors.skyTint,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Rute",
+                        style = ScrenaTheme.textScale.caption2,
+                        color = if (isEmergency) Color.White else MaterialTheme.colorScheme.primary,
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = if (isEmergency) Color.White else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
         }
     }
 

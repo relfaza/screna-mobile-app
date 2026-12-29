@@ -91,7 +91,7 @@ object ScreeningPdfExporter {
         val titlePaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 18f
-            color = Color.parseColor("#0891B2")
+            color = Color.parseColor("#1D74D8")
         }
         val sectionPaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -138,7 +138,7 @@ object ScreeningPdfExporter {
         val timestamp = ZonedDateTime.now()
             .format(DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm z", Locale.forLanguageTag("id-ID")))
 
-        canvas.drawText("SCRENA — Ringkasan Skrining Awal", MARGIN, y, titlePaint)
+        canvas.drawText("SCRENA - Ringkasan Skrining Awal", MARGIN, y, titlePaint)
         y += 20f
         drawWrapped("Dicetak: $timestamp · Basis Pengetahuan v${result.kbVersion}", mutedPaint, 14f)
         drawWrapped(
@@ -185,12 +185,12 @@ object ScreeningPdfExporter {
         }
 
         // Dugaan + CF
-        drawWrapped("DUGAAN KONDISI (CERTAINTY FACTOR — BUKAN DIAGNOSIS):", sectionPaint, 16f)
+        drawWrapped("DUGAAN KONDISI (CERTAINTY FACTOR, BUKAN DIAGNOSIS):", sectionPaint, 16f)
         if (result.suspectedWithCf.isEmpty()) {
             drawWrapped("Tidak mengarah spesifik pada 5 kondisi dalam cakupan Screna.", bodyPaint)
         } else {
             result.suspectedWithCf.forEachIndexed { i, d ->
-                drawWrapped("${i + 1}. ${d.name} — keyakinan ${d.cfPercent}%", bodyPaint)
+                drawWrapped("${i + 1}. ${d.name} - keyakinan ${d.cfPercent}%", bodyPaint)
             }
         }
         y += 6f
@@ -242,7 +242,7 @@ object ScreeningPdfExporter {
         val titlePaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textSize = 18f
-            color = Color.parseColor("#0891B2")
+            color = Color.parseColor("#1D74D8")
         }
         val sectionPaint = Paint().apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -287,7 +287,7 @@ object ScreeningPdfExporter {
         }
 
         val r = detail.result
-        canvas.drawText("SCRENA — Ringkasan Riwayat Skrining", MARGIN, y, titlePaint)
+        canvas.drawText("SCRENA - Ringkasan Riwayat Skrining", MARGIN, y, titlePaint)
         y += 20f
         drawWrapped("ID Sesi: #${detail.summary.id} · Tanggal: ${detail.summary.createdAt} · KB v${detail.summary.kbVersion}", mutedPaint, 14f)
         drawWrapped("Keluhan Utama: ${detail.summary.keluhanUtama}", bodyPaint)

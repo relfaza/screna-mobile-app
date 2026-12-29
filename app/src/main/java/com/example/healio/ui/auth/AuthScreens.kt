@@ -73,9 +73,11 @@ import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaCheckRow
 import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaObsidianButton
 import com.example.healio.ui.components.ScrenaPasswordField
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
 import com.example.healio.ui.components.ScrenaTopBar
@@ -165,57 +167,60 @@ private fun LandingScreen(
         colors = listOf(ScrenaTheme.colors.heroGradientStart, ScrenaTheme.colors.heroGradientEnd)
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = ScrenaTheme.spacing.xl, vertical = ScrenaTheme.spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-    ) {
-        Spacer(Modifier.height(ScrenaTheme.spacing.xxl))
-        Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 280.dp)
+        Column(
             modifier = Modifier
-                .size(68.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(heroBrush),
-            contentAlignment = Alignment.Center,
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ScrenaTheme.spacing.xl, vertical = ScrenaTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.MedicalServices,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(ScrenaTheme.iconSize.xl),
+            Spacer(Modifier.height(ScrenaTheme.spacing.xxl))
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(heroBrush),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MedicalServices,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.xl),
+                )
+            }
+            Text(
+                text = stringResource(R.string.auth_landing_title),
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
             )
-        }
-        Text(
-            text = stringResource(R.string.auth_landing_title),
-            style = ScrenaTheme.textScale.largeTitle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.auth_landing_subtitle),
-            style = ScrenaTheme.textScale.callout,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        signedOutMessage?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
-        if (offline) {
-            ScrenaBanner(
-                message = stringResource(R.string.auth_landing_offline),
-                tone = ScrenaBannerTone.WARNING,
+            Text(
+                text = stringResource(R.string.auth_landing_subtitle),
+                style = ScrenaTheme.textScale.callout,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        Spacer(Modifier.height(ScrenaTheme.spacing.sm))
-        ScrenaPrimaryButton(text = stringResource(R.string.auth_landing_login), onClick = onLogin)
-        ScrenaSecondaryButton(text = stringResource(R.string.auth_landing_register), onClick = onRegister)
-        Text(
-            text = stringResource(R.string.auth_landing_staff_note),
-            style = ScrenaTheme.textScale.caption1,
-            color = ScrenaTheme.colors.textTertiary,
-        )
-        if (BuildConfig.DEBUG) {
-            Spacer(Modifier.height(ScrenaTheme.spacing.lg))
-            ServerAddress(container)
+            signedOutMessage?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
+            if (offline) {
+                ScrenaBanner(
+                    message = stringResource(R.string.auth_landing_offline),
+                    tone = ScrenaBannerTone.WARNING,
+                )
+            }
+            Spacer(Modifier.height(ScrenaTheme.spacing.sm))
+            ScrenaObsidianButton(text = stringResource(R.string.auth_landing_login), onClick = onLogin)
+            ScrenaSecondaryButton(text = stringResource(R.string.auth_landing_register), pill = true, onClick = onRegister)
+            Text(
+                text = stringResource(R.string.auth_landing_staff_note),
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+            )
+            if (BuildConfig.DEBUG) {
+                Spacer(Modifier.height(ScrenaTheme.spacing.lg))
+                ServerAddress(container)
+            }
         }
     }
 }
@@ -711,28 +716,31 @@ fun ConsentScreen(container: AppContainer, userName: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AuthColumn(title: String, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        if (onBack != null) {
-            ScrenaTopBar(title = "", onBack = onBack)
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = ScrenaTheme.spacing.xl,
-                    vertical = ScrenaTheme.spacing.md,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        ) {
-            Text(
-                text = title,
-                style = ScrenaTheme.textScale.largeTitle,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            content()
+    Box(Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 200.dp)
+        Column(Modifier.fillMaxSize()) {
+            if (onBack != null) {
+                ScrenaTopBar(title = "", onBack = onBack)
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = ScrenaTheme.spacing.xl,
+                        vertical = ScrenaTheme.spacing.md,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+            ) {
+                Text(
+                    text = title,
+                    style = ScrenaTheme.textScale.largeTitle,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { heading() },
+                )
+                content()
+            }
         }
     }
 }

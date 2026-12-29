@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,12 +26,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,8 +62,8 @@ import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaCheckRow
-import com.example.healio.ui.components.ScrenaPrimaryButton
-import com.example.healio.ui.components.ScrenaTertiaryButton
+import com.example.healio.ui.components.ScrenaObsidianButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
@@ -102,50 +105,55 @@ fun SplashScreen(container: AppContainer, onDone: (result: BootResult, online: B
         colors = listOf(ScrenaTheme.colors.heroGradientStart, ScrenaTheme.colors.heroGradientEnd)
     )
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(ScrenaTheme.spacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 360.dp)
+        Column(
             modifier = Modifier
-                .size(88.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(heroBrush),
-            contentAlignment = Alignment.Center,
+                .fillMaxSize()
+                .padding(ScrenaTheme.spacing.xxl),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.MedicalServices,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(ScrenaTheme.iconSize.hero),
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(heroBrush),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MedicalServices,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.hero),
+                )
+            }
+            Spacer(Modifier.height(ScrenaTheme.spacing.lg))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+            Text(
+                text = stringResource(R.string.splash_subtitle),
+                style = ScrenaTheme.textScale.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(44.dp))
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.height(ScrenaTheme.spacing.sm))
+            Text(
+                text = status,
+                style = ScrenaTheme.textScale.caption1,
+                color = ScrenaTheme.colors.textTertiary,
+                textAlign = TextAlign.Center,
             )
         }
-        Spacer(Modifier.height(ScrenaTheme.spacing.lg))
-        Text(
-            text = stringResource(R.string.app_name),
-            style = ScrenaTheme.textScale.largeTitle,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
-        Text(
-            text = stringResource(R.string.splash_subtitle),
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(44.dp))
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 2.5.dp,
-            modifier = Modifier.size(26.dp),
-        )
-        Spacer(Modifier.height(ScrenaTheme.spacing.sm))
-        Text(
-            text = status,
-            style = ScrenaTheme.textScale.caption1,
-            color = ScrenaTheme.colors.textTertiary,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -161,7 +169,10 @@ private val SLIDES = listOf(
     SlideSpec(Icons.Outlined.Lock, R.string.onboarding_slide3_title, R.string.onboarding_slide3_body),
 )
 
-/** Onboarding 3 slide — hanya saat aplikasi pertama kali dibuka. */
+/**
+ * Onboarding 3 slide bergaya editorial Sky Medical Blue (terinspirasi Chivo Ref 6 & 9):
+ * kanvas biru langit cerah, tipografi editorial lega rata kiri, dan tombol kapsul Obsidian Ink.
+ */
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
     val pager = rememberPagerState { SLIDES.size }
@@ -170,23 +181,64 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     val last = pager.currentPage == SLIDES.lastIndex
     val pageCd = stringResource(R.string.onboarding_cd_page, pager.currentPage + 1, SLIDES.size)
 
+    val skyBrush = Brush.verticalGradient(
+        colors = listOf(
+            ScrenaTheme.colors.heroGradientStart,
+            ScrenaTheme.colors.heroGradientEnd,
+        )
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(skyBrush)
             .padding(
                 horizontal = ScrenaTheme.spacing.xl,
                 vertical = ScrenaTheme.spacing.lg,
             ),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        // Baris atas: indikator halaman kiri + tombol Lewati kapsul transparan kanan
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = pageCd },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SLIDES.indices.forEach { i ->
+                    val active = i == pager.currentPage
+                    val width by animateDpAsState(
+                        targetValue = if (active) 28.dp else 8.dp,
+                        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+                        label = "dot_w_$i",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .height(8.dp)
+                            .width(width)
+                            .clip(CircleShape)
+                            .background(if (active) Color.White else Color.White.copy(alpha = 0.36f)),
+                    )
+                }
+            }
             if (!last) {
-                ScrenaTertiaryButton(
-                    text = stringResource(R.string.onboarding_skip),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                Surface(
                     onClick = onFinish,
-                )
+                    shape = RoundedCornerShape(ScrenaTheme.radius.pill),
+                    color = Color.White.copy(alpha = 0.16f),
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_skip),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
             } else {
-                Spacer(Modifier.height(ScrenaTheme.spacing.minTouchTarget))
+                Spacer(Modifier.height(34.dp))
             }
         }
 
@@ -196,70 +248,58 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = ScrenaTheme.spacing.xs),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(vertical = ScrenaTheme.spacing.xl),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(124.dp)
-                        .clip(CircleShape)
-                        .background(ScrenaTheme.colors.cyanTint),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = slide.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(52.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
+                    Text(
+                        text = stringResource(slide.titleRes),
+                        style = ScrenaTheme.textScale.largeTitle,
+                        color = Color.White,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = stringResource(slide.bodyRes),
+                        style = ScrenaTheme.textScale.callout,
+                        color = Color.White.copy(alpha = 0.90f),
                     )
                 }
-                Spacer(Modifier.height(ScrenaTheme.spacing.xxl))
-                Text(
-                    text = stringResource(slide.titleRes),
-                    style = ScrenaTheme.textScale.title1,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(ScrenaTheme.spacing.sm))
-                Text(
-                    text = stringResource(slide.bodyRes),
-                    style = ScrenaTheme.textScale.callout,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = ScrenaTheme.spacing.lg)
-                .semantics { contentDescription = pageCd },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SLIDES.indices.forEach { i ->
-                val active = i == pager.currentPage
-                val width by animateDpAsState(
-                    targetValue = if (active) 24.dp else 8.dp,
-                    animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                    label = "dot_w_$i",
-                )
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .height(8.dp)
-                        .width(width)
-                        .clip(CircleShape)
-                        .background(if (active) MaterialTheme.colorScheme.primary else ScrenaTheme.colors.hairline),
-                )
+                        .fillMaxWidth()
+                        .padding(vertical = ScrenaTheme.spacing.xl),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(180.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(126.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = slide.icon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(56.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        ScrenaPrimaryButton(
+        ScrenaObsidianButton(
             text = stringResource(if (last) R.string.onboarding_cta_start else R.string.onboarding_cta_next),
+            trailingIcon = Icons.AutoMirrored.Outlined.ArrowForward,
             onClick = {
                 if (last) onFinish()
                 else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
@@ -277,48 +317,51 @@ fun InitialDisclaimerScreen(container: AppContainer, onAccept: () -> Unit) {
         disclaimer = runCatching { container.knowledgeBase.current().disclaimer?.replace("Healio", "Screna") }.getOrNull()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                horizontal = ScrenaTheme.spacing.xl,
-                vertical = ScrenaTheme.spacing.xl,
-            ),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-    ) {
-        Spacer(Modifier.height(ScrenaTheme.spacing.md))
-        Text(
-            text = stringResource(R.string.initial_disclaimer_title),
-            style = ScrenaTheme.textScale.largeTitle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        ScrenaCard {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 240.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = ScrenaTheme.spacing.xl,
+                    vertical = ScrenaTheme.spacing.xl,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            Spacer(Modifier.height(ScrenaTheme.spacing.md))
             Text(
-                text = disclaimer ?: FALLBACK_DISCLAIMER,
-                style = ScrenaTheme.textScale.callout,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.initial_disclaimer_title),
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            ScrenaCard {
+                Text(
+                    text = disclaimer ?: FALLBACK_DISCLAIMER,
+                    style = ScrenaTheme.textScale.callout,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ScrenaBanner(
+                title = stringResource(R.string.label_emergency_question),
+                message = stringResource(R.string.msg_emergency_short),
+                tone = ScrenaBannerTone.DANGER,
+            )
+            ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
+                ScrenaCheckRow(
+                    checked = agreed,
+                    onCheckedChange = { agreed = it },
+                    title = stringResource(R.string.initial_disclaimer_check_title),
+                    subtitle = stringResource(R.string.initial_disclaimer_check_desc),
+                )
+            }
+            Spacer(Modifier.height(ScrenaTheme.spacing.xs))
+            ScrenaObsidianButton(
+                text = stringResource(R.string.action_continue),
+                enabled = agreed,
+                onClick = onAccept,
             )
         }
-        ScrenaBanner(
-            title = stringResource(R.string.label_emergency_question),
-            message = stringResource(R.string.msg_emergency_short),
-            tone = ScrenaBannerTone.DANGER,
-        )
-        ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
-            ScrenaCheckRow(
-                checked = agreed,
-                onCheckedChange = { agreed = it },
-                title = stringResource(R.string.initial_disclaimer_check_title),
-                subtitle = stringResource(R.string.initial_disclaimer_check_desc),
-            )
-        }
-        Spacer(Modifier.height(ScrenaTheme.spacing.xs))
-        ScrenaPrimaryButton(
-            text = stringResource(R.string.action_continue),
-            enabled = agreed,
-            onClick = onAccept,
-        )
     }
 }

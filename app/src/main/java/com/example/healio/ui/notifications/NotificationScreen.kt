@@ -31,6 +31,7 @@ import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaEmptyState
 import com.example.healio.ui.components.ScrenaPillBadge
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTintedCard
 import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.history.formatIso
@@ -55,14 +56,18 @@ fun NotificationScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        ScrenaTopBar(title = stringResource(R.string.notif_title), onBack = onBack)
+    Box(Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 170.dp)
+        Column(Modifier.fillMaxSize()) {
+            ScrenaTopBar(title = stringResource(R.string.notif_title), onBack = onBack)
 
-        LazyColumn(
-            contentPadding = PaddingValues(
-                horizontal = ScrenaTheme.spacing.screenHorizontal,
-                vertical = ScrenaTheme.spacing.sm,
-            ),
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = ScrenaTheme.spacing.sm,
+                    bottom = ScrenaTheme.spacing.xl,
+                ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
             modifier = Modifier.weight(1f),
         ) {
@@ -138,6 +143,7 @@ fun NotificationScreen(
                     }
                 }
             }
+        }
         }
     }
 }

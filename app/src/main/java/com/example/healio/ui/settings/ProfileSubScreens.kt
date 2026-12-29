@@ -63,6 +63,7 @@ import com.example.healio.ui.components.ScrenaFilterChip
 import com.example.healio.ui.components.ScrenaGroupedSection
 import com.example.healio.ui.components.ScrenaPasswordField
 import com.example.healio.ui.components.ScrenaPrimaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaSwitchRow
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
@@ -87,20 +88,23 @@ private fun SettingsSubPage(
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        ScrenaTopBar(title = title, onBack = onBack)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = ScrenaTheme.spacing.screenHorizontal,
-                    vertical = ScrenaTheme.spacing.sm,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        ) {
-            content()
+    Box(Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 170.dp)
+        Column(Modifier.fillMaxSize()) {
+            ScrenaTopBar(title = title, onBack = onBack)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = ScrenaTheme.spacing.screenHorizontal,
+                        vertical = ScrenaTheme.spacing.sm,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+            ) {
+                content()
+            }
         }
     }
 }

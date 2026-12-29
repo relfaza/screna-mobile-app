@@ -5,16 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
@@ -49,6 +54,8 @@ import com.example.healio.data.AuthState
 import com.example.healio.data.SyncResult
 import com.example.healio.data.ThemeMode
 import com.example.healio.domain.isVulnerableByAge
+import com.example.healio.ui.components.LocalBottomDockClearance
+import com.example.healio.ui.components.ScrenaAvatarBadge
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
@@ -56,8 +63,10 @@ import com.example.healio.ui.components.ScrenaDestructiveButton
 import com.example.healio.ui.components.ScrenaDialog
 import com.example.healio.ui.components.ScrenaFilterChip
 import com.example.healio.ui.components.ScrenaGroupedSection
+import com.example.healio.ui.components.ScrenaInfoSubTile
 import com.example.healio.ui.components.ScrenaListRow
 import com.example.healio.ui.components.ScrenaSecondaryButton
+import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.history.formatIso
 import com.example.healio.ui.history.formatTime
@@ -104,73 +113,65 @@ fun AccountScreen(
         "P" -> stringResource(R.string.screening_subject_gender_f)
         else -> notFilled
     }
-    val initials = user.nama
-        .trim()
-        .split(Regex("\\s+"))
-        .take(2)
-        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-        .joinToString("")
-        .ifBlank { "S" }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                horizontal = ScrenaTheme.spacing.screenHorizontal,
-                vertical = ScrenaTheme.spacing.lg,
-            ),
-        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.lg),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_title),
-            style = ScrenaTheme.textScale.largeTitle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockClearance = LocalBottomDockClearance.current
 
-        // 1. Kartu Data Diri Pasien
-        ScrenaCard {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(ScrenaTheme.colors.cyanTint),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = initials,
-                        style = ScrenaTheme.textScale.title3,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = user.nama, style = ScrenaTheme.textScale.title3)
-                    Text(
-                        text = user.email,
-                        style = ScrenaTheme.textScale.footnote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Text(
-                text = stringResource(R.string.profile_phone_row, user.noHp?.takeIf { it.isNotBlank() } ?: notFilled),
-                style = ScrenaTheme.textScale.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(
-                    R.string.profile_birth_gender_row,
-                    formattedBirthDate ?: (user.tahunLahir?.toString() ?: notFilled),
-                    genderText,
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrenaSkyBackdrop(height = 240.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = ScrenaTheme.spacing.lg,
+                    bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
                 ),
-                style = ScrenaTheme.textScale.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.lg),
+        ) {
+            Text(
+                text = stringResource(R.string.profile_title),
+                style = ScrenaTheme.textScale.largeTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
             )
+
+            // 1. Kartu Data Diri Pasien bergaya Ref 1 & 5 (Avatar + 2 Sub-tile Info)
+            ScrenaCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                ) {
+                    ScrenaAvatarBadge(name = user.nama, size = 56.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(text = user.nama, style = ScrenaTheme.textScale.title3)
+                        Text(
+                            text = user.email,
+                            style = ScrenaTheme.textScale.footnote,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                ) {
+                    ScrenaInfoSubTile(
+                        icon = Icons.Outlined.Phone,
+                        label = stringResource(R.string.profile_subtile_phone),
+                        value = user.noHp?.takeIf { it.isNotBlank() } ?: notFilled,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ScrenaInfoSubTile(
+                        icon = Icons.Outlined.Cake,
+                        label = stringResource(R.string.profile_subtile_birth),
+                        value = "${formattedBirthDate ?: (user.tahunLahir?.toString() ?: notFilled)} · $genderText",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             user.riwayatAlergi?.takeIf { it.isNotBlank() }?.let { allergy ->
                 Text(
                     text = stringResource(R.string.profile_allergy_row, allergy),
@@ -343,6 +344,7 @@ fun AccountScreen(
             leadingIcon = Icons.AutoMirrored.Outlined.Logout,
             onClick = { vm.onEvent(ProfileEvent.RequestLogout) },
         )
+        }
     }
 
     // Dialog Logout — Cek Pending Sync sesuai diagram
