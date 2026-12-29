@@ -17,12 +17,25 @@ Perlu disalin ke laporan Word:
 
 ---
 
+## Versi dokumen: 2026-12-29.2
+Oleh: agen Antigravity atas permintaan Farrel
+Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)
+Berubah:
+- `KEPUTUSAN.md`: tambah **K14** (tab navigasi ke-5 `Faskes` dengan penentuan lokasi 100% on-device GPS/manual, pratinjau peta OpenStreetMap native tanpa API key, 5 kategori faskes → Google Maps koordinat presisi, S5 tetap 1-klik IGD, S6 T2/T3 adaptif).
+- `PRD_Screna.md`: perbarui F-6 (integrasi tab `Faskes` adaptif T2/T3), navigasi bawah 5 tab, dan tabel daftar layar/rute (`facilities`).
+- `TUGAS.md`: perbarui rincian T44 mengikuti K13 & K14 (5 tab navigasi & layar Tab Faskes).
+Perlu disalin ke laporan Word:
+- [ ] PAIM: Bab 5 (navigasi 5 tab K14, fitur Lokasi & Faskes Terdekat).
+- [ ] PAB: Section Daftar Layar & Rute (tambah rute `facilities` / `FacilityScreen`).
+
+---
+
 ## Versi dokumen: 2026-12-29.1
 Oleh: agen Antigravity atas permintaan Farrel
 Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)
 Berubah:
 - `KEPUTUSAN.md`: tambah **K13** (penyederhanaan alur skrining menjadi 4 tahap ringkas ~45–90 detik berbasis pedoman ACG/NICE/WGO/Rome IV/Alvarado/PPK FKTP/NHS 111: Subjek+Keluhan 1 layar, 1 Layar Fokus Red Flag G17–G23, 12 gejala inti tanpa duplikasi, 1 layar Durasi & Risiko penentu triase terfokus per jalur, struktur data-driven KB v2 untuk Ahli Pakar S9 & Admin S10).
-- `PRD_Screna.md`: perbarui F-4 Alur Skrining dan Tabel Jalur Pertanyaan mengikuti K13.
+- `PRD_Screna.md`: perbarui F-4 Alur Skrining, F-6 Aksi Faskes Terdekat adaptif triase (T2 Puskesmas/Klinik/RS; T3 Apotek untuk Oralit/konsultasi apoteker), F-9 Edukasi (20 modul: 5 profil penyakit diperkaya + 15 panduan praktis non-farmakologis siap KB v2), dan Tabel Jalur Pertanyaan mengikuti K13.
 - `TUGAS.md`: perbarui status T16, T17, T36, T37, T38 (Android selesai) dan T42 (gambar ulang diagram Core Screening sesuai K13).
 Perlu disalin ke laporan Word:
 - [ ] PAIM: Bab 4 (alur 4 tahap ringkas K13, tabel 12 gejala inti & gerbang per jalur, tabel risiko penentu triase per jalur).

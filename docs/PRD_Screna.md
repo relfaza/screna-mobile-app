@@ -235,7 +235,7 @@ Ditampilkan untuk T2, T3, dan R20.
 - Panel "Mengapa hasil ini?" berisi aturan yang terpicu dalam bahasa awam, dan bagian "Jawaban Anda" dengan sorotan jawaban penentu.
 - Langkah selanjutnya dengan batas waktu (mis. konsultasi dokter dalam 24–72 jam).
 - Tab edukasi non-farmakologis Lakukan, Hindari, Segera ke dokter bila (Tabel 4.10 PAIM). Saran yang sesuai dengan pemicu yang dicentang ditampilkan paling atas (Tabel 4.11 PAIM), misalnya "beri jarak 2–3 jam antara makan malam dan tidur" bila E06 dicentang. Untuk R20 ditampilkan edukasi pemantauan umum.
-- Aksi: Bagikan ke Dokter, Unduh PDF, Skrining Ulang, Kembali ke Beranda.
+- Aksi: Buka Peta & Cari Faskes Terdekat di tab `Faskes` sesuai triase (K14: `T2` menyorot Puskesmas/Klinik/RS; `T3` menyorot Apotek untuk Oralit/termometer/konsultasi apoteker) atau pintasan langsung ke Google Maps, Bagikan ke Dokter, Unduh PDF, Skrining Ulang, Kembali ke Beranda.
 - ReminderWorker dijadwalkan otomatis: 12 jam untuk T2, 24 jam untuk T3 dan R20.
 - Kriteria terima: TC03–TC09, TC12, TC18, TC19, TC21, TC23, TC26–TC29 sesuai tabel uji.
 
@@ -262,10 +262,11 @@ Ditampilkan untuk T2, T3, dan R20.
 
 ### F-9 Edukasi (P1)
 
-- Konten 5 penyakit dari cache Room (offline-ready), disinkronkan mengikuti versi_kb.
-- Cari dan filter kategori: GERD, Gastritis, Diare, Konstipasi, Apendisitis.
-- Detail materi tervalidasi dokter dengan tab Lakukan, Hindari, Segera ke Dokter/IGD.
-- CTA "Punya gejala serupa?" membuka consent skrining.
+- **20 modul edukasi non-farmakologis siap offline** (disinkronkan mengikuti `versi_kb`, data-driven dari KB v2 untuk pengelolaan Ahli Pakar S9 & Admin S10):
+  - **5 profil lengkap gangguan pencernaan (`P01–P05`)**: gambaran umum & mekanisme awam, gejala khas, penyebab & faktor pemicu, tab *Lakukan / Hindari / Ke Dokter & IGD* (memisahkan tanda konsultasi T2 vs darurat IGD T1), *Mitos vs Fakta Klinis*, dan referensi pedoman klinis (ACG 2022, NICE CG184, WGO/WHO, Rome IV/AGA, WSES 2020, Kemenkes PPK FKTP).
+  - **15 panduan praktis pencernaan**: 7 Tanda Bahaya (IGD/119), Beda GERD vs Maag vs Usus Buntu, Skala Tinja Bristol 1–7 & Arti Warna Feses, Panduan Hidrasi & Dehidrasi Dewasa/Anak, 5 Kunci Keamanan Pangan WHO, Alergi vs Intoleransi Makanan & Anafilaksis, Bahaya Swamedikasi Sembarangan, Persiapan Konsultasi Dokter/IGD, Pola Makan/Tidur/Puasa Ramah Lambung, Stres & Gut–Brain Axis + Napas Diafragma, Panduan Serat Lokal 20–30 g/hari, Pencernaan Ibu Hamil, Diare/Nyeri Perut Balita & Anak, Pencernaan Lansia (≥ 60 thn), serta Cuci Tangan 6 Langkah WHO & Pencegahan Penularan di Rumah.
+- Pencarian menyeluruh (judul, gejala, pemicu, mitos/fakta, kata kunci awam) dan filter kategori (`Semua`, `Gangguan Pencernaan`, `Keselamatan & IGD`, `Pola Makan & Hidrasi`, `Panduan Praktis`).
+- CTA "Punya gejala serupa? Mulai Skrining" membuka consent skrining. Tanpa rekomendasi obat atau dosis.
 
 ### F-10 Profil, pengaturan, dan privasi (P1)
 
@@ -556,7 +557,7 @@ Tombol 119 dan Hubungi Keluarga memakai Intent.ACTION_DIAL sehingga tidak membut
 | Netral | Terang: latar `#F5F9FA`, permukaan `#FFFFFF`, teks `#0F172A` / `#475569`; gelap: latar `#0B1319`, permukaan `#111C24`, teks `#F1F5F9` / `#94A3B8` |
 | Tipografi | Plus Jakarta Sans (lokal, 4 weight): largeTitle 30 sp, title1 24 sp, title2 20 sp, headline/body 16 sp, footnote 13 sp, caption 12/11 sp |
 | Spasi dan bentuk | Grid 4/8 dp, margin layar 20 dp, tinggi tombol 52 dp, target sentuh ≥ 48 dp; radius kartu 18 dp, tombol 14 dp; web 12 kolom |
-| Navigasi | Bottom navigation: Beranda, Riwayat, Edukasi, Profil; tata letak tablet 640 dp |
+| Navigasi | Bottom navigation 5 tab (K14): Beranda, Riwayat, Faskes, Edukasi, Profil; tata letak tablet 640 dp |
 | Komponen jawaban | Tombol Ya/Tidak besar, chip frekuensi, kartu intensitas 3 tingkat, grid gambar Bristol 1–7, chip suhu, gambar lokasi nyeri, layar centang pemicu |
 | Tema | Material 3 (`ScrenaTheme`), tema gelap adaptif, SplashScreen API, ikon adaptif monokrom |
 
@@ -592,6 +593,7 @@ Alur mengikuti enam diagram alur sistem: Login (mobile), Beranda, Core Screening
 | history | HistoryScreen | S7 | - |
 | history/{sessionId} | HistoryDetailScreen | S7 | sessionId: String |
 | share/{sessionId} | ShareWizardScreen | S8 | sessionId: String |
+| facilities | FacilityScreen (lokasi on-device GPS/manual, pratinjau peta OSM, 5 kategori faskes → Google Maps; K14) | Tab | - |
 | education | EducationListScreen | Tab | - |
 | education/{diseaseCode} | EducationDetailScreen | Tab | diseaseCode: P01 sampai P05 |
 | profile | ProfileScreen | Tab | - |
