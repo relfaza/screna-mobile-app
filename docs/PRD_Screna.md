@@ -190,20 +190,19 @@ Sebagai pasien, saya ingin akun yang aman supaya riwayat saya bisa disinkronkan 
 
 Sebagai pengguna yang sedang mengeluh, saya ingin pertanyaan yang sesuai keluhan saya, dengan bentuk jawaban yang masuk akal, lalu melihat hasil beserta alasannya.
 
-Alur (K10):
+Alur ringkas 4 tahap (K10 diperbarui K13, selesai dalam ±45–90 detik):
 
-1. **Pembuka.** Bila ada draf: "Lanjutkan atau mulai baru?". Lalu informed consent (UU PDP) dan **Skrining untuk siapa** (diri sendiri memakai profil akun; anggota keluarga/anak mengisi usia dan jenis kelamin subjek). Muat basis pengetahuan lokal (versi_kb), buat id_sesi (UUID), simpan draf otomatis.
-2. **Pilih satu keluhan utama** (yang paling mengganggu): A dada/ulu hati, B BAB cair, C sulit BAB, D nyeri perut.
-3. **Tahap 1, tanda bahaya.** G17–G21 dan G23 selalu ditanyakan; G22 hanya untuk subjek perempuan usia reproduktif. Urutan disesuaikan keluhan (A: G21 dulu; B: G19, G18 dulu; C: G20, G18 dulu; D: G20, G22 dulu), tetapi daftarnya tidak pernah dikurangi.
-   - Jawaban Ya dicatat sebagai red flag dan skrining **tetap berlanjut** (K6).
-   - Sejak red flag pertama, setiap layar menampilkan banner merah "Anda melaporkan tanda bahaya. Jangan menunda: Hubungi 119" dengan tombol 119 dan "Lewati sisa pertanyaan dan lihat hasil".
-4. **Tahap 2, informasi umum (3 layar, sama untuk semua jalur).**
-   - F01 durasi: chip < 3 hari, 3–6, 7–13, 14–20, ≥ 21 hari, atau isian 0–365.
-   - Kondisi Anda (centang; sebagian terisi dari profil): hamil (perempuan), penyakit kronis, imunokompromais (F02, usia dihitung otomatis), rutin minum NSAID atau nyeri ulu hati menjalar ke punggung (F04), pernah didiagnosis alergi makanan/intoleransi laktosa (E11).
-   - Tanda waspada (F03): sulit/nyeri menelan, BB turun tanpa sebab, muntah berulang, pucat ekstrem, pola BAB berubah mendadak.
-5. **Tahap 3, jalur keluhan.** Satu layar pemicu (centang, "dalam 3 hari terakhir") lalu pertanyaan gejala sesuai jalur, dimulai dari gejala kunci (Tabel jalur di bagian Sistem pakar). Pertanyaan turunan dilewati bila gejala kuncinya tidak ada dan dicatat sebagai "tidak ditanyakan", bukan "Tidak". Setiap jalur memuat pertanyaan silang keselamatan (G16, dan G15 bila G16 Ya) kecuali jalur C.
-6. **"Ada keluhan lain juga?"** Bila ya, pilih keluhan kedua; jalurnya ditambahkan tanpa mengulang pertanyaan yang sudah dijawab.
-7. **Inferensi**: forward chaining hybrid + CF (lihat bagian Sistem pakar), lalu transaksi atomik ke Room (< 20 ms): sesi, jawaban (termasuk pemicu), dugaan, jejak aturan, waktu consent, versi KB. Setelah itu sinkronisasi idempoten ke server (antrean pending sync bila offline).
+1. **Pembuka & Langkah 1 — Subjek + Keluhan Utama (1 layar).** Bila ada draf: "Lanjutkan atau mulai baru?". Lalu informed consent (UU PDP). Di bagian atas layar Keluhan Utama terdapat toggle subjek (*Diri sendiri* default memakai profil akun termasuk riwayat alergi E11; *Anggota keluarga/anak* mengisi usia dan jenis kelamin subjek), diikuti pilih 1 keluhan utama: A dada/ulu hati, B BAB cair, C sulit BAB, D nyeri perut. Muat basis pengetahuan lokal (`versi_kb`), buat `id_sesi` (UUID), simpan draf otomatis.
+2. **Langkah 2 — Tanda Bahaya (1 Layar Fokus).** G17–G21 dan G23 selalu ditampilkan; G22 hanya untuk subjek perempuan usia reproduktif (12–50 tahun). Urutan memprioritaskan bahaya paling dekat dengan keluhan utama, tetapi daftarnya tidak pernah dikurangi.
+   - Pasien wajib menekan konfirmasi eksplisit *"Tidak ada satu pun tanda bahaya di atas, Lanjutkan"* bila tidak ada yang dicentang.
+   - Bila ≥ 1 dicentang, banner merah "Anda melaporkan tanda bahaya. Jangan menunda: Hubungi 119" (K6) langsung aktif bersama tombol utama *"Segera Lihat Panduan IGD"* dan opsi *"Lanjut isi detail gejala untuk catatan IGD"*.
+3. **Langkah 3 — Gejala Inti Jalur (2–5 layar, 12 gejala inti).** Tanpa pembuka redundan di Jalur A; hanya Jalur D yang menampilkan Peta Lokasi Nyeri interaktif sebelum `G16`. Pertanyaan memakai tipe jawaban objektif (K5, data-driven dari KB v2), berurutan dari gejala kunci ke turunan dengan gerbang deterministik (turunan dilewati dicatat "tidak ditanyakan" = CF 0). Pertanyaan silang keselamatan `G16` (+ `G15` bila Ya) selalu hadir di jalur A, B, dan D.
+4. **Langkah 4 — Durasi & Faktor Risiko Penentu Triase (1 layar dinamis).**
+   - `F01` durasi: 3 chip cepat sesuai ambang jalur (A: `<7 / 7–13 / ≥14`; B: `<3 / 3–6 / ≥7`; C: `<7 / 7–20 / ≥21`; D: `<24 jam / 1–2 / ≥3 hari`) atau isian 0–365.
+   - `F02` kelompok rentan: usia `<5`/`≥60` otomatis dari profil/subjek; centang ringkas hamil (perempuan 12–50 thn) dan penyakit kronis berat/imun rendah.
+   - Risiko terfokus per jalur (`F03`, `F04`, `E02`, `E05`, `E08`, `E10`, hanya 2–4 butir yang benar-benar menentukan triase). Riwayat alergi (`E11`) otomatis dari profil (`T38`); jam terakhir makan (`E09`) hanya tampil kondisional bila nyeri kanan bawah / G16 Ya / red flag.
+   - Tombol utama *"Lihat Hasil Skrining"* dan tombol opsional *"Punya keluhan pencernaan lain juga?"* di bagian bawah (tanpa mengulang pertanyaan yang sudah dijawab).
+5. **Inferensi**: forward chaining hybrid + CF (data-driven dari `kb.rules`, `kb.pathways`, `cfPakar`), lalu transaksi atomik ke Room (< 20 ms) dan sinkronisasi idempoten ke server.
 
 - Satu pertanyaan per layar untuk gejala dan red flag; layar centang untuk kondisi, tanda waspada, dan pemicu. Bentuk jawaban mengikuti tipe pertanyaan (K5).
 - Bantuan: tautan "Apa maksudnya?", gambar lokasi nyeri (jalur D), dan gambar Bristol Stool Chart.
@@ -419,14 +418,14 @@ Pemicu ditanyakan dalam satu layar centang sesuai jalur ("dalam 3 hari terakhir"
 | E10 | Keluhan muncul setelah makan makanan yang biasanya membuat alergi atau "tidak cocok" (susu, seafood, kacang, telur, gandum, lainnya) | Semua | R21; edukasi menghindari pemicu |
 | E11 | Pernah didiagnosis dokter alergi makanan atau intoleransi laktosa (dari profil) | Semua (layar Kondisi Anda) | Membedakan reaksi baru (R21) dan yang sudah diketahui |
 
-### Jalur pertanyaan per keluhan (K10)
+### Jalur pertanyaan per keluhan (K10 disempurnakan K13)
 
-| Jalur | Pertanyaan pembuka (hanya pengarah) | Urutan gejala: kunci → turunan | Gerbang (turunan dilewati bila…) | Pertanyaan silang keselamatan |
-| --- | --- | --- | --- | --- |
-| A Dada/ulu hati | "Rasanya paling seperti apa?" (panas terbakar di dada / perih di ulu hati / keduanya), menentukan G01 atau G05 yang ditanyakan dulu | G01 → G02 → G03 → G04; G05 → G06 → G07 → G08 | G01 = 0 hari → lewati G02–G04; G05 = tidak ada → lewati G07, G08 (G06 tetap) | G16 (+ G15 bila Ya): nyeri apendisitis sering dimulai di ulu hati |
-| B BAB cair | – | G09 → G10 → G06 → G11 | G09 = 0–2 kali → lewati G10 | G16 (+ G15): apendisitis bisa disertai diare |
-| C Sulit BAB | – | G13 → G12 → G14 → G07 | Bristol 3–7 → lewati G12, G14, G07 | Sudah tercakup G20 dan F03 |
-| D Nyeri perut | "Tunjuk lokasi nyeri" di gambar perut (ulu hati / sekitar pusar / kanan bawah / kiri bawah / menyebar), mengatur urutan dan mengisi ringkasan | G16 → G15 → G11 → G06 → G08; bila lokasi ulu hati, pertanyaan inti jalur A ikut ditanyakan | G16 = Tidak → lewati G15 | Lokasi nyeri tidak pernah dipakai untuk melewati G16 |
+| Jalur | Pembuka | Urutan gejala inti (12 gejala) | Gerbang efisiensi (turunan dilewati bila…) | Pertanyaan silang keselamatan | Risiko penentu triase (Langkah 4) |
+| --- | --- | --- | --- | --- | --- |
+| A Dada/ulu hati | – *(dihapus, K13)* | `G01` → `G02` *(gabungan refluks/asam/berbaring)* → `G05` → `G06` *(mual/begah/cepat kenyang)* | `G01 = 0 hari` → lewati `G02` | `G16` (+ `G15` bila Ya) | `F03` GI atas, `F04` NSAID/tembus punggung, `E10` |
+| B BAB cair | – | `G09` → `G11` → `G10` *(kram/mulas/mual)* | `G09 = 0–2×` → lewati `G10` | `G16` (+ `G15` bila Ya) | `E05` antibiotik 3 bln, `E02` keracunan bersama, `F03`, `E10` |
+| C Sulit BAB | – | `G13` (Bristol) → `G12` → `G14` *(mengejan/tak tuntas/begah)* | `G13` normal ∧ `G12 ≥ 3×` → lewati `G14` | Tercakup `G20` & `F03` | `F03` perubahan BAB mendadak / BB turun / pucat, `E08` obat baru |
+| D Nyeri perut | Peta Lokasi Nyeri interaktif | `G16` → `G15` → `G11` → `G06` *(mual/hilang nafsu makan)* → `G05`/`G01` *(bila ulu hati & ¬G16)* | `G15` hanya bila `G16 = Ya` atau lokasi RLQ/pusar | Lokasi nyeri tidak pernah melewati `G16` | `F03`, `F04` NSAID, `E10`, `E09` *(kondisional RLQ/G16/RF)* |
 
 Gerbang aman karena hanya melewati gejala yang tidak bisa mengaktifkan aturan tanpa gejala kuncinya (mis. R03 dan R04 sama-sama mensyaratkan G01). Red flag tidak pernah dilewati. Gejala yang sudah dijawab di jalur lain tidak ditanyakan ulang. Kalimat pertanyaan boleh berbeda per jalur dengan kode yang sama (mis. G06 "Apakah perihnya disertai mual?" di jalur A dan "Apakah diarenya disertai mual?" di jalur B).
 

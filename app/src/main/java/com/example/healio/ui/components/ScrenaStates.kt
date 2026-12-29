@@ -108,6 +108,7 @@ fun ScrenaFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
 ) {
     val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -124,14 +125,27 @@ fun ScrenaFilterChip(
             color = bg,
             shadowElevation = if (!selected && !ScrenaTheme.colors.isDark) ScrenaTheme.elevation.subtle else 0.dp,
         ) {
-            Text(
-                text = label,
-                style = ScrenaTheme.textScale.caption1,
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            ) {
+                if (leadingIcon != null) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.xs),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = ScrenaTheme.textScale.caption1,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.example.healio.domain.engine
 
 import androidx.compose.runtime.Immutable
+import com.example.healio.domain.model.SymptomInfo
 
 /**
  * Opsi jawaban terstruktur dengan konversi langsung ke CF_user (0.0–1.0) sesuai K5 & PRD Healio.
@@ -100,12 +101,11 @@ sealed interface AnswerType {
 object AnswerTypeCatalog {
     private val map: Map<String, AnswerType> = mapOf(
         "G01" to AnswerType.Frequency(
-            promptHint = "Berapa hari dalam 7 hari terakhir Anda merasakan panas di dada?",
+            promptHint = "Berapa hari dalam 7 hari terakhir Anda merasakan panas/terbakar di dada?",
             options = listOf(
                 AnswerOption("g01_0", "Tidak ada (0 hari)", cfUser = 0.0),
                 AnswerOption("g01_1", "1 hari dalam seminggu", "Ringan / sesekali", cfUser = 0.6),
-                AnswerOption("g01_2_3", "2–3 hari dalam seminggu", "Sering (ambang Montreal)", cfUser = 1.0),
-                AnswerOption("g01_4_7", "4–7 hari dalam seminggu", "Hampir setiap hari", cfUser = 1.0),
+                AnswerOption("g01_2_plus", "2 hari atau lebih dalam seminggu", "Sering (ambang Montreal GERD)", cfUser = 1.0),
             ),
         ),
         "G05" to AnswerType.Intensity3Level(
@@ -117,9 +117,9 @@ object AnswerTypeCatalog {
         ),
         "G06" to AnswerType.Intensity3Level(
             listOf(
-                AnswerOption("g06_0", "Tidak mual", cfUser = 0.0),
-                AnswerOption("g06_1", "Mual ringan", "Nafsu makan turun, masih bisa makan-minum biasa", cfUser = 0.6),
-                AnswerOption("g06_2", "Mual berat", "Asupan makan/minum berkurang signifikan", cfUser = 1.0),
+                AnswerOption("g06_0", "Tidak ada", cfUser = 0.0),
+                AnswerOption("g06_1", "Ringan", "Masih bisa makan dan minum seperti biasa", cfUser = 0.6),
+                AnswerOption("g06_2", "Berat / mengganggu", "Asupan makan/minum berkurang signifikan atau sangat tidak nyaman", cfUser = 1.0),
             )
         ),
         "G07" to AnswerType.Intensity3Level(
@@ -165,6 +165,37 @@ object AnswerTypeCatalog {
 
     private val defaultYesNo = AnswerType.YesNo()
 
-    /** Lookup O(1) tipe jawaban untuk kode gejala. Red flag (G17–G22) selalu Ya/Tidak biner. */
+    /** Lookup O(1) tipe jawaban untuk kode gejala. Red flag (G17–G23) selalu Ya/Tidak biner. */
     fun forSymptom(code: String): AnswerType = map[code] ?: defaultYesNo
+
+    /**
+     * Resolusi tipe jawaban data-driven (K13): memakai definisi `answerType` & `options` dari KB v2
+     * (yang dikelola Ahli Pakar & disetujui Admin) bila tersedia, dengan fallback ke katalog lokal.
+     */
+    fun forSymptom(symptom: SymptomInfo?): AnswerType {
+        if (symptom == null) return defaultYesNo
+        if (symptom.isRedFlag) return defaultYesNo
+        val kbOpts = symptom.options?.takeIf { it.isNotEmpty() }?.map { def ->
+            AnswerOption(
+                id = def.id,
+                label = def.label,
+                subtitle = def.subtitle,
+                cfUser = def.cfUser.coerceIn(0.0, 1.0),
+                isHighFever = def.isHighFever == true,
+            )
+        }
+        if (kbOpts != null) {
+            return when (symptom.answerType?.uppercase()) {
+                "FREQUENCY" -> AnswerType.Frequency(
+                    promptHint = symptom.promptHint ?: symptom.question,
+                    options = kbOpts,
+                )
+                "INTENSITY_3", "INTENSITY" -> AnswerType.Intensity3Level(kbOpts)
+                "TEMPERATURE" -> AnswerType.Temperature(kbOpts)
+                "BRISTOL" -> AnswerType.BristolStool(kbOpts)
+                else -> AnswerType.YesNo(kbOpts)
+            }
+        }
+        return forSymptom(symptom.code)
+    }
 }

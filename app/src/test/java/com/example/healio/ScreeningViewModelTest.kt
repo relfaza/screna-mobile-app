@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.example.healio.data.repository.FakeScreeningSessionStore
 import com.example.healio.data.repository.ScreeningDraftPayload
 import com.example.healio.domain.engine.AnswerOption
-import com.example.healio.domain.engine.ChestOpenerChoice
+import com.example.healio.domain.engine.PainLocationOption
 import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.engine.ScreeningSubject
 import com.example.healio.domain.engine.SymptomAnswer
@@ -58,39 +58,42 @@ class ScreeningViewModelTest {
         store: FakeScreeningSessionStore = FakeScreeningSessionStore(),
         resumeDraftId: String? = null,
         savedStateHandle: SavedStateHandle? = null,
+        selfDefaults: AppContainer.SelfProfileDefaults = AppContainer.SelfProfileDefaults(
+            subject = ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P"),
+            isVulnerableManual = false,
+            allergyNote = null,
+        ),
     ) = ScreeningViewModel(
         loadKnowledgeBase = { kb },
-        loadSelfProfile = { ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P") to false },
+        loadSelfProfile = { selfDefaults },
         sessionStore = store,
         resumeDraftId = resumeDraftId,
         savedStateHandle = savedStateHandle,
     )
 
     @Test
-    fun k6RedFlagContinuesQuestionsAndAllowsSkipToEmergencyS5() = runTest(testDispatcher) {
+    fun k13AndK6SingleScreenRedFlagSupportsImmediateErOrContinue() = runTest(testDispatcher) {
         val store = FakeScreeningSessionStore()
         val vm = createVm(store)
         advanceUntilIdle()
 
-        // K10: SUBJECT -> COMPLAINT (pilih 1 keluhan) -> RED_FLAG (urut sesuai keluhan)
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+        // K13: mulai langsung di COMPLAINT (subjek Diri Sendiri default)
         assertEquals(ScreeningStep.COMPLAINT, vm.uiState.value.step)
 
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
         assertEquals(ScreeningStep.RED_FLAG, vm.uiState.value.step)
-        assertEquals(0, vm.uiState.value.redFlagIndex)
-        assertEquals("G21", vm.uiState.value.currentRedFlag?.code)
+        assertEquals(7, vm.uiState.value.redFlags.size) // G17–G21, G23 + G22 (perempuan 20 thn)
+        assertEquals("G21", vm.uiState.value.redFlags.first().code)
 
-        // Jawab Ya pada G21 -> K6: tidak berhenti, lanjut index 1, banner 119 aktif
-        vm.onEvent(ScreeningEvent.AnswerRedFlag(true))
+        // Centang G21 -> K6: banner 119 aktif langsung & draf tersimpan
+        vm.onEvent(ScreeningEvent.ToggleRedFlag("G21"))
         advanceUntilIdle()
         assertEquals(ScreeningStep.RED_FLAG, vm.uiState.value.step)
-        assertEquals(1, vm.uiState.value.redFlagIndex)
         assertTrue(vm.uiState.value.hasReportedRedFlag)
         assertTrue(store.saveDraftCalls > 0)
 
-        // Tombol "Lewati sisa pertanyaan & lihat hasil" -> langsung S5 (T1) dan commit atomik
+        // Tombol "Segera Lihat Panduan IGD" -> langsung S5 (T1) dan commit atomik
         vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
         advanceUntilIdle()
         assertEquals(ScreeningStep.RESULT, vm.uiState.value.step)
@@ -100,26 +103,28 @@ class ScreeningViewModelTest {
     }
 
     @Test
-    fun backRemovesPreviousAnswerAndUpdatesDraft() = runTest(testDispatcher) {
+    fun backRemovesPreviousSymptomAnswerAndUpdatesDraft() = runTest(testDispatcher) {
         val store = FakeScreeningSessionStore()
         val vm = createVm(store)
         advanceUntilIdle()
 
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_DIARRHEA))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
-        // Jalur B mendahulukan G19 (dehidrasi berat)
-        assertEquals("G19", vm.uiState.value.currentRedFlag?.code)
+        assertEquals("G19", vm.uiState.value.redFlags.first().code)
 
-        vm.onEvent(ScreeningEvent.AnswerRedFlag(false)) // G19 = Tidak
+        vm.onEvent(ScreeningEvent.ConfirmRedFlags)
+        assertEquals(ScreeningStep.SYMPTOMS, vm.uiState.value.step)
+        assertEquals("G09", vm.uiState.value.currentSymptom?.code)
+
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g09_3_5", "3–5 kali", cfUser = 1.0)))
         advanceUntilIdle()
-        assertEquals(1, vm.uiState.value.redFlagIndex)
-        assertTrue("G19" in vm.uiState.value.answers)
+        assertEquals(1, vm.uiState.value.symptomIndex)
+        assertTrue("G09" in vm.uiState.value.answers)
 
         vm.onEvent(ScreeningEvent.Back)
         advanceUntilIdle()
-        assertEquals(0, vm.uiState.value.redFlagIndex)
-        assertFalse("G19" in vm.uiState.value.answers)
+        assertEquals(0, vm.uiState.value.symptomIndex)
+        assertFalse("G09" in vm.uiState.value.answers)
     }
 
     @Test
@@ -128,13 +133,10 @@ class ScreeningViewModelTest {
         val vm = createVm(store)
         advanceUntilIdle()
 
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
-        vm.onEvent(ScreeningEvent.AnswerRedFlag(false))
         advanceUntilIdle()
 
-        // Simpan draf & keluar
         vm.onEvent(ScreeningEvent.RequestCancel)
         assertTrue(vm.uiState.value.showCancelDialog)
         var exit1: ScreeningEffect? = null
@@ -145,7 +147,6 @@ class ScreeningViewModelTest {
         assertEquals(ScreeningEffect.ExitToHome, exit1)
         assertNotNull(store.storedDraft)
 
-        // Buang draf & keluar
         vm.onEvent(ScreeningEvent.RequestCancel)
         var exit2: ScreeningEffect? = null
         val j2 = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { exit2 = vm.effects.first() }
@@ -158,14 +159,14 @@ class ScreeningViewModelTest {
     }
 
     @Test
-    fun resumeDraftRestoresSavedStepAndAnswers() = runTest(testDispatcher) {
+    fun resumeDraftRestoresSavedStepAndAnswersIncludingLegacyStepNames() = runTest(testDispatcher) {
         val draft = ScreeningDraftPayload(
             sessionUuid = "draft-uuid-99",
             consentAtIso = "2026-12-20T08:00:00Z",
             stepName = ScreeningStep.CONTEXT.name,
             subject = ScreeningSubject(isSelf = false, label = "Anak", ageYears = 4, gender = "L"),
             selectedCategories = listOf("DIARRHEA"),
-            redFlagIndex = 4,
+            redFlagIndex = 0,
             symptomIndex = 0,
             durationDays = 2,
             isVulnerable = false,
@@ -182,7 +183,7 @@ class ScreeningViewModelTest {
         assertEquals("draft-uuid-99", s.sessionUuid)
         assertEquals(ScreeningStep.CONTEXT, s.step)
         assertEquals(4, s.subject.ageYears)
-        assertTrue(s.effectiveVulnerable) // usia 4 tahun otomatis rentan!
+        assertTrue(s.effectiveVulnerable) // usia 4 tahun otomatis rentan
         assertEquals(2, s.durationDays)
         assertTrue("G17" in s.answers)
     }
@@ -208,16 +209,19 @@ class ScreeningViewModelTest {
         var syncedKb = false
         val vm = ScreeningViewModel(
             loadKnowledgeBase = { kb },
-            loadSelfProfile = { ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P") to false },
+            loadSelfProfile = {
+                AppContainer.SelfProfileDefaults(
+                    subject = ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P"),
+                )
+            },
             sessionStore = store,
             onSyncKnowledgeBase = { syncedKb = true },
         )
         advanceUntilIdle()
 
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
-        vm.onEvent(ScreeningEvent.AnswerRedFlag(true))
+        vm.onEvent(ScreeningEvent.ToggleRedFlag("G21"))
         vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
         advanceUntilIdle()
 
@@ -233,8 +237,8 @@ class ScreeningViewModelTest {
             consentAtIso = "2026-12-20T08:00:00Z",
             stepName = ScreeningStep.COMPLAINT.name,
             subject = ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P"),
-            selectedCategories = listOf("GERD"),
-            redFlagIndex = 5,
+            selectedCategories = listOf(ScreeningPathwayCatalog.CAT_CHEST),
+            redFlagIndex = 0,
             symptomIndex = 0,
             durationDays = 7,
             isVulnerable = true,
@@ -243,7 +247,6 @@ class ScreeningViewModelTest {
             answers = mapOf("G17" to SymptomAnswer("no", "Tidak", 0.0)),
             startedAtEpochMs = 1_700_000_000L,
             vulnerableItems = setOf(ContextFactorCatalog.PREGNANT),
-            alarmSignItems = setOf("DYSPHAGIA"),
         )
         val store = FakeScreeningSessionStore(initialDraft = draft)
         val savedState = SavedStateHandle(mapOf(ScreeningViewModel.KEY_ACTIVE_DRAFT_UUID to "proc-death-uuid-1"))
@@ -257,7 +260,6 @@ class ScreeningViewModelTest {
         assertEquals(7, s.durationDays)
         assertTrue(s.isVulnerableManual)
         assertTrue(ContextFactorCatalog.PREGNANT in s.selectedVulnerableItems)
-        assertTrue("DYSPHAGIA" in s.selectedAlarmSigns)
     }
 
     @Test
@@ -269,10 +271,9 @@ class ScreeningViewModelTest {
         val vm = createVm(store = store)
         advanceUntilIdle()
 
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
-        vm.onEvent(ScreeningEvent.AnswerRedFlag(true))
+        vm.onEvent(ScreeningEvent.ToggleRedFlag("G21"))
         vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
         advanceUntilIdle()
 
@@ -280,7 +281,6 @@ class ScreeningViewModelTest {
         assertNull(vm.uiState.value.savedServerId)
         assertEquals(1, store.commitCalls)
 
-        // Koneksi kembali -> tekan tombol "Sinkronkan" di S6
         store.nextCommitOnline = true
         vm.onEvent(ScreeningEvent.RetryCommitSync)
         advanceUntilIdle()
@@ -291,92 +291,148 @@ class ScreeningViewModelTest {
     }
 
     @Test
-    fun granularContextTogglesDeriveFlagsCorrectly() = runTest(testDispatcher) {
-        val vm = createVm()
+    fun t38ProfileAllergyAutoPopulatesE11AndResetsCleanlyOnFamilyAndRestart() = runTest(testDispatcher) {
+        val vm = createVm(
+            selfDefaults = AppContainer.SelfProfileDefaults(
+                subject = ScreeningSubject(isSelf = true, label = "Dina", ageYears = 20, gender = "P"),
+                isVulnerableManual = true,
+                allergyNote = "Udang dan kacang",
+            )
+        )
         advanceUntilIdle()
 
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
-        vm.onEvent(ScreeningEvent.ToggleVulnerableItem(ContextFactorCatalog.CHRONIC_DISEASE))
-        vm.onEvent(ScreeningEvent.ToggleAlarmSign("DYSPHAGIA"))
-        vm.onEvent(ScreeningEvent.ToggleDrugRiskItem("NSAID_ROUTINE"))
+        assertTrue(vm.uiState.value.hasAllergyHistory)
+        assertEquals("Udang dan kacang", vm.uiState.value.allergyNote)
+        assertTrue("E11" in vm.uiState.value.effectiveTriggers)
 
-        assertTrue(vm.uiState.value.isVulnerableManual)
-        assertTrue(vm.uiState.value.hasAlarmSigns)
-        assertTrue(vm.uiState.value.hasDrugRiskFactor)
-
-        vm.onEvent(ScreeningEvent.ToggleVulnerableItem(ContextFactorCatalog.CHRONIC_DISEASE))
-        vm.onEvent(ScreeningEvent.ToggleAlarmSign("DYSPHAGIA"))
-        vm.onEvent(ScreeningEvent.ToggleDrugRiskItem("NSAID_ROUTINE"))
-
+        // Ganti ke anggota keluarga -> tidak mewarisi alergi & kerentanan akun sendiri
+        vm.onEvent(ScreeningEvent.SelectFamilySubject(ageYears = 10, gender = "L"))
+        assertFalse(vm.uiState.value.hasAllergyHistory)
+        assertNull(vm.uiState.value.allergyNote)
         assertFalse(vm.uiState.value.isVulnerableManual)
-        assertFalse(vm.uiState.value.hasAlarmSigns)
-        assertFalse(vm.uiState.value.hasDrugRiskFactor)
+
+        // Restart -> kembali ke default profil akun sendiri (bug fix Restart!)
+        vm.onEvent(ScreeningEvent.Restart)
+        assertTrue(vm.uiState.value.subject.isSelf)
+        assertTrue(vm.uiState.value.isVulnerableManual)
+        assertTrue(vm.uiState.value.hasAllergyHistory)
+        assertEquals("Udang dan kacang", vm.uiState.value.allergyNote)
     }
 
     @Test
-    fun tc30PathwayAGateSkipsDerivedSymptomsWhileKeepingG06AndCrossG16() = runTest(testDispatcher) {
+    fun k13PathwayAIsUltraConcise4QuestionsWithGateAndCrossSafetyG16() = runTest(testDispatcher) {
         val store = FakeScreeningSessionStore()
         val vm = createVm(store)
         advanceUntilIdle()
 
-        // Jalur A (Dada/Ulu Hati)
-        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+        // Langkah 1: Pilih Jalur A (Dada/Ulu Hati) — tanpa layar pembuka redundan!
         vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
         vm.onEvent(ScreeningEvent.ConfirmComplaints)
 
-        // Lewati seluruh red flag G17–G23 dengan Tidak (termasuk G22 karena Dina 20 tahun perempuan)
-        assertEquals(7, vm.uiState.value.redFlags.size)
-        assertEquals("G21", vm.uiState.value.redFlags.first().code)
-        assertTrue(vm.uiState.value.redFlags.any { it.code == "G23" })
-        repeat(vm.uiState.value.redFlags.size) {
-            vm.onEvent(ScreeningEvent.AnswerRedFlag(false))
-        }
-        assertEquals(ScreeningStep.CONTEXT, vm.uiState.value.step)
-
-        vm.onEvent(ScreeningEvent.SetDuration(2))
-        vm.onEvent(ScreeningEvent.ConfirmContext)
-        assertEquals(ScreeningStep.TRIGGERS, vm.uiState.value.step)
-        vm.onEvent(ScreeningEvent.ConfirmTriggers)
-        assertEquals(ScreeningStep.PATHWAY_OPENER, vm.uiState.value.step)
-
-        vm.onEvent(ScreeningEvent.SelectChestOpener(ChestOpenerChoice.HEARTBURN))
-        vm.onEvent(ScreeningEvent.ConfirmPathwayOpener)
+        // Langkah 2: 1 Layar Red Flag -> "Tidak ada tanda bahaya"
+        assertEquals(ScreeningStep.RED_FLAG, vm.uiState.value.step)
+        vm.onEvent(ScreeningEvent.ConfirmRedFlags)
         assertEquals(ScreeningStep.SYMPTOMS, vm.uiState.value.step)
 
-        // TC30: G01 = 0 hari -> lewati G02, G03, G04; langsung ke G05
+        // Langkah 3: Jalur A hanya menanyakan G01 -> (gerbang lewati G02) -> G05 -> G06 -> G16 (silang)
         val askedCodes = mutableListOf<String>()
         assertEquals("G01", vm.uiState.value.currentSymptom?.code)
         askedCodes.add("G01")
-        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("0", "0 hari", cfUser = 0.0)))
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g01_0", "0 hari", cfUser = 0.0)))
 
-        // G05 = Tidak ada -> G06 tetap ditanyakan, G07 & G08 dilewati
+        // G02 otomatis dilewati gerbang! Langsung ke G05
         assertEquals("G05", vm.uiState.value.currentSymptom?.code)
         askedCodes.add("G05")
-        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("none", "Tidak ada", cfUser = 0.0)))
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g05_2", "Mengganggu", cfUser = 1.0)))
 
         assertEquals("G06", vm.uiState.value.currentSymptom?.code)
         askedCodes.add("G06")
-        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("none", "Tidak", cfUser = 0.0)))
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g06_2", "Berat", cfUser = 1.0)))
 
-        // Pertanyaan silang keselamatan G16 tetap ditanyakan
         assertEquals("G16", vm.uiState.value.currentSymptom?.code)
         askedCodes.add("G16")
         vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("no", "Tidak", cfUser = 0.0)))
 
-        // Masuk layar "Ada keluhan lain juga?"
-        assertEquals(ScreeningStep.ADDITIONAL_COMPLAINT, vm.uiState.value.step)
+        // Langsung ke Langkah 4 (CONTEXT terfokus), tidak ada layar pemicu atau pembuka tambahan!
+        assertEquals(ScreeningStep.CONTEXT, vm.uiState.value.step)
         assertEquals(listOf("G01", "G05", "G06", "G16"), askedCodes)
-        val skipped = vm.uiState.value.skippedSymptomCodes
-        assertTrue(setOf("G02", "G03", "G04", "G07", "G08").all { it in skipped })
+        assertTrue("G02" in vm.uiState.value.skippedSymptomCodes)
+        assertTrue("G15" in vm.uiState.value.skippedSymptomCodes)
 
-        // Tambah keluhan kedua: Diare (Jalur B) -> tidak boleh mengulang G06, G16, atau pemicu E10
+        // Jalur A hanya menampilkan 3 risiko terfokus (F03_UPPER, F04_NSAID, E10)
+        assertEquals(3, vm.uiState.value.activeRiskItems.size)
+        val nsaidItem = vm.uiState.value.activeRiskItems.first { it.id == "F04_NSAID" }
+        vm.onEvent(ScreeningEvent.ToggleRiskItem(nsaidItem))
+        assertTrue(vm.uiState.value.hasDrugRiskFactor)
+
+        vm.onEvent(ScreeningEvent.SetDuration(3))
+        vm.onEvent(ScreeningEvent.ConfirmContextAndEvaluate)
+        advanceUntilIdle()
+
+        // K13 R05 (G05 + G06 -> P02 80%) + F04 (NSAID) -> T2 Konsultasi Dokter!
+        assertEquals(ScreeningStep.RESULT, vm.uiState.value.step)
+        assertEquals("P02", vm.uiState.value.result?.primarySuspected?.code)
+        assertEquals(80, vm.uiState.value.result?.primarySuspected?.cfPercent)
+        assertEquals("T2", vm.uiState.value.result?.triageCode)
+    }
+
+    @Test
+    fun k13PathwayDUsesPainMapAndTriggersP05T1OnRlqPlusFever() = runTest(testDispatcher) {
+        val store = FakeScreeningSessionStore()
+        val vm = createVm(store)
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_ABDOMINAL))
+        vm.onEvent(ScreeningEvent.ConfirmComplaints)
+        vm.onEvent(ScreeningEvent.ConfirmRedFlags)
+
+        // Jalur D masuk Peta Lokasi Nyeri
+        assertEquals(ScreeningStep.PATHWAY_OPENER, vm.uiState.value.step)
+        vm.onEvent(ScreeningEvent.SelectPainLocation(PainLocationOption.RLQ))
+        vm.onEvent(ScreeningEvent.ConfirmPathwayOpener)
+        assertEquals(ScreeningStep.SYMPTOMS, vm.uiState.value.step)
+
+        // G16 -> Ya, G15 -> Tidak, G11 -> Demam, G06 -> Ringan
+        assertEquals("G16", vm.uiState.value.currentSymptom?.code)
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("yes", "Ya", cfUser = 1.0)))
+        assertEquals("G15", vm.uiState.value.currentSymptom?.code)
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("no", "Tidak", cfUser = 0.0)))
+        assertEquals("G11", vm.uiState.value.currentSymptom?.code)
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("fever_mid", "37,5–38,4 °C", cfUser = 1.0)))
+        assertEquals("G06", vm.uiState.value.currentSymptom?.code)
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g06_1", "Ringan", cfUser = 0.6)))
+
+        assertEquals(ScreeningStep.CONTEXT, vm.uiState.value.step)
+        assertTrue(vm.uiState.value.showLastMealInput) // E09 otomatis tampil karena RLQ + G16=Ya
+
+        vm.onEvent(ScreeningEvent.SetDuration(1))
+        vm.onEvent(ScreeningEvent.SetLastMealTime("2–6 jam yang lalu"))
+        vm.onEvent(ScreeningEvent.ConfirmContextAndEvaluate)
+        advanceUntilIdle()
+
+        assertEquals("P05", vm.uiState.value.result?.primarySuspected?.code)
+        assertEquals("T1", vm.uiState.value.result?.triageCode)
+        assertEquals("2–6 jam yang lalu", vm.uiState.value.result?.lastMealTime)
+    }
+
+    @Test
+    fun k13OptionalAdditionalComplaintAvoidsRepeatingAlreadyAnsweredSymptoms() = runTest(testDispatcher) {
+        val vm = createVm()
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
+        vm.onEvent(ScreeningEvent.ConfirmComplaints)
+        vm.onEvent(ScreeningEvent.ConfirmRedFlags)
+        // Jawab seluruh jalur A (G01=0, G05=0, G06=0, G16=0)
+        repeat(4) { vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("no", "Tidak", cfUser = 0.0))) }
+        assertEquals(ScreeningStep.CONTEXT, vm.uiState.value.step)
+
+        // Ketuk opsi "Punya keluhan pencernaan lain juga?" -> Diare
+        vm.onEvent(ScreeningEvent.OpenAdditionalComplaint)
+        assertEquals(ScreeningStep.ADDITIONAL_COMPLAINT, vm.uiState.value.step)
         vm.onEvent(ScreeningEvent.SelectAdditionalComplaint(ScreeningPathwayCatalog.CAT_DIARRHEA))
-        assertEquals(ScreeningStep.TRIGGERS, vm.uiState.value.step)
-        assertFalse(vm.uiState.value.activeTriggerOptions.any { it.code == "E10" })
-        vm.onEvent(ScreeningEvent.ConfirmTriggers)
         assertEquals(ScreeningStep.SYMPTOMS, vm.uiState.value.step)
         val secondaryCodes = vm.uiState.value.activeSymptomSteps.map { it.symptom.code }
-        assertFalse("G06 tidak boleh diulang di jalur kedua", "G06" in secondaryCodes)
         assertFalse("G16 tidak boleh diulang di jalur kedua", "G16" in secondaryCodes)
         assertEquals("G09", secondaryCodes.first())
     }

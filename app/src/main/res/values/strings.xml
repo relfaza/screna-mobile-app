@@ -38,7 +38,7 @@
     <string name="home_cd_notifications_unread">Notifikasi (%1$d belum dibaca)</string>
     <string name="home_pending_sync_banner">%1$d sesi skrining menunggu sinkronisasi ke server.</string>
     <string name="home_action_sync_short">Sinkron</string>
-    <string name="home_hero_badge">±4 menit · Offline</string>
+    <string name="home_hero_badge">±1 menit · Offline</string>
     <string name="home_hero_title">Skrining awal gangguan pencernaan</string>
     <string name="home_hero_desc_new">Jawab pertanyaan singkat untuk memeriksa tanda bahaya lebih dulu dan langkah penanganan yang sesuai.</string>
     <string name="home_hero_desc_draft">Ada draf skrining yang belum selesai. Lanjutkan atau mulai pemeriksaan baru kapan saja.</string>
@@ -80,6 +80,10 @@
     <string name="screening_stage_1">Tahap 1/3 · Tanda Bahaya</string>
     <string name="screening_stage_2">Tahap 2/3 · Informasi Umum</string>
     <string name="screening_stage_3">Tahap 3/3 · Pemicu &amp; Gejala</string>
+    <string name="screening_k13_stage_1">Langkah 1/4 · Keluhan Utama</string>
+    <string name="screening_k13_stage_2">Langkah 2/4 · Tanda Bahaya</string>
+    <string name="screening_k13_stage_3">Langkah 3/4 · Gejala Inti</string>
+    <string name="screening_k13_stage_4">Langkah 4/4 · Durasi &amp; Risiko</string>
     <string name="screening_cd_cancel">Batalkan skrining</string>
     <string name="screening_nav_home">Beranda</string>
     <string name="screening_nav_back">Kembali</string>
@@ -94,6 +98,8 @@
     <string name="screening_subject_title">Skrining ini untuk siapa?</string>
     <string name="screening_subject_subtitle">Usia dan jenis kelamin subjek membantu menyesuaikan pertanyaan tanda bahaya dan faktor usia rentan.</string>
     <string name="screening_subject_self_title">Diri sendiri</string>
+    <string name="screening_subject_compact_label">Skrining untuk siapa?</string>
+    <string name="screening_subject_family_short">Keluarga / Anak</string>
     <string name="screening_subject_self_base">Memakai data profil akun Anda</string>
     <string name="screening_subject_age_suffix"> · Usia %1$d tahun</string>
     <string name="screening_subject_gender_m">Laki-laki</string>
@@ -105,6 +111,21 @@
     <string name="screening_subject_start_btn">Lanjut Pilih Keluhan Utama</string>
 
     <string name="screening_rf_badge">Tanda Bahaya · %1$d/%2$d</string>
+    <string name="screening_rf_checklist_title">Apakah Anda mengalami tanda bahaya berikut?</string>
+    <string name="screening_rf_checklist_subtitle">Periksa daftar di bawah dengan cermat. Bila ada minimal 1 tanda bahaya, Screna langsung memprioritaskan panduan IGD.</string>
+    <string name="screening_rf_none_continue">Tidak ada satu pun tanda bahaya di atas, Lanjutkan</string>
+    <string name="screening_rf_go_er_now">Segera Lihat Panduan IGD (Disarankan)</string>
+    <string name="screening_rf_continue_for_er_notes">Lanjut isi detail gejala untuk catatan IGD</string>
+    <string name="screening_k13_context_title">Durasi &amp; Faktor Risiko</string>
+    <string name="screening_k13_context_subtitle">Informasi singkat ini menentukan apakah keluhan cukup dipantau mandiri atau perlu segera diperiksa dokter.</string>
+    <string name="screening_k13_risks_title">Tanda Waspada &amp; Risiko Terkait</string>
+    <string name="screening_k13_risks_subtitle">Centang yang sesuai (lewati bila tidak ada).</string>
+    <string name="screening_k13_allergy_from_profile">Riwayat alergi dari profil tercatat otomatis: %1$s (E11 aktif).</string>
+    <string name="screening_k13_submit_btn">Lihat Hasil Skrining</string>
+    <string name="screening_k13_add_other_complaint">Punya keluhan pencernaan lain juga?</string>
+    <string name="screening_pain_diagram_cd">Peta interaktif lokasi nyeri perut: ulu hati, sekitar pusar, perut kanan bawah, perut kiri bawah, atau menyebar</string>
+    <string name="screening_additional_back_to_context">Kembali ke Durasi &amp; Risiko</string>
+    <string name="screening_symptom_badge_clean">Gejala · %1$d/%2$d</string>
     <string name="screening_explain_show">Apa maksudnya?</string>
     <string name="screening_explain_hide">Sembunyikan penjelasan</string>
     <string name="screening_answer_yes">Ya</string>
@@ -238,6 +259,11 @@
     <string name="s5_dont_default_3">Jangan minum obat pencahar atau antinyeri tanpa arahan tenaga medis.</string>
     <string name="s5_dont_anaphylaxis">Jangan makan atau minum lagi makanan/obat yang dicurigai memicu alergi. Bila sudah memiliki rencana tindakan alergi dari dokter, segera ikuti.</string>
     <string name="s5_er_context_title">Informasi Tambahan untuk Petugas IGD</string>
+    <string name="s5_er_pain_location">•  Lokasi nyeri: %1$s</string>
+    <string name="s5_er_last_meal">•  Jam terakhir makan/minum: %1$s</string>
+    <string name="s5_er_allergy_note">•  Riwayat alergi: %1$s</string>
+    <string name="s5_er_allergy_yes">•  Riwayat alergi makanan / intoleransi laktosa: Ya</string>
+    <string name="s5_er_trigger_item">•  Faktor risiko/pemicu: %1$s</string>
     <string name="s6_trigger_edu_badge">Prioritas sesuai pemicu Anda</string>
     <string name="result_skipped_answers_title">Pertanyaan dilewati (gerbang)</string>
     <string name="result_skipped_label">Tidak ditanyakan</string>
@@ -477,6 +503,7 @@
     <string name="profile_not_filled">Belum diisi</string>
     <string name="profile_phone_row">No. HP: %1$s</string>
     <string name="profile_birth_gender_row">Tanggal lahir: %1$s · Jenis kelamin: %2$s</string>
+    <string name="profile_allergy_row">Riwayat alergi: %1$s</string>
     <string name="profile_vulnerable_badge">Termasuk kelompok rentan (otomatis diterapkan ke F02 saat skrining).</string>
     <string name="profile_consent_time">Persetujuan UU PDP tercatat %1$s.</string>
     <string name="profile_consent_in_account">di akun Anda</string>
@@ -515,6 +542,9 @@
     <string name="edit_profile_birth_supporting">Memengaruhi penilaian otomatis kelompok usia rentan (F02).</string>
     <string name="edit_profile_f02_title">Saya termasuk kelompok rentan (F02)</string>
     <string name="edit_profile_f02_desc">Hamil, penyakit kronis (diabetes, jantung, ginjal), atau imunokompromais.</string>
+    <string name="edit_profile_allergy_label">Riwayat alergi makanan / obat (opsional)</string>
+    <string name="edit_profile_allergy_placeholder">Contoh: udang, kacang, susu / intoleransi laktosa</string>
+    <string name="edit_profile_allergy_supporting">Otomatis mengisi E11 saat skrining &amp; ikut pada ringkasan IGD/dokter.</string>
     <string name="edit_profile_save_btn">Simpan Perubahan</string>
 
     <string name="notif_settings_title">Pengaturan Notifikasi</string>

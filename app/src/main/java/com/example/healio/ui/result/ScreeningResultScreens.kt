@@ -278,25 +278,31 @@ fun EmergencyResultScreen(
                 }
             }
 
-            if (result.triggers.isNotEmpty() || !result.lastMealTime.isNullOrBlank() || !result.painLocation.isNullOrBlank()) {
+            if (result.triggers.isNotEmpty() || !result.lastMealTime.isNullOrBlank() || !result.painLocation.isNullOrBlank() || !result.allergyNote.isNullOrBlank()) {
                 SectionCard(stringResource(R.string.s5_er_context_title)) {
                     result.painLocation?.let { loc ->
                         Text(
-                            text = "•  Lokasi nyeri: $loc",
+                            text = stringResource(R.string.s5_er_pain_location, loc),
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     result.lastMealTime?.let { meal ->
                         Text(
-                            text = "•  Jam terakhir makan/minum: $meal",
+                            text = stringResource(R.string.s5_er_last_meal, meal),
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    if ("E11" in result.triggers) {
+                    if (!result.allergyNote.isNullOrBlank()) {
                         Text(
-                            text = "•  Riwayat alergi makanan/intoleransi laktosa: Ya",
+                            text = stringResource(R.string.s5_er_allergy_note, result.allergyNote),
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    } else if ("E11" in result.triggers) {
+                        Text(
+                            text = stringResource(R.string.s5_er_allergy_yes),
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -304,7 +310,7 @@ fun EmergencyResultScreen(
                     result.triggers.filter { it != "E11" }.sorted().forEach { code ->
                         val title = ScreeningPathwayCatalog.ALL_TRIGGER_OPTIONS[code]?.title ?: code
                         Text(
-                            text = "•  Pemicu: $title",
+                            text = stringResource(R.string.s5_er_trigger_item, title),
                             style = ScrenaTheme.textScale.callout,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

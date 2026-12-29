@@ -17,6 +17,19 @@ Perlu disalin ke laporan Word:
 
 ---
 
+## Versi dokumen: 2026-12-29.1
+Oleh: agen Antigravity atas permintaan Farrel
+Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)
+Berubah:
+- `KEPUTUSAN.md`: tambah **K13** (penyederhanaan alur skrining menjadi 4 tahap ringkas ~45–90 detik berbasis pedoman ACG/NICE/WGO/Rome IV/Alvarado/PPK FKTP/NHS 111: Subjek+Keluhan 1 layar, 1 Layar Fokus Red Flag G17–G23, 12 gejala inti tanpa duplikasi, 1 layar Durasi & Risiko penentu triase terfokus per jalur, struktur data-driven KB v2 untuk Ahli Pakar S9 & Admin S10).
+- `PRD_Screna.md`: perbarui F-4 Alur Skrining dan Tabel Jalur Pertanyaan mengikuti K13.
+- `TUGAS.md`: perbarui status T16, T17, T36, T37, T38 (Android selesai) dan T42 (gambar ulang diagram Core Screening sesuai K13).
+Perlu disalin ke laporan Word:
+- [ ] PAIM: Bab 4 (alur 4 tahap ringkas K13, tabel 12 gejala inti & gerbang per jalur, tabel risiko penentu triase per jalur).
+- [ ] PAB: Section layar skrining (4 langkah ringkas K13, riwayat alergi profil T38).
+
+---
+
 ## Versi dokumen: 2026-12-21.3
 Oleh: Rizky (disusun dengan bantuan Claude)
 Repo kode terkait: screna-mobile-app@f00d1bd, screna-pwa@3c6381a

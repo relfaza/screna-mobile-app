@@ -56,6 +56,9 @@ data class ScreeningDraftPayload(
     val primaryAnsweredSymptomCodes: Set<String>? = null,
     val primaryAskedTriggerCodes: Set<String>? = null,
     val skippedSymptomCodes: Set<String>? = null,
+    /** Catatan alergi profil (T38/K13) & item risiko jalur yang dicentang. */
+    val allergyNote: String? = null,
+    val selectedRiskItemIds: Set<String>? = null,
 )
 
 data class CommitOutcome(

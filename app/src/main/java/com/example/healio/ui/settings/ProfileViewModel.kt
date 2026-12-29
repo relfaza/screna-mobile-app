@@ -38,6 +38,7 @@ sealed interface ProfileEvent {
         val tanggalLahir: String?,
         val jenisKelamin: String?,
         val kelompokRentanManual: Boolean,
+        val riwayatAlergi: String = "",
     ) : ProfileEvent
     data class ToggleFollowUpReminder(val enabled: Boolean) : ProfileEvent
     data class SubmitChangePassword(
@@ -132,12 +133,13 @@ class ProfileViewModel(
                         jenisKelamin = event.jenisKelamin,
                         tahunLahir = birthYear,
                         kelompokRentanManual = event.kelompokRentanManual,
+                        riwayatAlergi = event.riwayatAlergi.trim().take(250),
                     )
                 )
                 _uiState.update {
                     it.copy(
                         busy = false,
-                        message = "Profil berhasil diperbarui. Aturan kelompok rentan (F02) dan syarat G22 otomatis menyesuaikan.",
+                        message = "Profil berhasil diperbarui. Aturan kelompok rentan (F02), G22, dan riwayat alergi (E11) otomatis menyesuaikan.",
                     )
                 }
             } catch (e: ApiException) {

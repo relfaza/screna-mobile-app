@@ -171,6 +171,13 @@ fun AccountScreen(
                 style = ScrenaTheme.textScale.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            user.riwayatAlergi?.takeIf { it.isNotBlank() }?.let { allergy ->
+                Text(
+                    text = stringResource(R.string.profile_allergy_row, allergy),
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (user.kelompokRentanManual || isVulnerableByAge(user.tahunLahir)) {
                 ScrenaBanner(
                     message = stringResource(R.string.profile_vulnerable_badge),

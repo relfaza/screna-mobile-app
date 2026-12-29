@@ -50,6 +50,8 @@ data class UserProfileDto(
     val tanggalLahir: String?,
     /** L | P */
     val jenisKelamin: String?,
+    /** Riwayat alergi makanan/obat opsional (T38 → otomatis mengisi E11 & ringkasan IGD/dokter). */
+    val riwayatAlergi: String? = null,
 )
 
 /** [refreshToken] dan [accessExpiresIn] (detik) selalu diisi server untuk aplikasi Android. */
@@ -110,6 +112,7 @@ data class ProfileUpdateRequest(
     val tahunLahir: Int? = null,
     val kelompokRentanManual: Boolean? = null,
     val pengingatAktif: Boolean? = null,
+    val riwayatAlergi: String? = null,
 )
 
 data class ChangePasswordRequest(

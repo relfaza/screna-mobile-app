@@ -124,6 +124,7 @@ fun EditProfileScreen(
     var tanggalLahir by rememberSaveable(user.id) { mutableStateOf(user.tanggalLahir) }
     var jenisKelamin by rememberSaveable(user.id) { mutableStateOf(user.jenisKelamin) }
     var vulnerableManual by rememberSaveable(user.id) { mutableStateOf(user.kelompokRentanManual) }
+    var riwayatAlergi by rememberSaveable(user.id) { mutableStateOf(user.riwayatAlergi.orEmpty()) }
     var openPicker by remember { mutableStateOf(false) }
 
     val formattedDate = tanggalLahir?.let { runCatching { LocalDate.parse(it).format(EDIT_DATE_FMT) }.getOrNull() }.orEmpty()
@@ -193,6 +194,17 @@ fun EditProfileScreen(
             )
         }
 
+        ScrenaCard {
+            ScrenaTextField(
+                value = riwayatAlergi,
+                onValueChange = { riwayatAlergi = it.take(250) },
+                label = stringResource(R.string.edit_profile_allergy_label),
+                placeholder = stringResource(R.string.edit_profile_allergy_placeholder),
+                supportingText = stringResource(R.string.edit_profile_allergy_supporting),
+                singleLine = false,
+            )
+        }
+
         state.message?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.SUCCESS) }
         state.error?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.DANGER) }
 
@@ -207,6 +219,7 @@ fun EditProfileScreen(
                         tanggalLahir = tanggalLahir,
                         jenisKelamin = jenisKelamin,
                         kelompokRentanManual = vulnerableManual,
+                        riwayatAlergi = riwayatAlergi,
                     )
                 )
             },
