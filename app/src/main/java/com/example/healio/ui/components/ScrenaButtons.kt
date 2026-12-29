@@ -60,7 +60,7 @@ fun ScrenaPrimaryButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
-        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
         label = "primary_btn_scale",
     )
     val shape = RoundedCornerShape(if (pill) ScrenaTheme.radius.pill else ScrenaTheme.radius.button)
@@ -122,7 +122,7 @@ fun ScrenaSecondaryButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
-        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
         label = "secondary_btn_scale",
     )
     val shape = RoundedCornerShape(if (pill) ScrenaTheme.radius.pill else ScrenaTheme.radius.button)

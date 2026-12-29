@@ -20,22 +20,22 @@ fun triageLabel(code: String): String = when (code.trim().uppercase()) {
 
 /** Label lengkap tanpa pengulangan kata untuk ekspor PDF ringkasan skrining. */
 fun triageFullLabel(code: String, name: String): String = when (code.trim().uppercase()) {
-    "T1" -> "IGD — Gawat Darurat"
+    "T1" -> "IGD - Gawat Darurat"
     "T2" -> "Konsultasi Dokter"
     "T3" -> "Rawat Mandiri & Pemantauan"
     else -> name.ifBlank { code.trim() }
 }
 
-/** Label ramah orang awam untuk rentang triase materi edukasi (mis. "T3 sampai T2" → "Rawat Mandiri – Dokter"). */
+/** Label ramah orang awam untuk rentang triase materi edukasi (mis. "T3 sampai T2" -> "Rawat Mandiri - Dokter"). */
 fun triageRangeLabel(rawRange: String, fallback: String = ""): String {
     val trimmed = rawRange.trim()
     if (trimmed.isEmpty()) return fallback
     val normalized = trimmed.lowercase().replace(Regex("\\s+"), " ")
     return when (normalized) {
         "selalu t1", "t1" -> "Segera IGD"
-        "t3 sampai t2", "t2 sampai t3" -> "Rawat Mandiri – Dokter"
-        "t3 sampai t1", "t1 sampai t3" -> "Rawat Mandiri – IGD"
-        "t2 sampai t1", "t1 sampai t2" -> "Dokter – IGD"
+        "t3 sampai t2", "t2 sampai t3" -> "Rawat Mandiri - Dokter"
+        "t3 sampai t1", "t1 sampai t3" -> "Rawat Mandiri - IGD"
+        "t2 sampai t1", "t1 sampai t2" -> "Dokter - IGD"
         "selalu t2", "t2" -> "Konsultasi Dokter"
         "selalu t3", "t3" -> "Rawat Mandiri"
         else -> TRIAGE_TOKEN_REGEX.replace(trimmed) { match ->

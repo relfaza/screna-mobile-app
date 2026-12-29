@@ -11,8 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -26,8 +27,8 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +38,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,6 +65,7 @@ import com.example.healio.data.AuthState
 import com.example.healio.data.KB_AUTO_SYNC_INTERVAL_MS
 import com.example.healio.ui.auth.AuthFlow
 import com.example.healio.ui.auth.ConsentScreen
+import com.example.healio.ui.components.LocalBottomDockClearance
 import com.example.healio.ui.components.ScrenaBottomBar
 import com.example.healio.ui.components.ScrenaNavTab
 import com.example.healio.ui.theme.ScrenaTheme
@@ -226,24 +235,40 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
         nav.navigateTab("facilities")
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (showBottomBar) {
-                ScrenaBottomBar(
-                    tabs = navTabs,
-                    currentRoute = route ?: "home",
-                    onSelect = { target -> nav.navigateTab(target) },
-                )
-            }
-        },
-    ) { padding ->
-        // UX-04: batasi lebar konten utama maksimal 640dp terpusat pada layar tablet/landscape.
-        Box(
-            Modifier.fillMaxSize().padding(padding),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            NavHost(
+    val backdropLayer = rememberGraphicsLayer()
+    var hostOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val bottomDockClearance = if (showBottomBar) 115.dp else 0.dp
+
+    // Konten tetap mengalir full-bleed di belakang kapsul Liquid Glass (GPU GraphicsLayer blur),
+    // namun berhenti bersih di atas Android system navigation bar (navigationBarsPadding) agar
+    // tidak pernah menembus ke bawah menu bar atau menabrak tombol sistem (< o []).
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        CompositionLocalProvider(LocalBottomDockClearance provides bottomDockClearance) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .let { mod ->
+                        if (showBottomBar) mod.navigationBarsPadding()
+                        else mod.statusBarsPadding().navigationBarsPadding()
+                    }
+                    .onGloballyPositioned { coords -> hostOriginInRoot = coords.positionInRoot() }
+                    .drawWithContent {
+                        if (showBottomBar) {
+                            backdropLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(backdropLayer)
+                        } else {
+                            drawContent()
+                        }
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                NavHost(
                 navController = nav,
                 startDestination = "home",
                 enterTransition = {
@@ -291,6 +316,8 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                         facilityVm.onEvent(FacilityEvent.SetTriageHint(null))
                         nav.navigateTab("facilities")
                     },
+                    onOpenEducationTab = { nav.navigateTab("education") },
+                    onOpenHistoryTab = { nav.navigateTab("history") },
                 )
             }
 
@@ -566,7 +593,24 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             composable("privacy/delete_account") {
                 DeleteAccountScreen(vm = profileVm, onBack = { nav.popBackStack() })
             }
+                }
+            }
         }
+
+        if (showBottomBar) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .responsiveContentWidth(),
+            ) {
+                ScrenaBottomBar(
+                    tabs = navTabs,
+                    currentRoute = route ?: "home",
+                    onSelect = { target -> nav.navigateTab(target) },
+                    backdropLayer = backdropLayer,
+                    backdropOriginInRoot = hostOriginInRoot,
+                )
+            }
         }
     }
 }

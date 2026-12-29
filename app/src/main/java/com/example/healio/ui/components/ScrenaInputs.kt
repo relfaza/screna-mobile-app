@@ -178,7 +178,8 @@ fun ScrenaPasswordField(
 }
 
 /**
- * Bilah pencarian minimalis bergaya Apple (latar surface halus, ikon outline, tombol bersihkan cepat).
+ * Bilah pencarian kapsul bersih bergaya Sky Medical Blue (terinspirasi Ref 4):
+ * latar putih murni di Light Mode (melayang di atas Sky Mist) dan surface halus di Dark Mode.
  */
 @Composable
 fun ScrenaSearchBar(
@@ -190,7 +191,7 @@ fun ScrenaSearchBar(
     val containerColor = if (ScrenaTheme.colors.isDark) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
-        ScrenaTheme.colors.surfaceSubtle
+        MaterialTheme.colorScheme.surface
     }
 
     OutlinedTextField(
@@ -227,12 +228,12 @@ fun ScrenaSearchBar(
         },
         singleLine = true,
         textStyle = ScrenaTheme.textScale.callout.copy(color = MaterialTheme.colorScheme.onSurface),
-        shape = RoundedCornerShape(ScrenaTheme.radius.input),
+        shape = RoundedCornerShape(ScrenaTheme.radius.pill),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,
-            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-            unfocusedBorderColor = containerColor,
+            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            unfocusedBorderColor = ScrenaTheme.colors.hairline,
             cursorColor = MaterialTheme.colorScheme.primary,
         ),
         modifier = modifier.fillMaxWidth(),

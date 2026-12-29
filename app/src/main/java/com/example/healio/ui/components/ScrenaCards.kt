@@ -1,6 +1,7 @@
 package com.example.healio.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -66,10 +68,15 @@ fun ScrenaCard(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (onClick != null && pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
-        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
         label = "card_scale",
     )
     val shape = RoundedCornerShape(radius)
+    val cardBorder = if (ScrenaTheme.colors.isDark) {
+        BorderStroke(1.dp, ScrenaTheme.colors.hairline)
+    } else {
+        BorderStroke(0.6.dp, ScrenaTheme.colors.hairline.copy(alpha = 0.7f))
+    }
 
     if (onClick != null) {
         Surface(
@@ -77,6 +84,7 @@ fun ScrenaCard(
             interactionSource = interactionSource,
             shape = shape,
             color = containerColor,
+            border = cardBorder,
             tonalElevation = tonalElevation,
             shadowElevation = shadowElevation,
             modifier = modifier
@@ -96,6 +104,7 @@ fun ScrenaCard(
         Surface(
             shape = shape,
             color = containerColor,
+            border = cardBorder,
             tonalElevation = tonalElevation,
             shadowElevation = shadowElevation,
             modifier = modifier.fillMaxWidth(),
@@ -185,6 +194,7 @@ fun ScrenaGroupedSection(
         Surface(
             shape = RoundedCornerShape(ScrenaTheme.radius.card),
             color = MaterialTheme.colorScheme.surface,
+            border = if (ScrenaTheme.colors.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null,
             shadowElevation = if (ScrenaTheme.colors.isDark) 0.dp else ScrenaTheme.elevation.subtle,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -285,7 +295,8 @@ fun ScrenaListRow(
 enum class ScrenaBannerTone { INFO, SUCCESS, WARNING, DANGER }
 
 /**
- * Banner status/informasi seragam (Info/Cyan, Success, Warning, Danger) tanpa border keras.
+ * Banner status/informasi seragam (Info, Success, Warning, Danger).
+ * Gunakan [compact] = true untuk banner status offline / sinkronisasi agar ringkas dan tidak memakan tinggi berlebih.
  */
 @Composable
 fun ScrenaBanner(
@@ -297,6 +308,7 @@ fun ScrenaBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     actionEnabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val (bg, fg, defaultIcon) = when (tone) {
         ScrenaBannerTone.INFO -> Triple(ScrenaTheme.colors.infoBg, ScrenaTheme.colors.infoFg, Icons.Outlined.Info)
@@ -305,21 +317,26 @@ fun ScrenaBanner(
         ScrenaBannerTone.DANGER -> Triple(ScrenaTheme.colors.dangerBg, ScrenaTheme.colors.dangerFg, Icons.Outlined.ErrorOutline)
     }
 
+    val hPad = if (compact) 14.dp else ScrenaTheme.spacing.md
+    val vPad = if (compact) 10.dp else 12.dp
+    val cornerRadius = if (compact) ScrenaTheme.radius.sm else ScrenaTheme.radius.card - 4.dp
+
     Surface(
         color = bg,
-        shape = RoundedCornerShape(ScrenaTheme.radius.card - 2.dp),
+        shape = RoundedCornerShape(cornerRadius),
+        border = if (ScrenaTheme.colors.isDark) BorderStroke(1.dp, fg.copy(alpha = 0.16f)) else null,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = ScrenaTheme.spacing.md, vertical = ScrenaTheme.spacing.sm),
+            modifier = Modifier.padding(horizontal = hPad, vertical = vPad),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else ScrenaTheme.spacing.sm),
         ) {
             Icon(
                 imageVector = icon ?: defaultIcon,
                 contentDescription = null,
                 tint = fg,
-                modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                modifier = Modifier.size(if (compact) 18.dp else ScrenaTheme.iconSize.sm),
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -334,7 +351,7 @@ fun ScrenaBanner(
                 }
                 Text(
                     text = message,
-                    style = ScrenaTheme.textScale.footnote,
+                    style = if (compact) ScrenaTheme.textScale.caption1 else ScrenaTheme.textScale.footnote,
                     color = fg,
                 )
             }
@@ -343,6 +360,8 @@ fun ScrenaBanner(
                 TextButton(
                     onClick = onAction,
                     enabled = actionEnabled,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp),
                 ) {
                     Text(
                         text = actionLabel,

@@ -1,9 +1,13 @@
 package com.example.healio.ui.components
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -39,25 +44,47 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healio.R
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.rememberReducedMotion
+
+/**
+ * Ruang aman bawah tambahan untuk daftar yang dapat di-scroll agar item terakhir tetap bisa digulir
+ * penuh di atas Floating Liquid Glass Dock sementara konten mengalir mulus di belakangnya saat scroll.
+ */
+val LocalBottomDockClearance = compositionLocalOf { 0.dp }
 
 /**
  * Top bar gaya Large Title ala Apple yang mengecil halus saat konten digulir.
@@ -141,8 +168,8 @@ fun ScrenaTopBar(
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             titleContentColor = MaterialTheme.colorScheme.onBackground,
         ),
         modifier = modifier,
@@ -157,9 +184,11 @@ data class ScrenaNavTab(
 )
 
 /**
- * Bottom navigation bar minimalis ala Apple:
- * - Latar surface bersih + garis hairline tipis di sisi atas (tanpa elevasi berat)
- * - Ikon outline, indikator aktif pill Cyan lembut, label kecil rapi, target sentuh >= 48dp.
+ * Apple Liquid Glass Floating Pill Navigation Bar:
+ * - Menempel rapi di tepi bawah layar (navigationBarsPadding + bottom 12dp) berbentuk kapsul penuh (CircleShape).
+ * - Menampilkan real-time GPU backdrop blur (Android 12+/API 31+) atas konten yang digulir di belakangnya,
+ *   dilapisi frosted tint, hairline border 1dp (putih 45% Light / 14% Dark), dan indikator pill biru lembut.
+ * - Menyertakan soft bottom fade di celah bawah agar konten tidak pernah mengintip di bawah kapsul.
  */
 @Composable
 fun ScrenaBottomBar(
@@ -167,49 +196,166 @@ fun ScrenaBottomBar(
     currentRoute: String?,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    backdropLayer: GraphicsLayer? = null,
+    backdropOriginInRoot: Offset = Offset.Zero,
 ) {
     val reducedMotion = rememberReducedMotion()
     val haptic = LocalHapticFeedback.current
+    val ext = ScrenaTheme.colors
+    val isDark = ext.isDark
+    val pageBackground = MaterialTheme.colorScheme.background
+    val supportsLiveBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropLayer != null
+    val capsuleShape = CircleShape
+    var dockPosInRoot by remember { mutableStateOf(Offset.Zero) }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
-        shadowElevation = 0.dp,
-        modifier = modifier.fillMaxWidth(),
+    // Lapisan optik Apple Liquid Glass: permukaan translucent lembut + hairline border 1dp.
+    val glassFillBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF1C1C1E).copy(alpha = if (supportsLiveBlur) 0.68f else 0.92f),
+                Color(0xFF101216).copy(alpha = if (supportsLiveBlur) 0.80f else 0.96f),
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (supportsLiveBlur) 0.72f else 0.92f),
+                Color(0xFFF6F9FC).copy(alpha = if (supportsLiveBlur) 0.62f else 0.88f),
+            )
+        )
+    }
+
+    val glassHairlineBorder = if (isDark) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.White.copy(alpha = 0.45f)
+    }
+
+    val topSheenBrush = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.White.copy(alpha = if (isDark) 0.12f else 0.42f),
+            0.40f to Color.Transparent,
+        )
+    )
+
+    // Fade halus hanya di bagian bawah dock (setelah navigationBarsPadding) agar transisi celah 12dp
+    // ke tepi bawah menyatu bersih dengan latar layar tanpa potongan kartu mengintip di bawah kapsul.
+    val bottomEdgeFadeBrush = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Transparent,
+            0.50f to Color.Transparent,
+            0.82f to pageBackground.copy(alpha = 0.78f),
+            1.0f to pageBackground,
+        )
+    )
+
+    val inactiveColor = if (isDark) Color(0xFF98989F) else Color(0xFF64748B)
+    val activeAccentColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val activePillTint = if (isDark) Color(0xFF38BDF8).copy(alpha = 0.22f) else Color(0xFF0EA5E9).copy(alpha = 0.16f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .background(bottomEdgeFadeBrush)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 0.6.dp, color = ScrenaTheme.colors.hairline)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (isDark) 8.dp else 12.dp,
+                    shape = capsuleShape,
+                    ambientColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0284C7).copy(alpha = 0.12f),
+                    spotColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F2C52).copy(alpha = 0.14f),
+                )
+                .clip(capsuleShape)
+                .onGloballyPositioned { coords -> dockPosInRoot = coords.positionInRoot() },
+        ) {
+            // 1. Live GPU Backdrop Blur (API 31+) menangkap konten yang sedang digulir tepat di belakang kapsul
+            if (supportsLiveBlur) {
+                val layer = backdropLayer
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            renderEffect = BlurEffect(
+                                radiusX = 50f,
+                                radiusY = 50f,
+                                edgeTreatment = TileMode.Clamp,
+                            )
+                        }
+                        .drawBehind {
+                            if (layer.size.width > 0 && layer.size.height > 0) {
+                                translate(
+                                    left = backdropOriginInRoot.x - dockPosInRoot.x,
+                                    top = backdropOriginInRoot.y - dockPosInRoot.y,
+                                ) {
+                                    drawLayer(layer)
+                                }
+                            }
+                        },
+                )
+            }
+
+            // 2. Lapisan kaca translusen + kilau atas + hairline border 1dp
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(glassFillBrush)
+                    .background(topSheenBrush)
+                    .border(width = 1.dp, color = glassHairlineBorder, shape = capsuleShape),
+            )
+
+            // 3. Item 5 Tab dengan indikator pill biru lembut di balik ikon aktif & scale tekan 0.97
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = ScrenaTheme.spacing.xs, vertical = ScrenaTheme.spacing.xs),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
                     val isSelected = currentRoute == tab.route
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else ScrenaTheme.colors.textTertiary,
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
+                        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
+                        label = "tab_scale_${tab.route}",
+                    )
+                    val pillAlpha by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0f,
+                        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+                        label = "tab_pill_alpha_${tab.route}",
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isSelected) activeAccentColor else inactiveColor,
                         animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
                         label = "tab_tint_${tab.route}",
                     )
-                    val indicatorColor by animateColorAsState(
-                        targetValue = if (isSelected) ScrenaTheme.colors.cyanTint else Color.Transparent,
+                    val labelTint by animateColorAsState(
+                        targetValue = if (isSelected) activeAccentColor else inactiveColor,
                         animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                        label = "tab_bg_${tab.route}",
+                        label = "tab_label_${tab.route}",
                     )
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = ScrenaTheme.spacing.minTouchTarget)
-                            .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .clip(capsuleShape)
                             .semantics { selected = isSelected }
                             .clickable(
                                 role = Role.Tab,
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interactionSource,
                                 indication = null,
                                 onClick = {
                                     if (!isSelected) {
@@ -218,29 +364,31 @@ fun ScrenaBottomBar(
                                     }
                                 },
                             )
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 3.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(ScrenaTheme.radius.pill))
-                                .background(indicatorColor)
+                                .clip(capsuleShape)
+                                .background(activePillTint.copy(alpha = activePillTint.alpha * pillAlpha))
                                 .padding(
-                                    horizontal = if (tabs.size >= 5) 12.dp else 16.dp,
-                                    vertical = 4.dp,
+                                    horizontal = if (tabs.size >= 5) 14.dp else 16.dp,
+                                    vertical = 5.dp,
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = if (isSelected) tab.iconActive else tab.iconOutlined,
                                 contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         Text(
                             text = tab.label,
-                            style = ScrenaTheme.textScale.caption2,
-                            color = contentColor,
+                            style = ScrenaTheme.textScale.caption2.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = labelTint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
