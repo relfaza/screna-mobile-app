@@ -60,8 +60,8 @@ Status "Cek" di bawah berarti kode sudah memuat sebagian tugas, tetapi belum dib
 | T13 | Unduh ringkasan PDF di perangkat (PdfDocument + FileProvider) | Galuh | Cek | |
 | T14 | Profil: ubah kata sandi, hapus akun, kontak darurat keluarga, daftar izin berbagi aktif + cabut semua | Galuh, Farrel | Cek | |
 | T15 | Daftar notifikasi dan push FCM untuk catatan dokter (`ScrenaMessagingService`) | Farrel | Cek | |
-| T16 | Beranda: pakai `GET /api/home` (setelah T23) dengan cache stale-while-revalidate | Farrel | Belum | |
-| T17 | Splash saat offline dengan token kedaluwarsa: tetap izinkan skrining offline. README menyebut sudah, tetapi perlu dicek terhadap diagram Login | Rizky | Cek | |
+| T16 | Beranda: pakai `GET /api/home` (setelah T23) dengan cache stale-while-revalidate | Farrel | Selesai (Android) | `aec6635`, fallback 404 siap menunggu T23 |
+| T17 | Splash saat offline dengan token kedaluwarsa: tetap izinkan skrining offline. README menyebut sudah, tetapi perlu dicek terhadap diagram Login | Rizky | Selesai (Android) | `AuthRepository.bootstrap` mengembalikan `OFFLINE_SESSION` |
 
 ## C. Server dan portal web (screna-pwa)
 
@@ -95,13 +95,13 @@ Status "Cek" di bawah berarti kode sudah memuat sebagian tugas, tetapi belum dib
 | --- | --- | --- | --- | --- | --- |
 | T34 | KB baru: G23 (reaksi alergi berat), pemicu E01–E11, `jalur` dan `pertanyaan_per_jalur` per gejala, `gerbang`, aturan R02d, R08b (CF_pakar 0,60), R16/R17 diperluas (E02, E05), R21; naikkan `version` dan salin `kb/*.json` ke kedua repo | keduanya | Farrel | Belum | |
 | T35 | Mesin Kotlin dan TS: fakta E01–E11, status "tidak ditanyakan" = CF 0, aturan baru T34; pemicu tidak pernah menurunkan triase; tes paritas | keduanya | Farel | Belum | |
-| T36 | Android: layar Keluhan Utama dipindah sebelum red flag (pilih 1 dari 4 kartu), red flag urut sesuai jalur, layar Pemicu (`screening/triggers/{sessionId}`), gambar lokasi nyeri (jalur D), jam terakhir makan/minum (E09), gerbang, pertanyaan silang G16, "Ada keluhan lain?" | screna-mobile-app | Galuh, Farel | Belum | |
-| T37 | S5: larangan makan/minum makanan yang dicurigai untuk G23; Ringkasan IGD memuat pemicu, riwayat alergi, dan jam terakhir makan/minum. S6: edukasi sesuai pemicu di urutan atas | screna-mobile-app | Galuh | Belum | |
-| T38 | Profil: kolom riwayat alergi makanan/obat (opsional) → E11; kolom server `users.riwayat_alergi` | keduanya | Galuh, Farrel | Belum | |
+| T36 | Android: alur skrining efisien 4 tahap K13 (Subjek+Keluhan Utama 1 layar, 1 Layar Fokus Red Flag G17–G23, 12 gejala inti adaptif+gerbang+silang G16, 1 layar Durasi & Risiko terfokus per jalur, keluhan tambahan opsional, data-driven siap KB v2) | screna-mobile-app | Galuh, Farel | Review | branch `fitur/T38-polish-android-k10` |
+| T37 | S5: larangan makan/minum makanan yang dicurigai untuk G23; Ringkasan IGD & PDF (Cyan K12) memuat pemicu, catatan riwayat alergi profil, dan jam terakhir makan/minum. S6: edukasi sesuai pemicu di urutan atas | screna-mobile-app | Galuh | Review | `559142c`, `fitur/T38-polish-android-k10` |
+| T38 | Profil: kolom riwayat alergi makanan/obat (opsional) → otomatis mengisi E11; kolom server `users.riwayat_alergi` | keduanya | Galuh, Farrel | Dikerjakan (Android selesai, tunggu `screna-pwa`) | `fitur/T38-polish-android-k10` |
 | T39 | Kolom DB baru: `gejala.kategori`, `gejala.jalur`, `gejala.pertanyaan_per_jalur`, `gejala.gerbang`, `sesi_skrining.keluhan_utama`, `keluhan_tambahan`, `lokasi_nyeri`, `jam_makan_terakhir`, `jawaban_skrining.status` | screna-pwa | Farrel | Belum | |
 | T40 | Editor KB di dashboard ahli pakar: kelola jalur, gerbang, pemicu, dan G23 | screna-pwa | Farrel | Belum | |
 | T41 | Tambah TC25–TC30 ke `kb/regression_cases.json` dan uji Android/TS | keduanya | Rizky | Belum | |
-| T42 | Gambar ulang diagram Core Screening sesuai K10 (keluhan → red flag → informasi umum → pemicu → gejala jalur → keluhan tambahan) | - | Dzaki | Belum | |
+| T42 | Gambar ulang diagram Core Screening sesuai K13 (4 tahap ringkas: Subjek+Keluhan → 1 Layar Fokus Red Flag → 2–5 Gejala Inti + Gerbang → 1 Layar Durasi & Risiko Terfokus) | - | Dzaki | Belum | |
 | T43 | Validasi dokter: jalur dan gerbang, pemicu beserta jendela waktunya, G23, CF_pakar R08b; putuskan perlu tidaknya P06 alergi/intoleransi makanan | - | Rizky | Belum | |
 | T44 | Figma: (a) perbarui mockup yang sudah ada (login, beranda, skrining, hasil, riwayat & berbagi) ke nama Screna dan warna K12; (b) layar skrining mengikuti K10: Keluhan Utama pilih 1 dari 4 kartu sebelum tanda bahaya, progress "3 Pemicu & Gejala", layar Pemicu, Lokasi Nyeri, Keluhan Tambahan, G23 dan larangan makanan di S5, Hubungi Keluarga di S5; (c) skor di S5/S6 berupa CF (mis. "keyakinan 96%"), bukan "3 dari 4 gejala khas"; (d) bottom navigation Riwayat 4 tab seperti Beranda; (e) layar yang belum ada: Edukasi, Profil, Pengaturan, Privasi & Data, portal web admin dan ahli pakar. Setelah diperbarui, ganti Gambar 5.8–5.12 di laporan PAIM | - | Galuh | Belum | |
 | T45 | K11: ganti nama produk lama di kode menjadi Screna. Android: paket `com.example.screna` (namespace, applicationId, folder sumber), `ScrenaApplication`, `ScrenaApp`, `ScrenaApi`, `ScrenaDatabase`, `ScrenaDaos`, `ScrenaEntities`, teks `strings.xml`. Web/server: variabel `SCRENA_*` di `.env.example` dan server, email demo `@screna.id` + sandi `Screna123!` di seed, awalan kode berbagi `SCR-` (kode lama tetap diterima atau diterbitkan ulang), judul `index.html`, `package.json`. Hapus nilai default rahasia JWT yang tertulis di kode; di produksi server wajib menolak jalan tanpa `SCRENA_JWT_SECRET`. Kerjakan dalam PR berpasangan di kedua repo, lalu hapus catatan pemetaan nama di K11 dan AGENTS.md | keduanya | Farrel, Farel | Belum | |
