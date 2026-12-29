@@ -243,17 +243,32 @@ class AuthRepository(
     /** Memperbarui profil dari server; sekaligus memastikan akun masih aktif dan masih akun pasien. */
     suspend fun refreshProfile() {
         if (current() == null) return
-        storeUser(authed { me(it) })
+        val remote = authed { me(it) }
+        val localAllergy = cachedSession?.user?.takeIf { it.id == remote.id }?.riwayatAlergi
+        storeUser(if (remote.riwayatAlergi == null && localAllergy != null) remote.copy(riwayatAlergi = localAllergy) else remote)
     }
 
     /** Memperbarui profil tersimpan dari respons agregat (mis. GET /api/home) dengan tetap menjaga role guard pasien. */
     suspend fun updateCachedUser(user: UserProfileDto) {
         if (current() == null) return
-        storeUser(user)
+        val localAllergy = cachedSession?.user?.takeIf { it.id == user.id }?.riwayatAlergi
+        storeUser(if (user.riwayatAlergi == null && localAllergy != null) user.copy(riwayatAlergi = localAllergy) else user)
     }
 
     suspend fun updateProfile(request: ProfileUpdateRequest) {
-        storeUser(authed { updateProfile(it, request) })
+        val remote = authed { updateProfile(it, request) }
+        // T38 backward-compatibility: bila server v1 belum mengembalikan kolom riwayat_alergi,
+        // tetap simpan terenkripsi di sesi lokal (ikut terhapus otomatis saat logout/hapus akun).
+        val merged = when {
+            request.riwayatAlergi != null && remote.riwayatAlergi == null ->
+                remote.copy(riwayatAlergi = request.riwayatAlergi.trim().ifEmpty { null })
+            request.riwayatAlergi == null && remote.riwayatAlergi == null -> {
+                val localAllergy = cachedSession?.user?.takeIf { it.id == remote.id }?.riwayatAlergi
+                if (localAllergy != null) remote.copy(riwayatAlergi = localAllergy) else remote
+            }
+            else -> remote
+        }
+        storeUser(merged)
     }
 
     /** Keluar: token lokal dihapus lebih dulu, lalu refresh token dicabut di server (bila terhubung). */

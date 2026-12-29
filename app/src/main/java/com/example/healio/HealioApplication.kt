@@ -84,9 +84,16 @@ class AppContainer(app: Application) {
 
     suspend fun signOut(message: String? = null) = auth.signOut(message)
 
-    /** Menghitung profil subjek "Diri sendiri" dari akun pasien aktif untuk S4 (T09). */
-    suspend fun loadSelfSubjectProfile(): Pair<ScreeningSubject, Boolean> {
-        val user = auth.current()?.user ?: return ScreeningSubject() to false
+    /** Profil default "Diri sendiri" dari akun pasien aktif untuk S4 (T09, T38). */
+    data class SelfProfileDefaults(
+        val subject: ScreeningSubject = ScreeningSubject(),
+        val isVulnerableManual: Boolean = false,
+        val allergyNote: String? = null,
+    )
+
+    /** Menghitung profil subjek "Diri sendiri" + F02 + riwayat alergi E11 dari akun pasien aktif (T09, T38). */
+    suspend fun loadSelfSubjectProfile(): SelfProfileDefaults {
+        val user = auth.current()?.user ?: return SelfProfileDefaults()
         val age = user.tanggalLahir?.let { raw ->
             runCatching { Period.between(LocalDate.parse(raw), LocalDate.now()).years.coerceIn(0, 120) }.getOrNull()
         } ?: user.tahunLahir?.let { year ->
@@ -98,7 +105,11 @@ class AppContainer(app: Application) {
             ageYears = age,
             gender = user.jenisKelamin,
         )
-        return subject to user.kelompokRentanManual
+        return SelfProfileDefaults(
+            subject = subject,
+            isVulnerableManual = user.kelompokRentanManual,
+            allergyNote = user.riwayatAlergi?.trim()?.takeIf { it.isNotBlank() },
+        )
     }
 
     /** Mengunduh basis pengetahuan terbit terbaru dari server (dengan cek keselamatan K9) dan mencatat hasilnya. */
