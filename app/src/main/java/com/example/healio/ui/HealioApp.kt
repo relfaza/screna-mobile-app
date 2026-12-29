@@ -18,9 +18,11 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +65,9 @@ import com.example.healio.ui.theme.responsiveContentWidth
 import com.example.healio.ui.education.EducationDetailScreen
 import com.example.healio.ui.education.EducationListScreen
 import com.example.healio.ui.education.EducationViewModel
+import com.example.healio.ui.facilities.FacilityEvent
+import com.example.healio.ui.facilities.FacilityScreen
+import com.example.healio.ui.facilities.FacilityViewModel
 import com.example.healio.ui.history.HistoryDetailEvent
 import com.example.healio.ui.history.HistoryDetailScreen
 import com.example.healio.ui.history.HistoryDetailViewModel
@@ -99,15 +104,16 @@ private data class TabSpec(
     val iconActive: ImageVector,
 )
 
-/** 4 tab utama sesuai diagram S3 Beranda & PRD: Beranda, Riwayat, Edukasi, Profil. */
+/** 5 tab utama sesuai K14 & PRD: Beranda, Riwayat, Faskes, Edukasi, Profil. */
 private val TABS = listOf(
     TabSpec("home", R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home),
     TabSpec("history", R.string.nav_history, Icons.Outlined.History, Icons.Filled.History),
+    TabSpec("facilities", R.string.nav_facilities, Icons.Outlined.LocationOn, Icons.Filled.LocationOn),
     TabSpec("education", R.string.nav_education, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
     TabSpec("profile", R.string.nav_profile, Icons.Outlined.Person, Icons.Filled.Person),
 )
 
-private val ROOT_TAB_ROUTES = setOf("home", "history", "education", "profile")
+private val ROOT_TAB_ROUTES = setOf("home", "history", "facilities", "education", "profile")
 
 /**
  * Alur pasien sesuai diagram:
@@ -165,7 +171,19 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
     val showBottomBar = route == null || route in ROOT_TAB_ROUTES
 
     val educationVm: EducationViewModel = viewModel(
-        factory = viewModelFactory { initializer { EducationViewModel(container.home) } }
+        factory = viewModelFactory {
+            initializer {
+                EducationViewModel(
+                    homeRepository = container.home,
+                    loadKnowledgeBase = { container.knowledgeBase.current() },
+                )
+            }
+        }
+    )
+    val facilityVm: FacilityViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { FacilityViewModel(container.locationGateway) }
+        }
     )
     val profileVm: ProfileViewModel = viewModel(
         factory = viewModelFactory {
@@ -200,6 +218,12 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             iconOutlined = spec.iconOutlined,
             iconActive = spec.iconActive,
         )
+    }
+
+    val openFacilitiesFromScreening: (String?) -> Unit = { triageCode ->
+        facilityVm.onEvent(FacilityEvent.SetTriageHint(triageCode))
+        nav.returnToHome()
+        nav.navigateTab("facilities")
     }
 
     Scaffold(
@@ -263,6 +287,10 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                     onNavigateToSessionDetail = { id -> nav.navigate("history/$id") },
                     onNavigateToEducationDetail = { code -> nav.navigate("education/$code") },
                     onNavigateToNotifications = { nav.navigate("notifications") },
+                    onOpenFacilities = {
+                        facilityVm.onEvent(FacilityEvent.SetTriageHint(null))
+                        nav.navigateTab("facilities")
+                    },
                 )
             }
 
@@ -321,6 +349,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             popUpTo("home") { saveState = false }
                         }
                     },
+                    onOpenFacilities = openFacilitiesFromScreening,
                     onExit = { nav.returnToHome() },
                 )
             }
@@ -356,6 +385,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             popUpTo("home") { saveState = false }
                         }
                     },
+                    onOpenFacilities = openFacilitiesFromScreening,
                     onExit = { nav.returnToHome() },
                 )
             }
@@ -465,6 +495,13 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                             }
                         }
                     },
+                )
+            }
+
+            composable("facilities") {
+                FacilityScreen(
+                    vm = facilityVm,
+                    mapTileLoader = container.mapTileLoader,
                 )
             }
 

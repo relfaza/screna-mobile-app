@@ -45,6 +45,8 @@ import com.example.healio.domain.model.Education
 import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningResult
 import com.example.healio.domain.model.TriageInfo
+import com.example.healio.ui.common.FacilityMapsHelper
+import com.example.healio.ui.common.FacilitySearchType
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
@@ -375,15 +377,7 @@ fun ResultContent(result: ScreeningResult, kb: KnowledgeBase?, answers: Map<Stri
                     ScrenaSecondaryButton(
                         text = stringResource(R.string.action_find_er),
                         leadingIcon = Icons.Outlined.LocalHospital,
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                )
-                            }
-                        },
+                        onClick = { FacilityMapsHelper.openNearby(context, FacilitySearchType.ER) },
                     )
                 }
             } else {

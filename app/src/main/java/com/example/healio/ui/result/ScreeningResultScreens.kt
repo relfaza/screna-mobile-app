@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.LocalPharmacy
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Refresh
@@ -63,6 +65,9 @@ import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.model.CodeLabel
 import com.example.healio.domain.model.KnowledgeBase
+import com.example.healio.ui.common.FacilityMapsHelper
+import com.example.healio.ui.common.FacilitySearchType
+import com.example.healio.ui.common.NearbyFacilitySheet
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
@@ -102,7 +107,7 @@ fun EmergencyResultScreen(
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        openNearestEr(context)
+        FacilityMapsHelper.openNearby(context, FacilitySearchType.ER)
     }
 
     Column(
@@ -365,6 +370,7 @@ fun TriageResultScreen(
     isSyncing: Boolean = false,
     onRetrySync: (() -> Unit)? = null,
     onShareToDoctor: (Long) -> Unit,
+    onOpenFacilities: (String) -> Unit,
     onRestart: () -> Unit,
     onExitToHome: () -> Unit,
 ) {
@@ -372,6 +378,7 @@ fun TriageResultScreen(
     val scope = rememberCoroutineScope()
     var exportingPdf by remember { mutableStateOf(false) }
     var actionNote by remember { mutableStateOf<String?>(null) }
+    var showFacilitySheet by remember { mutableStateOf(false) }
 
     val notifGrantedMsg = stringResource(R.string.s6_notif_granted)
     val shareOfflineMsg = stringResource(R.string.s6_share_offline_note)
@@ -412,6 +419,35 @@ fun TriageResultScreen(
         TriageSummaryCard(
             triageCode = result.triageCode,
             triage = result.triage,
+            extraActions = {
+                if (result.triageCode == "T2") {
+                    ScrenaPrimaryButton(
+                        text = stringResource(R.string.s6_maps_open_tab_t2_btn),
+                        leadingIcon = Icons.Outlined.LocationOn,
+                        onClick = { onOpenFacilities("T2") },
+                    )
+                    ScrenaTertiaryButton(
+                        text = stringResource(R.string.s6_maps_direct_gmaps_btn),
+                        onClick = { showFacilitySheet = true },
+                    )
+                } else {
+                    ScrenaSecondaryButton(
+                        text = stringResource(R.string.s6_maps_open_tab_t3_btn),
+                        leadingIcon = Icons.Outlined.LocalPharmacy,
+                        onClick = { onOpenFacilities("T3") },
+                    )
+                    Text(
+                        text = stringResource(R.string.s6_maps_t3_pharmacy_hint),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ScrenaTertiaryButton(
+                        text = stringResource(R.string.s6_maps_direct_pharmacy_btn),
+                        leadingIcon = Icons.Outlined.LocationOn,
+                        onClick = { FacilityMapsHelper.openNearby(context, FacilitySearchType.PHARMACY) },
+                    )
+                }
+            },
         )
 
         if (needsNotifPermission) {
@@ -552,6 +588,22 @@ fun TriageResultScreen(
             onClick = onExitToHome,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    if (showFacilitySheet) {
+        NearbyFacilitySheet(
+            title = stringResource(R.string.s6_maps_sheet_title),
+            subtitle = stringResource(
+                if (result.triageCode == "T2") R.string.s6_maps_sheet_sub_t2 else R.string.s6_maps_sheet_sub_t3
+            ),
+            facilities = listOf(
+                FacilitySearchType.PUSKESMAS,
+                FacilitySearchType.CLINIC,
+                FacilitySearchType.HOSPITAL,
+            ),
+            onSelect = { type -> FacilityMapsHelper.openNearby(context, type) },
+            onDismiss = { showFacilitySheet = false },
         )
     }
 }
@@ -732,16 +784,5 @@ private fun QuickEmergencyContactDialog(
 private fun dialNumber(context: Context, number: String) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-    }
-}
-
-private fun openNearestEr(context: Context) {
-    val mapsIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")).apply {
-        setPackage("com.google.android.apps.maps")
-    }
-    if (runCatching { context.startActivity(mapsIntent) }.isFailure) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")))
-        }
     }
 }

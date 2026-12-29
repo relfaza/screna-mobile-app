@@ -103,6 +103,7 @@ fun ScreeningScreen(
     emergencyContactPhone: String?,
     onSaveEmergencyContact: (name: String, phone: String) -> Unit,
     onOpenSaved: (Long) -> Unit,
+    onOpenFacilities: (String) -> Unit,
     onExit: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -156,6 +157,7 @@ fun ScreeningScreen(
                 isSyncing = state.isCommitting,
                 onRetrySync = { vm.onEvent(ScreeningEvent.RetryCommitSync) },
                 onShareToDoctor = onOpenSaved,
+                onOpenFacilities = onOpenFacilities,
                 onRestart = { vm.onEvent(ScreeningEvent.Restart) },
                 onExitToHome = onExit,
             )

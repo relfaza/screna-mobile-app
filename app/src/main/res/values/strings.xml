@@ -6,6 +6,7 @@
     <!-- Navigasi Utama -->
     <string name="nav_home">Beranda</string>
     <string name="nav_history">Riwayat</string>
+    <string name="nav_facilities">Faskes</string>
     <string name="nav_education">Edukasi</string>
     <string name="nav_profile">Profil</string>
 
@@ -46,6 +47,21 @@
     <string name="home_cta_resume_or_start">Lanjutkan / Mulai Skrining</string>
     <string name="home_emergency_title">Darurat 119 / Cari IGD Terdekat</string>
     <string name="home_emergency_subtitle">Akses cepat 100% lokal tanpa internet</string>
+    <string name="home_faskes_title">Cari Fasilitas Kesehatan Terdekat</string>
+    <string name="home_faskes_subtitle">IGD, Puskesmas, Klinik Dokter, Rumah Sakit, &amp; Apotek</string>
+    <string name="home_faskes_sheet_title">Cari Fasilitas Kesehatan Terdekat</string>
+    <string name="home_faskes_sheet_sub">Membuka aplikasi peta untuk navigasi, jam buka, dan rute tercepat.</string>
+    <string name="maps_type_er_title">IGD Rumah Sakit Terdekat (24 Jam)</string>
+    <string name="maps_type_er_sub">Untuk tanda bahaya darurat atau curiga radang usus buntu.</string>
+    <string name="maps_type_puskesmas_title">Puskesmas Terdekat</string>
+    <string name="maps_type_puskesmas_sub">Pemeriksaan dokter umum &amp; layanan kesehatan tingkat pertama.</string>
+    <string name="maps_type_clinic_title">Klinik Dokter Terdekat</string>
+    <string name="maps_type_clinic_sub">Konsultasi dokter umum untuk tindak lanjut keluhan pencernaan.</string>
+    <string name="maps_type_hospital_title">Rumah Sakit Terdekat</string>
+    <string name="maps_type_hospital_sub">Pemeriksaan dokter spesialis, laboratorium, atau penanganan lanjutan.</string>
+    <string name="maps_type_pharmacy_title">Apotek Terdekat</string>
+    <string name="maps_type_pharmacy_sub">Untuk Oralit, termometer, atau konsultasi apoteker (bukan resep aplikasi).</string>
+    <string name="maps_pharmacy_safe_note">Screna tidak merekomendasikan obat atau dosis. Gunakan apotek untuk kebutuhan non-obat (mis. Oralit/termometer), konsultasi apoteker, atau menebus resep dokter.</string>
     <string name="home_section_last_session">Skrining terakhir</string>
     <string name="home_last_session_pending">Tersimpan lokal · menunggu sinkronisasi</string>
     <string name="home_last_session_red_flag">Tanda bahaya terdeteksi · bukan diagnosis</string>
@@ -286,6 +302,50 @@
     <string name="s6_pdf_making">Membuat…</string>
     <string name="s6_restart">Ulangi</string>
     <string name="s6_back_home">Kembali ke Beranda</string>
+    <string name="s6_maps_t2_btn">Cari Puskesmas / Klinik / RS Terdekat</string>
+    <string name="s6_maps_t3_pharmacy_btn">Cari Apotek Terdekat</string>
+    <string name="s6_maps_t3_pharmacy_hint">Untuk Oralit, termometer, atau konsultasi apoteker (Screna tidak merekomendasikan obat/dosis).</string>
+    <string name="s6_maps_t3_clinic_fallback">Keluhan memburuk? Cari Puskesmas / Klinik terdekat</string>
+    <string name="s6_maps_sheet_title">Pilih Fasilitas Kesehatan</string>
+    <string name="s6_maps_sheet_sub_t2">Disarankan konsultasi dokter dalam 24–72 jam. Tunjukkan Ringkasan PDF Screna saat pemeriksaan.</string>
+    <string name="s6_maps_sheet_sub_t3">Segera periksakan ke dokter bila gejala tidak membaik dalam 24–48 jam atau bertambah berat.</string>
+    <string name="s6_maps_open_tab_t2_btn">Buka Peta &amp; Cari Faskes Terdekat</string>
+    <string name="s6_maps_direct_gmaps_btn">Atau langsung buka Google Maps</string>
+    <string name="s6_maps_open_tab_t3_btn">Buka Peta &amp; Cari Apotek / Faskes</string>
+    <string name="s6_maps_direct_pharmacy_btn">Atau langsung buka Apotek di Google Maps</string>
+
+    <!-- Tab Faskes & Peta Lokasi (K14) -->
+    <string name="facilities_title">Lokasi &amp; Faskes</string>
+    <string name="facilities_privacy_subtitle">Lokasi diproses lokal di perangkat Anda (UU PDP), tidak dikirim ke server.</string>
+    <string name="facilities_triage_hint_title">Menyesuaikan hasil skrining Anda</string>
+    <string name="facilities_triage_hint_t2">Triase Konsultasi Dokter: Puskesmas, Klinik Dokter, dan Rumah Sakit disorot di urutan teratas.</string>
+    <string name="facilities_triage_hint_t3">Triase Rawat Mandiri: Apotek disorot untuk kebutuhan Oralit, termometer, atau konsultasi apoteker.</string>
+    <string name="facilities_step1_title">Tentukan lokasi Anda saat ini</string>
+    <string name="facilities_step1_sub">Gunakan GPS perangkat atau ketik kecamatan/kota agar peta dan pencarian Google Maps akurat.</string>
+    <string name="facilities_btn_use_gps">Tentukan Lokasi Saya (GPS)</string>
+    <string name="facilities_locating_gps">Mencari lokasi Anda…</string>
+    <string name="facilities_manual_label">Atau ketik kecamatan / kota</string>
+    <string name="facilities_manual_placeholder">Contoh: Sleman, Yogyakarta</string>
+    <string name="facilities_manual_search_btn">Cari</string>
+    <string name="facilities_quick_cities_label">Pilih cepat kota:</string>
+    <string name="facilities_source_gps">GPS Perangkat</string>
+    <string name="facilities_source_manual">Lokasi Manual</string>
+    <string name="facilities_change_location_btn">Ganti Lokasi</string>
+    <string name="facilities_coords_label">Koordinat: %1$s</string>
+    <string name="facilities_cd_map_preview">Pratinjau peta area %1$s</string>
+    <string name="facilities_cd_refresh_gps">Perbarui lokasi GPS</string>
+    <string name="facilities_cd_zoom_in">Perbesar peta</string>
+    <string name="facilities_cd_zoom_out">Perkecil peta</string>
+    <string name="facilities_map_refresh_gps">Perbarui GPS</string>
+    <string name="facilities_osm_attribution">© OpenStreetMap</string>
+    <string name="facilities_map_offline_badge">Mode peta offline</string>
+    <string name="facilities_map_offline_hint">Koordinat %1$s siap dipakai di Google Maps</string>
+    <string name="facilities_list_title">Pilih Fasilitas Kesehatan</string>
+    <string name="facilities_list_sub_ready">Ketuk kategori di bawah untuk membuka rute, jarak, dan jam buka di Google Maps sesuai lokasi Anda.</string>
+    <string name="facilities_list_sub_no_loc">Tentukan lokasi di atas untuk hasil presisi, atau ketuk langsung untuk mencari lewat Google Maps.</string>
+    <string name="facilities_badge_recommended">Disarankan</string>
+    <string name="facilities_open_maps_precise">Buka di Google Maps sesuai lokasi Anda</string>
+    <string name="facilities_open_maps_general">Buka pencarian di Google Maps</string>
 
     <string name="s5_quick_contact_title">Kontak Darurat Keluarga</string>
     <string name="s5_quick_contact_desc">Simpan nomor keluarga secara lokal di perangkat ini agar bisa langsung dihubungi saat kondisi darurat.</string>
@@ -480,11 +540,24 @@
     <!-- Edukasi & Notifikasi -->
     <string name="edu_title">Edukasi pencernaan</string>
     <string name="edu_subtitle">Panduan non-farmakologis tervalidasi dokter untuk 5 gangguan pencernaan. Dapat dibaca tanpa internet.</string>
+    <string name="edu_subtitle_rich">%1$d modul edukasi non-farmakologis berbasis pedoman klinis (5 gangguan pencernaan &amp; panduan praktis). Siap dibaca tanpa internet.</string>
     <string name="edu_search_placeholder">Cari kondisi atau gejala</string>
+    <string name="edu_search_placeholder_rich">Cari kondisi, gejala, oralit, Bristol, NSAID…</string>
+    <string name="edu_read_minutes">%1$d mnt baca</string>
     <string name="edu_filter_all">Semua</string>
     <string name="edu_empty_title">Materi tidak ditemukan</string>
     <string name="edu_empty_desc">Tidak ada materi yang cocok dengan pencarian Anda.</string>
     <string name="edu_detail_meta">Penanganan: %1$s · KB v%2$d</string>
+    <string name="edu_guide_meta">%1$s · %2$d menit baca</string>
+    <string name="edu_sec_overview">Gambaran Umum</string>
+    <string name="edu_sec_typical_symptoms">Gejala Khas yang Sering Dirasakan</string>
+    <string name="edu_sec_causes">Penyebab &amp; Faktor Pemicu Umum</string>
+    <string name="edu_sec_emergency_t1">SEGERA ke IGD / Hubungi 119 Bila:</string>
+    <string name="edu_sec_doctor_t2">Periksa ke Dokter / Puskesmas (24–72 Jam) Bila:</string>
+    <string name="edu_sec_myths_facts">Mitos vs Fakta Klinis</string>
+    <string name="edu_myth_prefix">Mitos: %1$s</string>
+    <string name="edu_fact_prefix">Fakta: %1$s</string>
+    <string name="edu_sec_references">Sumber Pedoman Klinis</string>
     <string name="edu_detail_tab_doctor_er">Ke Dokter / IGD</string>
     <string name="edu_detail_no_selfcare">Tidak ada perawatan mandiri yang disarankan untuk kondisi ini. Ikuti arahan tenaga medis.</string>
     <string name="edu_detail_disclaimer">Edukasi ini bersifat non-farmakologis dan tidak menggantikan pemeriksaan dokter. Screna tidak merekomendasikan obat atau dosis.</string>

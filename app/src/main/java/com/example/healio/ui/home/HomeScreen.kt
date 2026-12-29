@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Emergency
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalHospital
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Sync
@@ -69,6 +70,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
 import com.example.healio.data.repository.EducationItem
 import com.example.healio.data.repository.LastSessionSummary
+import com.example.healio.ui.common.FacilityMapsHelper
+import com.example.healio.ui.common.FacilitySearchType
 import com.example.healio.ui.components.AnimatedEntrance
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
@@ -100,6 +103,7 @@ fun HomeScreen(
     onNavigateToSessionDetail: (Long) -> Unit,
     onNavigateToEducationDetail: (String) -> Unit,
     onNavigateToNotifications: () -> Unit,
+    onOpenFacilities: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -168,6 +172,7 @@ fun HomeScreen(
                         hasDraft = state.snapshot.activeDraft != null,
                         onStartScreening = { vm.onEvent(HomeEvent.StartScreeningClick) },
                         onEmergency = { vm.onEvent(HomeEvent.OpenEmergencySheet) },
+                        onFindFacilities = onOpenFacilities,
                     )
                 }
             }
@@ -333,6 +338,7 @@ private fun PrimaryActionSection(
     hasDraft: Boolean,
     onStartScreening: () -> Unit,
     onEmergency: () -> Unit,
+    onFindFacilities: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm)) {
         // Satu elemen hero dengan gradient Deep Medical Cyan halus
@@ -440,6 +446,54 @@ private fun PrimaryActionSection(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = null,
                     tint = ScrenaTheme.colors.dangerFg,
+                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
+                )
+            }
+        }
+
+        // Akses cepat peta faskes terdekat (IGD, Puskesmas, Klinik, RS, Apotek) via Google Maps native
+        ScrenaCard(
+            onClick = onFindFacilities,
+            contentPadding = ScrenaTheme.spacing.md,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(ScrenaTheme.colors.cyanTint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(ScrenaTheme.iconSize.md),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_faskes_title),
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_faskes_subtitle),
+                        style = ScrenaTheme.textScale.caption1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = ScrenaTheme.colors.textTertiary,
                     modifier = Modifier.size(ScrenaTheme.iconSize.sm),
                 )
             }
@@ -590,7 +644,7 @@ private fun EmergencyBottomSheet(
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        openNearestErMaps(context)
+        FacilityMapsHelper.openNearby(context, FacilitySearchType.ER)
         onDismiss()
     }
 
@@ -638,17 +692,5 @@ private fun EmergencyBottomSheet(
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-private fun openNearestErMaps(context: Context) {
-    val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")).apply {
-        setPackage("com.google.android.apps.maps")
-    }
-    val opened = runCatching { context.startActivity(geoIntent) }.isSuccess
-    if (!opened) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=IGD+terdekat")))
-        }
     }
 }

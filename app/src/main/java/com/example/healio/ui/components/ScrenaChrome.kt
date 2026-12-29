@@ -224,7 +224,10 @@ fun ScrenaBottomBar(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(ScrenaTheme.radius.pill))
                                 .background(indicatorColor)
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                                .padding(
+                                    horizontal = if (tabs.size >= 5) 12.dp else 16.dp,
+                                    vertical = 4.dp,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
