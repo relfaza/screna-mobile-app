@@ -37,7 +37,7 @@ data class ScrenaTextScale(
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.4).sp,
+        letterSpacing = (-0.6).sp,
     ),
     val title2: TextStyle = TextStyle(
         fontFamily = PlusJakartaSans,

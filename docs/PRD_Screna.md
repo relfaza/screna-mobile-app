@@ -551,13 +551,13 @@ Tombol 119 dan Hubungi Keluarga memakai Intent.ACTION_DIAL sehingga tidak membut
 
 | Elemen | Spesifikasi |
 | --- | --- |
-| Gaya | Apple-inspired minimalism, warna dominan Deep Medical Cyan (K12). Acuan rinci di kode: `ui/theme/DESIGN_SYSTEM.md` |
-| Warna primer | Terang `#08829F` (kontras 4,52:1 terhadap putih), gelap `#22D3EE`; aksen `#22D3EE`/`#67E8F9`; gradien hero `#0E7490` → `#0891B2` |
+| Gaya | Sky Medical Blue + Obsidian Ink modern & lega (K15, menggantikan K12). Acuan rinci di kode: `ui/theme/DESIGN_SYSTEM.md` |
+| Warna primer | Terang `#1D74D8` (kontras 4,68:1 terhadap putih), gelap `#58AEFF`; aksen Sky `#318FE4` & Obsidian Ink CTA `#181D24`; gradien hero `#2886E6` → `#53AAF7`; *sky mist* `#CFE7FF` → `#EAF4FF` |
 | Warna triase | Token semantik `triageSurfaceColors(code)` dan `triageBadgeColor(code)`; T1 danger `#C62828`, T2 warn (`#B45309` / latar `#FFFBEB`), T3 success (`#047857` / latar `#ECFDF5`); jangan hardcode warna di layar |
-| Netral | Terang: latar `#F5F9FA`, permukaan `#FFFFFF`, teks `#0F172A` / `#475569`; gelap: latar `#0B1319`, permukaan `#111C24`, teks `#F1F5F9` / `#94A3B8` |
+| Netral | Terang: latar `#F5F9FE`, permukaan `#FFFFFF`, sub-tile `#F1F6FD`, teks `#141921` / `#526071`; gelap: latar `#0B121C`, permukaan `#121C2A`, sub-tile `#182537`, teks `#F2F6FC` / `#98A9BE` |
 | Tipografi | Plus Jakarta Sans (lokal, 4 weight): largeTitle 30 sp, title1 24 sp, title2 20 sp, headline/body 16 sp, footnote 13 sp, caption 12/11 sp |
-| Spasi dan bentuk | Grid 4/8 dp, margin layar 20 dp, tinggi tombol 52 dp, target sentuh ≥ 48 dp; radius kartu 18 dp, tombol 14 dp; web 12 kolom |
-| Navigasi | Bottom navigation 5 tab (K14): Beranda, Riwayat, Faskes, Edukasi, Profil; tata letak tablet 640 dp |
+| Spasi dan bentuk | Grid 4/8 dp, margin layar 20 dp, tinggi tombol 52 dp, target sentuh ≥ 48 dp; radius kartu 20 dp, hero/bento 26 dp, tombol & input 16 dp, search bar & dock `pill`; web 12 kolom |
+| Navigasi | Floating Pill Dock 5 tab (K14/K15): Beranda, Riwayat, Faskes, Edukasi, Profil; tata letak tablet 640 dp |
 | Komponen jawaban | Tombol Ya/Tidak besar, chip frekuensi, kartu intensitas 3 tingkat, grid gambar Bristol 1–7, chip suhu, gambar lokasi nyeri, layar centang pemicu |
 | Tema | Material 3 (`ScrenaTheme`), tema gelap adaptif, SplashScreen API, ikon adaptif monokrom |
 

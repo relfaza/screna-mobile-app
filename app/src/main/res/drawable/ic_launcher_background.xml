@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Gradient Deep Medical Cyan halus ala Apple Health -->
+    <!-- Gradient Sky Medical Blue cerah & tenang (K15) -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -14,15 +14,15 @@
                 android:startX="0"
                 android:startY="0"
                 android:type="linear">
-                <item android:color="#FF0E7490" android:offset="0.0" />
-                <item android:color="#FF0891B2" android:offset="0.58" />
-                <item android:color="#FF06B6D4" android:offset="1.0" />
+                <item android:color="#FF1D74D8" android:offset="0.0" />
+                <item android:color="#FF318FE4" android:offset="0.56" />
+                <item android:color="#FF58AEFF" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Sorotan cahaya lembut di sudut kanan atas untuk kedalaman halus -->
+    <!-- Sorotan cahaya langit lembut di sudut kanan atas -->
     <path
-        android:fillAlpha="0.18"
-        android:fillColor="#67E8F9"
+        android:fillAlpha="0.22"
+        android:fillColor="#B9DCFF"
         android:pathData="M86,22m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
 </vector>

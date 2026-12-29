@@ -3,7 +3,11 @@ package com.example.healio.ui.theme
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -35,26 +39,26 @@ data class ScrenaSpacing(
     val maxContentWidth: Dp = 640.dp,
 )
 
-/** Skala sudut membulat besar & konsisten ala Apple. */
+/** Skala sudut membulat Apple HIG: 22dp kartu besar, 16dp kartu grid/sub-tile, pill untuk tombol & badge. */
 @Immutable
 data class ScrenaRadius(
     val xs: Dp = 8.dp,
-    val sm: Dp = 12.dp,
-    val button: Dp = 14.dp,
-    val input: Dp = 14.dp,
-    val card: Dp = 18.dp,
+    val sm: Dp = 16.dp,
+    val button: Dp = 999.dp,
+    val input: Dp = 16.dp,
+    val card: Dp = 22.dp,
     val heroCard: Dp = 22.dp,
     val dialog: Dp = 24.dp,
-    val sheet: Dp = 26.dp,
+    val sheet: Dp = 28.dp,
     val pill: Dp = 999.dp,
 )
 
 val ScrenaMaterialShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(26.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /** Kedalaman halus — tidak menggunakan shadow tebal dekoratif. */
@@ -78,14 +82,14 @@ data class ScrenaIconSize(
     val hero: Dp = 44.dp,
 )
 
-/** Durasi & kurva gerak lembut (200–320ms), selalu menghormati pengaturan reduce-animations OS. */
+/** Durasi & kurva gerak lembut (150-300ms), scale tekan 0.97, selalu menghormati reduce-animations OS. */
 @Immutable
 data class ScrenaMotion(
-    val fastMs: Int = 160,
+    val fastMs: Int = 150,
     val normalMs: Int = 240,
     val emphasizedMs: Int = 300,
     val staggerStepMs: Int = 32,
-    val pressScale: Float = 0.98f,
+    val pressScale: Float = 0.97f,
     val standardEasing: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
     val exitEasing: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f),
 ) {
@@ -97,6 +101,11 @@ data class ScrenaMotion(
 
     fun <T> exitTween(reducedMotion: Boolean): TweenSpec<T> =
         tween(durationMillis = if (reducedMotion) 0 else fastMs, easing = exitEasing)
+
+    /** Spring lembut ala iOS untuk animasi scale tekan (0.97) pada kartu dan tombol. */
+    fun pressSpring(reducedMotion: Boolean): FiniteAnimationSpec<Float> =
+        if (reducedMotion) snap()
+        else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
 }
 
 /**

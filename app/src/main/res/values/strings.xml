@@ -34,9 +34,35 @@
 
     <!-- S3 Beranda -->
     <string name="home_greeting">Halo, %1$s</string>
+    <string name="home_greeting_eyebrow">Selamat datang kembali</string>
     <string name="home_subtitle">Kenali tanda bahaya lebih awal, ketahui langkah yang tepat.</string>
+    <string name="home_location_pill">Lokasi &amp; Faskes Terdekat</string>
+    <string name="home_bento_header">Layanan cepat</string>
+    <string name="home_bento_badge">Siap offline</string>
+    <string name="home_bento_emergency_eyebrow">DARURAT 24 JAM</string>
+    <string name="home_bento_emergency_title">Panggil 119\n&amp; Cari IGD</string>
+    <string name="home_bento_emergency_sub">100% lokal</string>
+    <string name="home_bento_faskes_eyebrow">PETA &amp; LOKASI</string>
+    <string name="home_bento_faskes_title">Faskes\nTerdekat</string>
+    <string name="home_bento_faskes_sub">Klinik · Apotek</string>
+    <string name="home_bento_edu_eyebrow">EDUKASI</string>
+    <string name="home_bento_edu_title">20 Panduan\nPencernaan</string>
+    <string name="home_bento_edu_sub">Non-obat</string>
+    <string name="home_bento_history_eyebrow">RIWAYAT</string>
+    <string name="home_bento_history_title">Catatan\nSkrining</string>
+    <string name="home_bento_history_empty">Belum ada</string>
+    <string name="home_subtile_date">Tanggal</string>
+    <string name="home_subtile_complaint">Keluhan</string>
+    <string name="edu_stat_diseases_val">5</string>
+    <string name="edu_stat_diseases_lbl">Gangguan</string>
+    <string name="edu_stat_guides_val">15</string>
+    <string name="edu_stat_guides_lbl">Panduan</string>
+    <string name="edu_stat_offline_val">100%</string>
+    <string name="edu_stat_offline_lbl">Offline</string>
     <string name="home_cd_notifications">Notifikasi</string>
     <string name="home_cd_notifications_unread">Notifikasi (%1$d belum dibaca)</string>
+    <string name="home_offline_compact">Mode offline · %1$d sesi menunggu sinkronisasi</string>
+    <string name="home_offline_only_compact">Mode offline · ketuk Coba lagi untuk menyambung</string>
     <string name="home_pending_sync_banner">%1$d sesi skrining menunggu sinkronisasi ke server.</string>
     <string name="home_action_sync_short">Sinkron</string>
     <string name="home_hero_badge">±1 menit · Offline</string>
@@ -87,7 +113,7 @@
     <string name="screening_consent_title">Persetujuan Skrining</string>
     <string name="screening_consent_cd_back">Kembali ke Beranda</string>
     <string name="screening_consent_danger_title">Tanda bahaya?</string>
-    <string name="screening_consent_danger_body">Bila mengalami muntah darah, BAB hitam, nyeri perut hebat, atau sesak napas, jangan menunda — segera ke IGD atau hubungi 119.</string>
+    <string name="screening_consent_danger_body">Bila mengalami muntah darah, BAB hitam, nyeri perut hebat, atau sesak napas, jangan menunda, segera ke IGD atau hubungi 119.</string>
     <string name="screening_consent_check_title">Saya menyetujui pemrosesan jawaban skrining ini</string>
     <string name="screening_consent_check_desc">Saya memahami Screna hanya memberi skrining awal &amp; edukasi (bukan diagnosis), dan tidak merekomendasikan obat.</string>
     <string name="screening_consent_agree">Setuju dan Lanjutkan</string>
@@ -122,7 +148,7 @@
     <string name="screening_subject_gender_f">Perempuan</string>
     <string name="screening_subject_family_title">Anggota keluarga / Anak</string>
     <string name="screening_subject_family_desc">Isi usia &amp; jenis kelamin subjek yang mengalami keluhan.</string>
-    <string name="screening_subject_age_label">Usia subjek (tahun, 0–120)</string>
+    <string name="screening_subject_age_label">Usia subjek (tahun, 0-120)</string>
     <string name="screening_subject_age_placeholder">Contoh: 8</string>
     <string name="screening_subject_start_btn">Lanjut Pilih Keluhan Utama</string>
 
@@ -150,11 +176,11 @@
     <string name="screening_context_title">Informasi Umum &amp; Faktor Risiko</string>
     <string name="screening_context_duration_title">Sejak kapan keluhan dirasakan? (F01)</string>
     <string name="screening_duration_lt3">&lt; 3 hari</string>
-    <string name="screening_duration_3_6">3–6 hari</string>
-    <string name="screening_duration_7_13">7–13 hari</string>
-    <string name="screening_duration_14_20">14–20 hari</string>
+    <string name="screening_duration_3_6">3-6 hari</string>
+    <string name="screening_duration_7_13">7-13 hari</string>
+    <string name="screening_duration_14_20">14-20 hari</string>
     <string name="screening_duration_ge21">≥ 21 hari</string>
-    <string name="screening_duration_custom_label">Atau isi jumlah hari (0–365)</string>
+    <string name="screening_duration_custom_label">Atau isi jumlah hari (0-365)</string>
     <string name="screening_duration_custom_placeholder">Contoh: 5</string>
     <string name="screening_context_f02_title">Kondisi Kelompok Rentan (F02)</string>
     <string name="screening_context_f02_age_auto">Usia subjek (%1$d tahun) otomatis tercatat sebagai kelompok rentan (F02).</string>
@@ -204,6 +230,8 @@
     <string name="screening_opener_next_btn">Lanjut ke Pertanyaan Gejala</string>
     <string name="screening_pain_side_right">Sisi kanan tubuh</string>
     <string name="screening_pain_side_left">Sisi kiri tubuh</string>
+    <string name="screening_pain_side_right_short">Kanan</string>
+    <string name="screening_pain_side_left_short">Kiri</string>
     <string name="screening_additional_title">Ada keluhan lain juga?</string>
     <string name="screening_additional_subtitle">Bila ada keluhan pencernaan lain, pilih di bawah ini. Pertanyaan yang sudah dijawab tidak akan diulang.</string>
     <string name="screening_additional_finish_btn">Tidak ada, lihat hasil skrining</string>
@@ -211,7 +239,7 @@
     <string name="screening_additional_continue_btn">Lanjut ke %1$s</string>
 
     <string name="screening_symptom_badge">Gejala · %1$d/%2$d (%3$s)</string>
-    <string name="screening_bristol_prompt">Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1–7):</string>
+    <string name="screening_bristol_prompt">Pilih bentuk feses yang paling mirip dengan kondisi Anda (Bristol Stool Chart 1-7):</string>
     <string name="bristol_cd_illustration">Ilustrasi Bristol Tipe %1$d</string>
     <string name="bristol_hint_hard">Keras / Konstipasi</string>
     <string name="bristol_hint_normal">Normal</string>
@@ -227,11 +255,11 @@
     <string name="result_edu_tab_doctor">Ke Dokter</string>
     <string name="result_edu_default_do_1">Istirahat cukup dan jaga asupan cairan (air putih hangat / oralit bila diare).</string>
     <string name="result_edu_default_do_2">Konsumsi makanan lunak dalam porsi kecil tetapi teratur.</string>
-    <string name="result_edu_default_do_3">Catat perkembangan gejala selama 24–48 jam ke depan.</string>
+    <string name="result_edu_default_do_3">Catat perkembangan gejala selama 24-48 jam ke depan.</string>
     <string name="result_edu_default_avoid_1">Hindari makanan terlalu pedas, asam, berlemak tinggi, dan minuman berkafein.</string>
     <string name="result_edu_default_avoid_2">Jangan mengonsumsi obat antinyeri NSAID atau pencahar tanpa anjuran dokter.</string>
     <string name="result_edu_default_doctor_1">Muncul tanda bahaya: muntah darah, BAB hitam, nyeri perut hebat, atau demam tinggi.</string>
-    <string name="result_edu_default_doctor_2">Keluhan tidak membaik dalam 48–72 jam atau justru memburuk.</string>
+    <string name="result_edu_default_doctor_2">Keluhan tidak membaik dalam 48-72 jam atau justru memburuk.</string>
     <string name="result_red_flag_detected">Tanda bahaya terdeteksi</string>
     <string name="result_dont_title">Yang tidak boleh dilakukan</string>
     <string name="result_suspected_title">Kemungkinan kondisi yang sesuai</string>
@@ -254,6 +282,10 @@
     <string name="result_kb_footer">Basis pengetahuan v%1$d · Hasil ini adalah skrining awal, bukan diagnosis medis.</string>
     <string name="result_cf_badge">Keyakinan %1$d%%</string>
     <string name="result_confidence_badge">Keyakinan %1$d%%</string>
+    <string name="anatomy_summary_default_title">Peta Area Keluhan</string>
+    <string name="anatomy_summary_result_title">Lokasi Keluhan pada Tubuh</string>
+    <string name="anatomy_summary_history_title">Ringkasan Area Keluhan</string>
+    <string name="anatomy_summary_edu_title">Area Anatomi Khas</string>
 
     <string name="s5_badge_emergency">IGD · GAWAT DARURAT</string>
     <string name="s5_headline">Kondisi Anda Memerlukan Pertolongan Segera</string>
@@ -307,8 +339,8 @@
     <string name="s6_maps_t3_pharmacy_hint">Untuk Oralit, termometer, atau konsultasi apoteker (Screna tidak merekomendasikan obat/dosis).</string>
     <string name="s6_maps_t3_clinic_fallback">Keluhan memburuk? Cari Puskesmas / Klinik terdekat</string>
     <string name="s6_maps_sheet_title">Pilih Fasilitas Kesehatan</string>
-    <string name="s6_maps_sheet_sub_t2">Disarankan konsultasi dokter dalam 24–72 jam. Tunjukkan Ringkasan PDF Screna saat pemeriksaan.</string>
-    <string name="s6_maps_sheet_sub_t3">Segera periksakan ke dokter bila gejala tidak membaik dalam 24–48 jam atau bertambah berat.</string>
+    <string name="s6_maps_sheet_sub_t2">Disarankan konsultasi dokter dalam 24-72 jam. Tunjukkan Ringkasan PDF Screna saat pemeriksaan.</string>
+    <string name="s6_maps_sheet_sub_t3">Segera periksakan ke dokter bila gejala tidak membaik dalam 24-48 jam atau bertambah berat.</string>
     <string name="s6_maps_open_tab_t2_btn">Buka Peta &amp; Cari Faskes Terdekat</string>
     <string name="s6_maps_direct_gmaps_btn">Atau langsung buka Google Maps</string>
     <string name="s6_maps_open_tab_t3_btn">Buka Peta &amp; Cari Apotek / Faskes</string>
@@ -332,6 +364,8 @@
     <string name="facilities_source_manual">Lokasi Manual</string>
     <string name="facilities_change_location_btn">Ganti Lokasi</string>
     <string name="facilities_coords_label">Koordinat: %1$s</string>
+    <string name="facilities_subtile_area">Area</string>
+    <string name="facilities_subtile_coords">Koordinat</string>
     <string name="facilities_cd_map_preview">Pratinjau peta area %1$s</string>
     <string name="facilities_cd_refresh_gps">Perbarui lokasi GPS</string>
     <string name="facilities_cd_zoom_in">Perbesar peta</string>
@@ -355,7 +389,9 @@
 
     <!-- S7 Riwayat & Detail Sesi -->
     <string name="history_title">Riwayat skrining</string>
-    <string name="history_cta_new">+ Skrining</string>
+    <string name="history_cta_new">Skrining</string>
+    <string name="history_sync_pending_cd">Menunggu sinkronisasi</string>
+    <string name="history_sync_done_cd">Tersinkronisasi</string>
     <string name="history_empty_title">Belum ada riwayat skrining</string>
     <string name="history_empty_desc">Hasil skrining yang Anda lakukan akan tersimpan otomatis di perangkat dan akun Anda untuk pemantauan maupun berbagi ke dokter.</string>
     <string name="history_empty_cta">Mulai Skrining Pertama</string>
@@ -553,7 +589,7 @@
     <string name="edu_sec_typical_symptoms">Gejala Khas yang Sering Dirasakan</string>
     <string name="edu_sec_causes">Penyebab &amp; Faktor Pemicu Umum</string>
     <string name="edu_sec_emergency_t1">SEGERA ke IGD / Hubungi 119 Bila:</string>
-    <string name="edu_sec_doctor_t2">Periksa ke Dokter / Puskesmas (24–72 Jam) Bila:</string>
+    <string name="edu_sec_doctor_t2">Periksa ke Dokter / Puskesmas (24-72 Jam) Bila:</string>
     <string name="edu_sec_myths_facts">Mitos vs Fakta Klinis</string>
     <string name="edu_myth_prefix">Mitos: %1$s</string>
     <string name="edu_fact_prefix">Fakta: %1$s</string>
@@ -575,6 +611,8 @@
     <string name="profile_title">Profil &amp; Pengaturan</string>
     <string name="profile_not_filled">Belum diisi</string>
     <string name="profile_phone_row">No. HP: %1$s</string>
+    <string name="profile_subtile_phone">No. HP</string>
+    <string name="profile_subtile_birth">Lahir &amp; Gender</string>
     <string name="profile_birth_gender_row">Tanggal lahir: %1$s · Jenis kelamin: %2$s</string>
     <string name="profile_allergy_row">Riwayat alergi: %1$s</string>
     <string name="profile_vulnerable_badge">Termasuk kelompok rentan (otomatis diterapkan ke F02 saat skrining).</string>
@@ -599,7 +637,7 @@
     <string name="profile_menu_delete_sub">Hapus akun permanen &amp; anonimisasi statistik agregat</string>
     <string name="profile_sec_kb">Basis Pengetahuan</string>
     <string name="profile_kb_version">Versi di perangkat: v%1$s. Skrining tetap berjalan tanpa internet.</string>
-    <string name="profile_kb_last_sync">Terakhir: %1$s — %2$s</string>
+    <string name="profile_kb_last_sync">Terakhir: %1$s (%2$s)</string>
     <string name="profile_kb_check_btn">Periksa pembaruan KB sekarang</string>
     <string name="profile_kb_checking">Memeriksa…</string>
     <string name="profile_pending_sync_warn">Ada %1$d sesi skrining lokal belum tersinkron ke server.</string>

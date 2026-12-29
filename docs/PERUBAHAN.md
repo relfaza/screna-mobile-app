@@ -17,6 +17,18 @@ Perlu disalin ke laporan Word:
 
 ---
 
+## Versi dokumen: 2026-12-29.3
+Oleh: agen Antigravity atas permintaan Farrel
+Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)
+Berubah:
+- `KEPUTUSAN.md`: tambah **K15** (ganti tema warna resmi dari Deep Medical Cyan K12 menjadi **Sky Medical Blue `#1D74D8`/`#318FE4` + Obsidian Ink `#181D24`**, *atmospheric sky header*, kartu Bento 2×2, sub-tile info, dan *Floating Pill Dock* 5 tab). K12 ditandai diganti oleh K15.
+- `PRD_Screna.md`: perbarui tabel Design system mengikuti K15 (Sky Medical Blue + Obsidian Ink, Floating Pill Dock 5 tab).
+Perlu disalin ke laporan Word:
+- [ ] PAIM: Tabel 5.1 & bagian Design System (Sky Medical Blue K15).
+- [ ] PAB: Section Tema & Komponen UI (`DESIGN_SYSTEM.md` K15).
+
+---
+
 ## Versi dokumen: 2026-12-29.2
 Oleh: agen Antigravity atas permintaan Farrel
 Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)
