@@ -121,6 +121,9 @@ class AppContainer(app: Application) {
     /** Mengunduh basis pengetahuan terbit terbaru dari server (dengan cek keselamatan K9) dan mencatat hasilnya. */
     suspend fun syncKnowledgeBase(): SyncResult {
         val result = knowledgeBase.sync(settings.settings.first().serverUrl)
+        if (result is SyncResult.Updated) {
+            runCatching { home.refreshEducationFromKnowledgeBase() }
+        }
         settings.setLastSync(
             when (result) {
                 is SyncResult.Updated -> "Diperbarui dari v${result.from} ke v${result.to}."

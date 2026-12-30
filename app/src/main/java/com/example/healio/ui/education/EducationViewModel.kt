@@ -9,10 +9,12 @@ import com.example.healio.domain.education.EducationCategory
 import com.example.healio.domain.education.RichEducationArticle
 import com.example.healio.domain.model.KnowledgeBase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,6 +39,7 @@ sealed interface EducationEvent {
 class EducationViewModel(
     private val homeRepository: HomeRepository,
     private val loadKnowledgeBase: (suspend () -> KnowledgeBase)? = null,
+    private val knowledgeBaseFlow: Flow<KnowledgeBase?>? = null,
 ) : ViewModel() {
 
     private val queryFlow = MutableStateFlow("")
@@ -86,6 +89,13 @@ class EducationViewModel(
         viewModelScope.launch {
             homeRepository.seedEducationIfEmpty()
             kbFlow.value = runCatching { loadKnowledgeBase?.invoke() }.getOrNull()
+        }
+        knowledgeBaseFlow?.let { stream ->
+            viewModelScope.launch {
+                stream.filterNotNull().collect { latest ->
+                    kbFlow.value = latest
+                }
+            }
         }
     }
 

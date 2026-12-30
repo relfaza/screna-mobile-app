@@ -185,6 +185,7 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
                 EducationViewModel(
                     homeRepository = container.home,
                     loadKnowledgeBase = { container.knowledgeBase.current() },
+                    knowledgeBaseFlow = container.knowledgeBase.knowledgeBaseFlow,
                 )
             }
         }

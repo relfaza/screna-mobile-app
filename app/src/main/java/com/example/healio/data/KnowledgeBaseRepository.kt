@@ -12,6 +12,9 @@ import com.example.healio.domain.model.KnowledgeBase
 import com.example.healio.domain.model.ScreeningInput
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,6 +39,10 @@ class KnowledgeBaseRepository(
     private val cacheFile = File(context.filesDir, "knowledge_base.json")
     private val mutex = Mutex()
     @Volatile private var cached: Pair<KnowledgeBase, ForwardChainingEngine>? = null
+    private val _knowledgeBaseFlow = MutableStateFlow<KnowledgeBase?>(null)
+
+    /** Stream reaktif KB aktif agar Tab Edukasi & layar lain otomatis diperbarui saat KB v2 terbit. */
+    val knowledgeBaseFlow: StateFlow<KnowledgeBase?> = _knowledgeBaseFlow.asStateFlow()
 
     suspend fun current(): KnowledgeBase = load().first
 
@@ -52,6 +59,7 @@ class KnowledgeBaseRepository(
                     if (cacheFile.exists()) gson.fromJson(cacheFile.readText(), KnowledgeBase::class.java) else null
                 }.getOrNull()?.takeIf { it.version > bundled.version && isSafe(it) }
                 val kb = synced ?: bundled
+                _knowledgeBaseFlow.value = kb
                 (kb to ForwardChainingEngine(kb)).also { cached = it }
             }
         }
@@ -76,7 +84,10 @@ class KnowledgeBaseRepository(
                 cacheFile.writeText(tmp.readText())
                 tmp.delete()
             }
-            mutex.withLock { cached = kb to ForwardChainingEngine(kb) }
+            mutex.withLock {
+                cached = kb to ForwardChainingEngine(kb)
+                _knowledgeBaseFlow.value = kb
+            }
             SyncResult.Updated(local.version, kb.version)
         } catch (e: Exception) {
             AppLogger.current.w("KbRepo", "Sinkronisasi KB gagal (${e.javaClass.simpleName})")

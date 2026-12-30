@@ -1229,6 +1229,7 @@ object DigestiveEducationCatalog {
 
     private fun EducationGuideDef.toArticle(kbVersion: Int): RichEducationArticle {
         val cat = when (category.uppercase()) {
+            "DISEASE" -> EducationCategory.DISEASE
             "SAFETY" -> EducationCategory.SAFETY
             "NUTRITION" -> EducationCategory.NUTRITION
             else -> EducationCategory.PRACTICAL
