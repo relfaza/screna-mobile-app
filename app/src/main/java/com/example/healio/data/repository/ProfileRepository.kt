@@ -3,6 +3,7 @@ package com.example.healio.data.repository
 import com.example.healio.data.AuthRepository
 import com.example.healio.data.local.SyncDao
 import com.example.healio.data.remote.ApiException
+import com.example.healio.data.remote.AuthResponseDto
 import com.example.healio.data.remote.ChangePasswordRequest
 import com.example.healio.data.remote.DeleteAccountRequest
 import com.example.healio.data.remote.ProfileUpdateRequest
@@ -46,7 +47,7 @@ class RemoteProfileRepository(
         confirmPassword: String,
     ) = withContext(Dispatchers.IO) {
         try {
-            auth.authed {
+            val res = auth.authed {
                 changePassword(
                     it,
                     ChangePasswordRequest(
@@ -54,6 +55,17 @@ class RemoteProfileRepository(
                         passwordBaru = newPassword,
                         konfirmasiPassword = confirmPassword,
                     ),
+                )
+            }
+            // Server mencabut semua sesi lama & mengembalikan token baru agar perangkat aktif tetap masuk.
+            if (!res.token.isNullOrBlank() && !res.refreshToken.isNullOrBlank() && res.user != null) {
+                auth.applyRotatedSession(
+                    AuthResponseDto(
+                        token = res.token,
+                        user = res.user,
+                        refreshToken = res.refreshToken,
+                        accessExpiresIn = res.accessExpiresIn,
+                    )
                 )
             }
             Unit
@@ -93,8 +105,8 @@ class RemoteProfileRepository(
         val currentActive = getActiveShares()
         if (currentActive.isEmpty()) return@withContext 0
         try {
-            auth.authed { revokeAllShares(it) }
-            currentActive.size
+            val res = auth.authed { revokeAllShares(it) }
+            res.revokedCount ?: currentActive.size
         } catch (e: ApiException) {
             if (e.status != 404) throw e
             // Fallback bila POST /api/shares/revoke-all (T22) belum dirilis: cabut satu per satu secara terukur.

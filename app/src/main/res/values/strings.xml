@@ -424,6 +424,8 @@
     <string name="history_delete_title">Hapus data skrining?</string>
     <string name="history_delete_body">Jawaban, hasil, jejak penalaran, pengingat, dan semua akses berbagi ke dokter untuk skrining ini akan dihapus permanen dari akun Anda dan perangkat. Tindakan ini tidak dapat dibatalkan.</string>
     <string name="history_delete_confirm">Hapus permanen</string>
+    <string name="history_detail_doctor_note_title">Catatan Ahli Pakar</string>
+    <string name="history_detail_doctor_note_badge">Baru dari dokter</string>
 
     <!-- S8 Berbagi ke Ahli Pakar & Manajemen Izin -->
     <string name="share_status_active">Aktif</string>
@@ -453,8 +455,8 @@
     <string name="wizard_offline_back">Kembali ke Detail Sesi</string>
     <string name="wizard_step1_title">Langkah 1/3 · Pilih Ahli Pakar Terverifikasi</string>
     <string name="wizard_step1_search_placeholder">Cari nama dokter, spesialisasi, atau faskes</string>
-    <string name="wizard_step1_empty_doctors">Tidak ada ahli pakar yang cocok dengan pencarian. Anda tetap dapat memakai kode akses HLO-….</string>
-    <string name="wizard_step1_code_option_title">Dokter lain (pakai kode akses HLO-…)</string>
+    <string name="wizard_step1_empty_doctors">Tidak ada ahli pakar yang cocok dengan pencarian. Anda tetap dapat memakai kode akses SCR-….</string>
+    <string name="wizard_step1_code_option_title">Dokter lain (pakai kode akses SCR-…)</string>
     <string name="wizard_step1_code_option_desc">Bagikan kode akses kepada dokter Anda. Dokter pertama yang membukanya menjadi satu-satunya penerima.</string>
     <string name="wizard_step1_next">Lanjut: Pilih Data &amp; Masa Berlaku</string>
     <string name="wizard_step2_title">Langkah 2/3 · Data Minimization &amp; Masa Berlaku</string>
@@ -471,7 +473,7 @@
     <string name="wizard_step3_title">Langkah 3/3 · Konfirmasi Persetujuan (UU PDP)</string>
     <string name="wizard_step3_summary_title">Ringkasan Izin Berbagi</string>
     <string name="wizard_step3_recipient">Penerima: %1$s</string>
-    <string name="wizard_step3_recipient_code">Ahli Pakar penerima kode akses HLO-…</string>
+    <string name="wizard_step3_recipient_code">Ahli Pakar penerima kode akses SCR-…</string>
     <string name="wizard_step3_scope">Cakupan data: %1$s</string>
     <string name="wizard_step3_ttl">Masa berlaku: %1$d hari (otomatis kedaluwarsa &amp; bisa dicabut kapan saja)</string>
     <string name="wizard_step3_consent_title">Saya menyetujui pembagian data kesehatan di atas secara eksplisit</string>

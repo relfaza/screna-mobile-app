@@ -15,7 +15,40 @@ import com.example.healio.domain.model.TriageInfo
 import kotlin.math.roundToInt
 
 private val TRIAGE_RANK = mapOf("T1" to 1, "T2" to 2, "T3" to 3)
-private val RED_FLAG_SYMPTOMS = listOf("G17", "G18", "G19", "G20")
+private val RED_FLAG_SYMPTOMS = listOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
+
+private data class SupplementalRedFlag(
+    val code: String,
+    val ruleCode: String,
+    val label: String,
+    val conclusionLabel: String,
+    val explanation: String,
+)
+
+private val SUPPLEMENTAL_RED_FLAGS = listOf(
+    SupplementalRedFlag(
+        code = "G21",
+        ruleCode = "R02b",
+        label = "Nyeri dada berat / curiga kardiak",
+        conclusionLabel = "Tanda Bahaya Jantung / Nyeri Dada Berat (Segera ke IGD)",
+        explanation = "Nyeri dada berat seperti ditekan disertai penjalaran, sesak napas, atau keringat dingin merupakan tanda bahaya kardiak yang memerlukan evaluasi IGD segera.",
+    ),
+    SupplementalRedFlag(
+        code = "G22",
+        ruleCode = "R02c",
+        label = "Nyeri perut bawah tajam disertai telat haid / hamil",
+        conclusionLabel = "Tanda Bahaya Obstetri / Kehamilan Ektopik (Segera ke IGD)",
+        explanation = "Nyeri perut bawah akut pada perempuan usia reproduktif yang disertai keterlambatan haid atau perdarahan jalan lahir memerlukan evaluasi darurat IGD.",
+    ),
+    SupplementalRedFlag(
+        code = "G23",
+        ruleCode = "R02d",
+        label = "Curiga reaksi alergi berat / anafilaksis",
+        conclusionLabel = "Curiga Reaksi Alergi Berat / Anafilaksis (Segera ke IGD)",
+        explanation = "Gejala saluran cerna mendadak yang disertai gangguan napas, pembengkakan wajah/bibir, atau penurunan kesadaran adalah kondisi gawat darurat anafilaksis.",
+    ),
+)
+private val SUPPLEMENTAL_BY_CODE = SUPPLEMENTAL_RED_FLAGS.associateBy { it.code }
 
 /** Memori kerja inferensi (fakta awal + fakta turunan). */
 class WorkingMemory(input: ScreeningInput) {
@@ -126,7 +159,31 @@ class ForwardChainingEngine(kb: KnowledgeBase) {
     private val diseases = kb.diseases.associateBy { it.code }
     private val symptoms = kb.symptoms.associateBy { it.code }
     private val triageLevels = kb.triageLevels.associateBy { it.code }
-    private val rules = kb.rules.map(::InferenceRule)
+    private val rules: List<InferenceRule> = buildList {
+        addAll(kb.rules.map(::InferenceRule))
+        val coveredRedFlags = kb.rules
+            .filter { it.type == "RED_FLAG" }
+            .flatMap { it.premises.orEmpty() }
+            .mapTo(HashSet()) { it.factCode.uppercase() }
+        for (sup in SUPPLEMENTAL_RED_FLAGS) {
+            if (sup.code !in coveredRedFlags) {
+                add(
+                    InferenceRule(
+                        RuleDefinition(
+                            code = sup.ruleCode,
+                            type = "RED_FLAG",
+                            priority = 1,
+                            expression = sup.code,
+                            conclusion = "T1",
+                            conclusionLabel = sup.conclusionLabel,
+                            explanation = sup.explanation,
+                            premises = listOf(RulePremise(1, sup.code, "EQ", "true")),
+                        )
+                    )
+                )
+            }
+        }
+    }
 
     fun infer(input: ScreeningInput): ScreeningResult {
         val wm = WorkingMemory(input)
@@ -192,7 +249,7 @@ class ForwardChainingEngine(kb: KnowledgeBase) {
             hasRedFlag = wm.hasRedFlag,
             redFlagReasons = wm.redFlagReasons.toList(),
             triggeredRedFlagSymptoms = RED_FLAG_SYMPTOMS.filter { wm.answers[it] == true }
-                .map { CodeLabel(it, symptoms[it]?.label ?: it) },
+                .map { CodeLabel(it, symptoms[it]?.label ?: SUPPLEMENTAL_BY_CODE[it]?.label ?: it) },
             unidentified = wm.unidentified || suspected.isEmpty(),
             primarySuspected = suspected.firstOrNull(),
             suspectedDiseases = suspected,

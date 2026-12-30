@@ -20,6 +20,7 @@ data class NotificationUiState(
 )
 
 sealed interface NotificationEvent {
+    data object Refresh : NotificationEvent
     data class ClickItem(val item: NotificationItem) : NotificationEvent
 }
 
@@ -36,8 +37,17 @@ class NotificationViewModel(private val homeRepository: HomeRepository) : ViewMo
     private val _effects = MutableSharedFlow<NotificationEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<NotificationEffect> = _effects.asSharedFlow()
 
+    init {
+        viewModelScope.launch {
+            runCatching { homeRepository.refreshNotifications() }
+        }
+    }
+
     fun onEvent(event: NotificationEvent) {
         when (event) {
+            NotificationEvent.Refresh -> {
+                viewModelScope.launch { runCatching { homeRepository.refreshNotifications() } }
+            }
             is NotificationEvent.ClickItem -> {
                 viewModelScope.launch {
                     if (!event.item.isRead) homeRepository.markNotificationRead(event.item.id)

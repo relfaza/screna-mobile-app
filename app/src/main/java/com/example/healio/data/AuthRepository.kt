@@ -271,6 +271,11 @@ class AuthRepository(
         storeUser(merged)
     }
 
+    /** Memperbarui token akses & refresh terenkripsi setelah server merotasi sesi (mis. ubah kata sandi). */
+    suspend fun applyRotatedSession(response: AuthResponseDto) {
+        store(response)
+    }
+
     /** Keluar: token lokal dihapus lebih dulu, lalu refresh token dicabut di server (bila terhubung). */
     override suspend fun signOut(message: String?) {
         val refresh = current()?.refreshToken

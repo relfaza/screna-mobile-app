@@ -75,6 +75,7 @@ import com.example.healio.ui.components.ScrenaSecondaryButton
 import com.example.healio.ui.components.ScrenaSegmentOption
 import com.example.healio.ui.components.ScrenaSkeletonCard
 import com.example.healio.ui.components.ScrenaSkyBackdrop
+import com.example.healio.ui.components.ScrenaTintedCard
 import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.components.triageLabel
 import com.example.healio.ui.result.ResultContent
@@ -488,6 +489,50 @@ fun HistoryDetailScreen(
 
             state.actionMessage?.let { msg ->
                 ScrenaBanner(message = msg, tone = ScrenaBannerTone.INFO)
+            }
+
+            val doctorNotes = remember(detail.shares) {
+                detail.shares.filter { !it.doctorNote.isNullOrBlank() }
+            }
+            if (doctorNotes.isNotEmpty()) {
+                ScrenaTintedCard(contentPadding = ScrenaTheme.spacing.md) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.history_detail_doctor_note_title),
+                            style = ScrenaTheme.textScale.headline,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        ScrenaPillBadge(
+                            text = stringResource(R.string.history_detail_doctor_note_badge),
+                            tone = ScrenaBadgeTone.CYAN,
+                        )
+                    }
+                    doctorNotes.forEach { share ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val author = share.doctorName ?: stringResource(R.string.history_revoke_default_doctor)
+                            val meta = if (!share.doctorNoteAt.isNullOrBlank()) {
+                                "$author · ${formatIso(share.doctorNoteAt)}"
+                            } else {
+                                author
+                            }
+                            Text(
+                                text = meta,
+                                style = ScrenaTheme.textScale.caption1,
+                                color = ScrenaTheme.colors.textTertiary,
+                            )
+                            Text(
+                                text = share.doctorNote.orEmpty(),
+                                style = ScrenaTheme.textScale.callout,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
             }
 
             val historyAnatomy = remember(detail, answers) {

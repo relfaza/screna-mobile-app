@@ -35,7 +35,7 @@ data class ShareWizardUiState(
     val doctors: List<DoctorDto> = emptyList(),
     val filteredDoctors: List<DoctorDto> = emptyList(),
     val searchQuery: String = "",
-    /** null = pakai kode akses HLO-… (fitur dilindungi K9). */
+    /** null = pakai kode akses SCR-... (fitur dilindungi K9). */
     val selectedDoctorId: Long? = null,
     val shareAnswers: Boolean = true,
     val shareRuleTrace: Boolean = true,
@@ -68,11 +68,11 @@ sealed interface ShareWizardEvent {
 }
 
 /**
- * ViewModel S8 — Wizard Berbagi ke Dokter 3 Langkah (UU PDP):
- * - Cek awal: Online & tersinkron? Bila offline → tampilkan Info Offline + tawaran Fallback Unduh PDF.
- * - Langkah 1: Cari Dokter Terverifikasi (nama/spesialisasi/faskes) atau Kode Akses HLO-… (K9).
+ * ViewModel S8 - Wizard Berbagi ke Dokter 3 Langkah (UU PDP):
+ * - Cek awal: Online & tersinkron? Bila offline -> tampilkan Info Offline + tawaran Fallback Unduh PDF.
+ * - Langkah 1: Cari Dokter Terverifikasi (nama/spesialisasi/faskes) atau Kode Akses SCR-... (K9).
  * - Langkah 2: Data Minimization (cakupan data) & TTL (1 / 3 / 7 hari).
- * - Langkah 3: Konfirmasi Explicit Consent (UU PDP) → terbitkan token 256-bit / kode HLO-….
+ * - Langkah 3: Konfirmasi Explicit Consent (UU PDP) -> terbitkan token 256-bit / kode SCR-....
  */
 class ShareWizardViewModel(
     private val sessionId: Long,
