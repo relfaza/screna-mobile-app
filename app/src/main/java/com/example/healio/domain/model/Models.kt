@@ -38,6 +38,7 @@ data class EducationGuideDef(
     val badgeLabel: String,
     val title: String,
     val shortDescription: String,
+    val overview: String? = null,
     val readMinutes: Int = 3,
     val sections: List<GuideSectionDef> = emptyList(),
     val mythsVsFacts: List<MythFactDef>? = null,

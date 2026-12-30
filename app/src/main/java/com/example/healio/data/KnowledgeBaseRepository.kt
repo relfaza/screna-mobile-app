@@ -65,18 +65,27 @@ class KnowledgeBaseRepository(
         }
     }
 
-    suspend fun sync(baseUrl: String): SyncResult = withContext(Dispatchers.IO) {
+    suspend fun sync(baseUrl: String, force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
         try {
             val api = HealioApi.create(baseUrl, gson)
             val local = current()
             val remote = api.version()
-            if (remote.version <= local.version) return@withContext SyncResult.UpToDate(local.version)
+            val isSameTimestamp = remote.updatedAt != null && remote.updatedAt == local.updatedAt
+            if (!force && remote.version <= local.version && (remote.version < local.version || isSameTimestamp)) {
+                return@withContext SyncResult.UpToDate(local.version)
+            }
+            if (force && remote.version < local.version) {
+                return@withContext SyncResult.UpToDate(local.version)
+            }
             val kb = api.knowledgeBase()
             if (kb.version != remote.version || kb.rules.isEmpty()) {
                 return@withContext SyncResult.Failed("Data basis pengetahuan dari server tidak konsisten.")
             }
             if (!isSafe(kb)) {
                 return@withContext SyncResult.Failed("Basis pengetahuan dari server gagal pemeriksaan keselamatan red flag, sehingga tidak dipakai.")
+            }
+            if (!force && remote.version == local.version && isSameTimestamp) {
+                return@withContext SyncResult.UpToDate(local.version)
             }
             val tmp = File(context.filesDir, "knowledge_base.json.tmp")
             tmp.writeText(gson.toJson(kb))

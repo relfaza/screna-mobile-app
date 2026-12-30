@@ -11,8 +11,8 @@ import androidx.work.WorkerParameters
 import com.example.healio.HealioApplication
 import java.util.concurrent.TimeUnit
 
-/** Jarak minimum antar-sinkronisasi otomatis saat aplikasi dibuka. */
-const val KB_AUTO_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000L
+/** Jarak minimum antar-sinkronisasi otomatis saat aplikasi dibuka (1 menit agar pembaruan dokter cepat masuk). */
+const val KB_AUTO_SYNC_INTERVAL_MS = 60_000L
 
 /** Sinkronisasi basis pengetahuan di latar belakang setiap 12 jam bila ada koneksi. */
 object KbSyncScheduler {

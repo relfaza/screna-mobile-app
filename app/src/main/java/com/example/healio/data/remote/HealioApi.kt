@@ -27,6 +27,15 @@ import java.io.IOException
  * nilai default Kotlin, dan Gson tidak mengirim field bernilai null (cocok dengan t.Optional di server).
  */
 
+data class HealthResponseDto(
+    val status: String?,
+    val service: String?,
+    val runtime: String?,
+    val db: String?,
+    val kbVersion: Int?,
+    val time: String?,
+)
+
 data class KbVersionDto(
     val version: Int,
     val updatedAt: String?,
@@ -281,6 +290,9 @@ data class HomeResponseDto(
 
 /** Server Healio (Elysia): basis pengetahuan publik + API pasien yang memerlukan token. */
 interface HealioApi {
+    @GET("api/health")
+    suspend fun health(): HealthResponseDto
+
     @GET("kb/version.json")
     suspend fun version(): KbVersionDto
 

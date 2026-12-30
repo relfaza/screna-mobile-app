@@ -316,17 +316,16 @@ fun AccountScreen(
                 onClick = {
                     syncingKb = true
                     scope.launch {
-                        if (container.syncKnowledgeBase() is SyncResult.Updated) {
+                        if (container.syncKnowledgeBase(force = true) is SyncResult.Updated) {
                             kbVersion = container.knowledgeBase.current().version
                         }
                         syncingKb = false
                     }
                 },
             )
-            Text(
-                text = stringResource(R.string.auth_server_current, s.serverUrl),
-                style = ScrenaTheme.textScale.caption1,
-                color = ScrenaTheme.colors.textTertiary,
+            ServerConnectionPanel(
+                container = container,
+                onSyncedKbVersion = { kbVersion = it },
             )
         }
 

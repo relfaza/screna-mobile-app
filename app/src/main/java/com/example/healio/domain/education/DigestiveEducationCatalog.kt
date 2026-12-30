@@ -1169,11 +1169,24 @@ object DigestiveEducationCatalog {
      */
     fun enrichDisease(item: EducationItem, kbDisease: DiseaseInfo? = null): RichEducationArticle {
         val enrich = diseaseEnrichments[item.diseaseCode]
-        val mergedDo = mergeDistinct(item.doList, enrich?.extraDo.orEmpty())
-        val mergedAvoid = mergeDistinct(item.avoidList, enrich?.extraAvoid.orEmpty())
-        val mergedSeeDoctor = mergeDistinct(item.seeDoctorList, enrich?.doctorVisitSigns.orEmpty())
 
         val kbOverview = kbDisease?.overview?.takeIf { it.isNotBlank() }
+        val mergedDo = if (kbOverview != null && !kbDisease.educationDo.isNullOrEmpty()) {
+            kbDisease.educationDo
+        } else {
+            mergeDistinct(item.doList, enrich?.extraDo.orEmpty())
+        }
+        val mergedAvoid = if (kbOverview != null && kbDisease.educationAvoid != null) {
+            kbDisease.educationAvoid
+        } else {
+            mergeDistinct(item.avoidList, enrich?.extraAvoid.orEmpty())
+        }
+        val mergedSeeDoctor = if (kbOverview != null && !kbDisease.educationSeeDoctor.isNullOrEmpty()) {
+            kbDisease.educationSeeDoctor
+        } else {
+            mergeDistinct(item.seeDoctorList, enrich?.doctorVisitSigns.orEmpty())
+        }
+
         val kbSymptoms = kbDisease?.typicalSymptoms?.takeIf { it.isNotEmpty() }
         val kbCauses = kbDisease?.causesAndTriggers?.takeIf { it.isNotEmpty() }
         val kbEmergency = kbDisease?.emergencySigns?.takeIf { it.isNotEmpty() }
@@ -1206,12 +1219,21 @@ object DigestiveEducationCatalog {
         )
     }
 
-    /** Daftar panduan praktis: membaca dari KB v2 (Ahli Pakar S9) bila ada, lalu melengkapi dengan katalog bawaan. */
+    /**
+     * Daftar panduan praktis:
+     * - Bila server sudah membawa panduan kanonik (`GUIDE_*`, setelah sinkron preset Mobile), daftar server bersifat otoritatif penuh.
+     * - Bila server hanya menambahkan panduan kustom (`EDU*`), tampilkan di depan lalu lengkapi dengan 15 panduan bawaan.
+     * - Bila server belum membawa panduan, tampilkan seluruh 15 panduan bawaan.
+     */
     fun guidesFor(kb: KnowledgeBase?): List<RichEducationArticle> {
         val kbVersion = kb?.version ?: 1
         val fromKb = kb?.educationGuides.orEmpty().map { def -> def.toArticle(kbVersion) }
         if (fromKb.isEmpty()) {
             return defaultPracticalGuides.map { it.copy(kbVersion = kbVersion) }
+        }
+        val hasCanonicalServerGuides = fromKb.any { it.code.startsWith("GUIDE_") }
+        if (hasCanonicalServerGuides) {
+            return fromKb
         }
         val kbCodes = fromKb.mapTo(HashSet()) { it.code }
         val remainingDefaults = defaultPracticalGuides
@@ -1220,10 +1242,14 @@ object DigestiveEducationCatalog {
         return fromKb + remainingDefaults
     }
 
-    /** Lookup O(1) panduan praktis berdasarkan kode (`GUIDE_*`). */
+    /** Lookup O(1) panduan praktis berdasarkan kode (`GUIDE_*` / `EDU*`). */
     fun findGuide(code: String, kb: KnowledgeBase? = null): RichEducationArticle? {
         val kbVersion = kb?.version ?: 1
-        kb?.educationGuides?.firstOrNull { it.code == code }?.let { return it.toArticle(kbVersion) }
+        val serverGuides = kb?.educationGuides.orEmpty()
+        serverGuides.firstOrNull { it.code == code }?.let { return it.toArticle(kbVersion) }
+        if (serverGuides.any { it.code.startsWith("GUIDE_") }) {
+            return null
+        }
         return defaultGuidesByCode[code]?.copy(kbVersion = kbVersion)
     }
 
@@ -1242,7 +1268,7 @@ object DigestiveEducationCatalog {
             isDangerBadge = cat == EducationCategory.SAFETY && code == "GUIDE_RED_FLAGS",
             title = title,
             shortDescription = shortDescription,
-            overview = shortDescription,
+            overview = overview?.takeIf { it.isNotBlank() } ?: shortDescription,
             readMinutes = readMinutes.coerceAtLeast(1),
             kbVersion = kbVersion,
             sections = sections.map { s: GuideSectionDef -> EducationSection(s.heading, s.summary, s.points) },

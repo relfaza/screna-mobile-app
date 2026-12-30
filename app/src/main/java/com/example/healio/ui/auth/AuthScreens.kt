@@ -795,10 +795,7 @@ private fun ErrorText(message: String) {
 private fun ServerAddress(container: AppContainer) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     var open by rememberSaveable { mutableStateOf(false) }
-    var url by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     val current = settings?.serverUrl ?: return
-    val value = url ?: current
 
     ScrenaTertiaryButton(
         text = if (open) stringResource(R.string.auth_server_close) else stringResource(R.string.auth_server_current, current),
@@ -808,24 +805,7 @@ private fun ServerAddress(container: AppContainer) {
     )
     if (open) {
         ScrenaCard {
-            ScrenaTextField(
-                value = value,
-                onValueChange = { url = it },
-                label = stringResource(R.string.auth_server_label),
-                supportingText = stringResource(R.string.auth_server_hint),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
-            ScrenaSecondaryButton(
-                text = stringResource(R.string.auth_server_save),
-                enabled = value.isNotBlank() && value.trim() != current,
-                onClick = {
-                    scope.launch {
-                        container.settings.setServerUrl(value)
-                        url = null
-                        open = false
-                    }
-                },
-            )
+            com.example.healio.ui.settings.ServerConnectionPanel(container = container)
         }
     }
 }

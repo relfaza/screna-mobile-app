@@ -118,15 +118,47 @@ class AppContainer(app: Application) {
         )
     }
 
+    data class ServerHealthCheck(
+        val ok: Boolean,
+        val message: String,
+        val kbVersion: Int? = null,
+    )
+
+    /** Menguji koneksi server Screna melalui endpoint ringan GET /api/health. */
+    suspend fun testServerConnection(rawUrl: String): ServerHealthCheck = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val normalized = HealioApi.normalizeBaseUrl(rawUrl)
+            val api = HealioApi.create(normalized, gson)
+            val health = api.health()
+            val vText = health.kbVersion?.let { " · Basis pengetahuan v$it" }.orEmpty()
+            ServerHealthCheck(
+                ok = true,
+                message = "Terhubung ke server Screna$vText.",
+                kbVersion = health.kbVersion,
+            )
+        } catch (e: IllegalArgumentException) {
+            ServerHealthCheck(ok = false, message = e.message ?: "Alamat server tidak valid.")
+        } catch (e: Exception) {
+            ServerHealthCheck(
+                ok = false,
+                message = "Gagal terhubung ke server. Pastikan server menyala, adb reverse aktif (kabel USB), atau HP satu Wi-Fi dengan laptop.",
+            )
+        }
+    }
+
     /** Mengunduh basis pengetahuan terbit terbaru dari server (dengan cek keselamatan K9) dan mencatat hasilnya. */
-    suspend fun syncKnowledgeBase(): SyncResult {
-        val result = knowledgeBase.sync(settings.settings.first().serverUrl)
+    suspend fun syncKnowledgeBase(force: Boolean = false): SyncResult {
+        val result = knowledgeBase.sync(settings.settings.first().serverUrl, force = force)
         if (result is SyncResult.Updated) {
             runCatching { home.refreshEducationFromKnowledgeBase() }
         }
         settings.setLastSync(
             when (result) {
-                is SyncResult.Updated -> "Diperbarui dari v${result.from} ke v${result.to}."
+                is SyncResult.Updated -> if (result.from == result.to) {
+                    "Disinkronkan ulang (v${result.to})."
+                } else {
+                    "Diperbarui dari v${result.from} ke v${result.to}."
+                }
                 is SyncResult.UpToDate -> "Sudah versi terbaru (v${result.version})."
                 is SyncResult.Failed -> result.message
             }
