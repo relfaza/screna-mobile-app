@@ -16,11 +16,13 @@ fun TorsoAnatomy3DCard(
     selectedCategories: Set<String>,
     onToggleCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onColoredCanvas: Boolean = false,
 ) {
     InteractiveBody3DView(
         mode = Body3DViewMode.TORSO_OVERVIEW,
         selectedCategories = selectedCategories,
         onToggleCategory = onToggleCategory,
+        onColoredCanvas = onColoredCanvas,
         modifier = modifier,
     )
 }
@@ -30,11 +32,13 @@ fun AbdomenAnatomy3DCard(
     selected: PainLocationOption?,
     onSelect: (PainLocationOption) -> Unit,
     modifier: Modifier = Modifier,
+    onColoredCanvas: Boolean = false,
 ) {
     InteractiveBody3DView(
         mode = Body3DViewMode.ABDOMEN_MAP,
         selectedPainLocation = selected,
         onSelectPainLocation = onSelect,
+        onColoredCanvas = onColoredCanvas,
         modifier = modifier,
     )
 }

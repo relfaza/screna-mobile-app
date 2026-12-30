@@ -1,5 +1,6 @@
 package com.example.healio.ui.screening
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -68,6 +70,7 @@ import com.example.healio.ui.theme.rememberReducedMotion
 @Immutable
 internal data class ComplaintVisualStyle(
     val icon: ImageVector,
+    @param:DrawableRes val organIconRes: Int,
     @param:StringRes val regionBadgeRes: Int,
     val tintBg: Color,
     val accentFg: Color,
@@ -85,6 +88,7 @@ internal fun complaintVisualStyle(code: String): ComplaintVisualStyle {
     return when (code) {
         "CHEST_EPIGASTRIC" -> ComplaintVisualStyle(
             icon = Icons.Rounded.LocalFireDepartment,
+            organIconRes = R.drawable.ic_organ_esophagus_stomach,
             regionBadgeRes = R.string.screening_complaint_region_chest,
             tintBg = if (isDark) Color(0xFF331B12) else Color(0xFFFFF1E8),
             accentFg = if (isDark) Color(0xFFFB923C) else Color(0xFFC2410C),
@@ -92,6 +96,7 @@ internal fun complaintVisualStyle(code: String): ComplaintVisualStyle {
         )
         "ABDOMINAL_PAIN" -> ComplaintVisualStyle(
             icon = Icons.Rounded.Bolt,
+            organIconRes = R.drawable.ic_organ_abdomen_pain,
             regionBadgeRes = R.string.screening_complaint_region_abdomen,
             tintBg = if (isDark) Color(0xFF31220C) else Color(0xFFFEF3C7),
             accentFg = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
@@ -99,6 +104,7 @@ internal fun complaintVisualStyle(code: String): ComplaintVisualStyle {
         )
         "DIARRHEA" -> ComplaintVisualStyle(
             icon = Icons.Rounded.WaterDrop,
+            organIconRes = R.drawable.ic_organ_intestine_diarrhea,
             regionBadgeRes = R.string.screening_complaint_region_diarrhea,
             tintBg = if (isDark) Color(0xFF0D2936) else Color(0xFFE0F4FA),
             accentFg = if (isDark) Color(0xFF38BDF8) else Color(0xFF0369A1),
@@ -106,6 +112,7 @@ internal fun complaintVisualStyle(code: String): ComplaintVisualStyle {
         )
         "CONSTIPATION" -> ComplaintVisualStyle(
             icon = Icons.Rounded.HourglassBottom,
+            organIconRes = R.drawable.ic_organ_colon_constipation,
             regionBadgeRes = R.string.screening_complaint_region_constipation,
             tintBg = if (isDark) Color(0xFF1D1F3B) else Color(0xFFEEF2FF),
             accentFg = if (isDark) Color(0xFF818CF8) else Color(0xFF4338CA),
@@ -113,6 +120,7 @@ internal fun complaintVisualStyle(code: String): ComplaintVisualStyle {
         )
         else -> ComplaintVisualStyle(
             icon = Icons.Rounded.MedicalServices,
+            organIconRes = R.drawable.ic_organ_abdomen_pain,
             regionBadgeRes = R.string.screening_complaint_region_abdomen,
             tintBg = ScrenaTheme.colors.cyanTint,
             accentFg = MaterialTheme.colorScheme.primary,
@@ -250,19 +258,14 @@ private fun ComplaintBentoTile(
 
     val tileShape = RoundedCornerShape(ScrenaTheme.radius.sm)
     val baseSurface = MaterialTheme.colorScheme.surface
-    val selectedGradient = Brush.linearGradient(
-        colors = listOf(
-            style.tintBg.copy(alpha = if (isDark) 0.72f else 0.65f),
-            baseSurface,
-        ),
-    )
+    val selectedBg = ScrenaTheme.colors.cyanTint
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = tileShape,
-        color = baseSurface,
-        border = BorderStroke(borderWidth, borderColor),
+        color = if (selected) selectedBg else baseSurface,
+        border = BorderStroke(if (selected) 1.5.dp else borderWidth, if (selected) MaterialTheme.colorScheme.primary else borderColor),
         shadowElevation = cardElevation,
         modifier = modifier
             .graphicsLayer {
@@ -278,7 +281,6 @@ private fun ComplaintBentoTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .then(if (selected) Modifier.background(selectedGradient) else Modifier)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -296,7 +298,7 @@ private fun ComplaintBentoTile(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = style.icon,
+                        painter = painterResource(style.organIconRes),
                         contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier.size(24.dp),

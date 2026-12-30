@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Screna 3D Anatomy</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif;
+    }
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    #pins-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .pin {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      transition: opacity 180ms ease;
+    }
+    .pin.readonly {
+      pointer-events: none;
+    }
+    .pin-ring {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.90);
+      background: rgba(14, 165, 233, 0.16);
+      animation: pinPulse 2.2s ease-out infinite;
+    }
+    .pin-dot {
+      position: relative;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #0EA5E9;
+      border: 2.2px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+    }
+    .pin.active .pin-ring {
+      width: 28px;
+      height: 28px;
+      border-color: rgba(249, 115, 22, 0.95);
+      background: rgba(239, 68, 68, 0.24);
+      animation-duration: 1.5s;
+    }
+    .pin.active .pin-dot {
+      width: 14px;
+      height: 14px;
+      background: #F97316;
+      border: 2.5px solid #FFFFFF;
+      transform: scale(1.1);
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.72), 0 2px 8px rgba(15, 23, 42, 0.40);
+    }
+    .pin-label {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 2px);
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+      color: #FFFFFF;
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+    .pin.active .pin-label {
+      opacity: 1;
+      background: rgba(234, 88, 12, 0.90);
+      border-color: rgba(255, 255, 255, 0.55);
+      transform: translateX(-50%) translateY(-2px);
+    }
+    #pins-layer.diffuse-mode .pin.active .pin-label {
+      opacity: 0;
+    }
+    @keyframes pinPulse {
+      0% { transform: scale(0.85); opacity: 0.95; }
+      75% { transform: scale(1.55); opacity: 0; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="pins-layer"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from './three.module.min.js';
+    import { GLTFLoader } from './GLTFLoader.js';
+    import { OrbitControls } from './OrbitControls.js';
+
+    const TORSO_SPOTS = [
+      { id: 'CHEST_EPIGASTRIC', label: 'Dada / Ulu Hati', x: 0.000, y: 0.215 },
+      { id: 'ABDOMINAL_PAIN', label: 'Nyeri Perut', x: 0.000, y: 0.115 },
+      { id: 'DIARRHEA', label: 'BAB Cair / Diare', x: 0.000, y: 0.065 },
+      { id: 'CONSTIPATION', label: 'Sulit BAB', x: 0.044, y: 0.065 }
+    ];
+
+    const ABDOMEN_SPOTS = [
+      { id: 'EPIGASTRIC', label: 'Ulu Hati', x: 0.000, y: 0.185 },
+      { id: 'UMBILICAL', label: 'Sekitar Pusar', x: 0.000, y: 0.110 },
+      { id: 'RLQ', label: 'Kanan Bawah', x: -0.044, y: 0.065 },
+      { id: 'LLQ', label: 'Kiri Bawah', x: 0.044, y: 0.065 }
+    ];
+
+    const stage = document.getElementById('stage');
+    const pinsLayer = document.getElementById('pins-layer');
+
+    const state = {
+      mode: 'TORSO_OVERVIEW',
+      selectedCategories: [],
+      selectedPain: null,
+      isDark: false,
+      onColoredCanvas: false,
+      compact: false,
+      hasInitialConfigured: false,
+      isReady: false
+    };
+
+    // Scene & Renderer
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, Math.max(stage.clientWidth, 1) / Math.max(stage.clientHeight, 1), 0.05, 50);
+    camera.position.set(0, 0.18, 2.35);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(Math.max(stage.clientWidth, 1), Math.max(stage.clientHeight, 1));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    stage.insertBefore(renderer.domElement, pinsLayer);
+
+    // 3-point medical studio lighting for realistic warm human skin shading
+    const hemiLight = new THREE.HemisphereLight(0xDCEEFF, 0x9E7B68, 1.15);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xFFF5EB, 2.1);
+    keyLight.position.set(2.4, 3.2, 3.0);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xCFE6FF, 0.85);
+    fillLight.position.set(-2.5, 1.0, 2.0);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xFFFFFF, 0.95);
+    rimLight.position.set(0, 2.2, -3.2);
+    scene.add(rimLight);
+
+    // Subtle ground studio disc below model
+    const baseDiscGeo = new THREE.CircleGeometry(0.46, 48);
+    const baseDiscMat = new THREE.MeshBasicMaterial({
+      color: 0x0F172A,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false
+    });
+    const baseDisc = new THREE.Mesh(baseDiscGeo, baseDiscMat);
+    baseDisc.rotation.x = -Math.PI / 2;
+    baseDisc.position.y = -1.02;
+    scene.add(baseDisc);
+
+    // OrbitControls for smooth 360 degree drag rotation & pinch zoom
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.enableZoom = true;
+    controls.minPolarAngle = 0.85;
+    controls.maxPolarAngle = 2.25;
+    controls.minDistance = 0.55;
+    controls.maxDistance = 3.2;
+    controls.rotateSpeed = 0.72;
+    controls.target.set(0, 0.16, 0);
+
+    // Smooth camera animation state
+    let camAnim = null;
+    controls.addEventListener('start', () => {
+      camAnim = null;
+    });
+
+    function animateCameraTo(targetPos, targetLookAt, durationMs = 550) {
+      camAnim = {
+        startTime: performance.now(),
+        duration: durationMs,
+        fromPos: camera.position.clone(),
+        toPos: targetPos.clone(),
+        fromTarget: controls.target.clone(),
+        toTarget: targetLookAt.clone()
+      };
+    }
+
+    function applyBackground() {
+      let hex = '#EDF3F8';
+      if (state.onColoredCanvas) {
+        hex = state.isDark ? '#0D1E36' : '#0F2D52';
+      } else {
+        hex = state.isDark ? '#162231' : '#EDF3F8';
+      }
+      stage.style.backgroundColor = hex;
+      scene.background = new THREE.Color(hex);
+      baseDiscMat.color.setHex(state.onColoredCanvas || state.isDark ? 0x000000 : 0x334155);
+      baseDiscMat.opacity = state.onColoredCanvas || state.isDark ? 0.24 : 0.10;
+    }
+
+    // Body model container & surface highlights
+    const bodyGroup = new THREE.Group();
+    scene.add(bodyGroup);
+    let bodyMesh = null;
+    let modelScale = 2.0;
+
+    // 3D glowing skin highlight ring snapped to active surface point
+    const ringGeo = new THREE.RingGeometry(0.036, 0.056, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xF97316,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthTest: true,
+      depthWrite: false
+    });
+    const highlightRing = new THREE.Mesh(ringGeo, ringMat);
+    highlightRing.visible = false;
+    scene.add(highlightRing);
+
+    const innerGlowGeo = new THREE.CircleGeometry(0.036, 48);
+    const innerGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xEF4444,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthTest: true,
+      depthWrite: false
+    });
+    const highlightCore = new THREE.Mesh(innerGlowGeo, innerGlowMat);
+    highlightCore.visible = false;
+    scene.add(highlightCore);
+
+    // Conformal GLSL ShaderMaterial wrapping directly onto the real 3D skin mesh for DIFFUSE mode
+    const diffuseOverlayMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0.0 },
+        uIntensity: { value: 0.0 },
+        uCenterY: { value: 0.236 },
+        uRadiusX: { value: 0.144 },
+        uRadiusY: { value: 0.184 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        uniform float uCenterY;
+        uniform float uRadiusX;
+        uniform float uRadiusY;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec2 p = vec2(vWorldPos.x / uRadiusX, (vWorldPos.y - uCenterY) / uRadiusY);
+          float d = length(p);
+          if (d > 1.08) discard;
+          float frontMask = smoothstep(0.05, 0.45, vWorldNormal.z);
+          float core = smoothstep(1.08, 0.0, d);
+          float ripple = 0.5 + 0.5 * sin(d * 11.0 - uTime * 3.6);
+          float alpha = core * frontMask * (0.38 + 0.18 * ripple) * uIntensity;
+          if (alpha < 0.005) discard;
+          vec3 col = mix(vec3(0.98, 0.45, 0.09), vec3(0.94, 0.27, 0.27), smoothstep(0.7, 0.0, d));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    let diffuseOverlayGroup = null;
+    let diffuseTargetIntensity = 0.0;
+
+    const raycaster = new THREE.Raycaster();
+    let pinRecords = []; // { id, label, worldPos, worldNormal, el }
+
+    function surfaceSnapPoint(localX, localY) {
+      const wx = localX * modelScale;
+      const wy = localY * modelScale;
+      if (!bodyMesh) {
+        return {
+          worldPos: new THREE.Vector3(wx, wy, 0.14),
+          worldNormal: new THREE.Vector3(0, 0, 1)
+        };
+      }
+      const origin = new THREE.Vector3(wx, wy, 2.5);
+      const dir = new THREE.Vector3(0, 0, -1);
+      raycaster.set(origin, dir);
+      const hits = raycaster.intersectObject(bodyMesh, true);
+      if (hits.length > 0) {
+        const hit = hits[0];
+        const normal = hit.face
+          ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
+          : new THREE.Vector3(0, 0, 1);
+        const snapped = hit.point.clone().addScaledVector(normal, 0.008);
+        return { worldPos: snapped, worldNormal: normal };
+      }
+      return {
+        worldPos: new THREE.Vector3(wx, wy, 0.14),
+        worldNormal: new THREE.Vector3(0, 0, 1)
+      };
+    }
+
+    function getActiveSpotList() {
+      if (state.mode === 'ABDOMEN_MAP') return ABDOMEN_SPOTS;
+      if (state.mode === 'READONLY_SUMMARY') {
+        if (state.selectedPain && state.selectedPain !== 'DIFFUSE') return ABDOMEN_SPOTS;
+        if (state.selectedPain === 'DIFFUSE') return ABDOMEN_SPOTS;
+        return TORSO_SPOTS;
+      }
+      return TORSO_SPOTS;
+    }
+
+    function isSpotActive(id) {
+      if (state.mode === 'ABDOMEN_MAP') {
+        return state.selectedPain === id || state.selectedPain === 'DIFFUSE';
+      }
+      if (state.mode === 'READONLY_SUMMARY') {
+        if (state.selectedPain === 'DIFFUSE') return true;
+        if (state.selectedPain) return state.selectedPain === id;
+        return state.selectedCategories.includes(id);
+      }
+      return state.selectedCategories.includes(id);
+    }
+
+    function rebuildPins() {
+      pinsLayer.innerHTML = '';
+      pinRecords = [];
+      const spots = getActiveSpotList();
+      const readonly = state.mode === 'READONLY_SUMMARY';
+
+      spots.forEach((spot) => {
+        const { worldPos, worldNormal } = surfaceSnapPoint(spot.x, spot.y);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pin' + (readonly ? ' readonly' : '');
+        btn.setAttribute('aria-label', spot.label);
+
+        const ring = document.createElement('span');
+        ring.className = 'pin-ring';
+        const dot = document.createElement('span');
+        dot.className = 'pin-dot';
+        const label = document.createElement('span');
+        label.className = 'pin-label';
+        label.textContent = spot.label;
+
+        btn.appendChild(ring);
+        btn.appendChild(dot);
+        if (!state.compact) {
+          btn.appendChild(label);
+        }
+
+        if (!readonly) {
+          btn.addEventListener('pointerup', (e) => {
+            e.stopPropagation();
+            selectZone(spot.id);
+          });
+        }
+
+        pinsLayer.appendChild(btn);
+        pinRecords.push({
+          id: spot.id,
+          label: spot.label,
+          worldPos,
+          worldNormal,
+          el: btn
+        });
+      });
+
+      refreshPinStates();
+    }
+
+    function refreshPinStates() {
+      let focusedRecord = null;
+      const isDiffuse = (state.mode === 'ABDOMEN_MAP' || state.mode === 'READONLY_SUMMARY') && state.selectedPain === 'DIFFUSE';
+      pinsLayer.classList.toggle('diffuse-mode', isDiffuse);
+
+      pinRecords.forEach((rec) => {
+        const active = isSpotActive(rec.id);
+        rec.el.classList.toggle('active', active);
+        if (active && !focusedRecord) focusedRecord = rec;
+      });
+
+      // Surface 3D highlight ring for single focused zone
+      if (focusedRecord && !isDiffuse) {
+        const normalOffset = focusedRecord.worldNormal.clone().multiplyScalar(0.004);
+        const pos = focusedRecord.worldPos.clone().add(normalOffset);
+        const quat = new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 0, 1),
+          focusedRecord.worldNormal
+        );
+        highlightRing.position.copy(pos);
+        highlightRing.quaternion.copy(quat);
+        highlightRing.visible = true;
+
+        highlightCore.position.copy(pos);
+        highlightCore.quaternion.copy(quat);
+        highlightCore.visible = true;
+      } else {
+        highlightRing.visible = false;
+        highlightCore.visible = false;
+      }
+
+      // Conformal diffuse abdomen skin shader target intensity
+      diffuseTargetIntensity = isDiffuse ? 1.0 : 0.0;
+    }
+
+    function getDefaultCameraPose() {
+      if (state.mode === 'ABDOMEN_MAP') {
+        const target = new THREE.Vector3(0, 0.130 * modelScale, 0);
+        const dist = state.compact ? 1.06 : 0.96;
+        return { pos: new THREE.Vector3(0, target.y + 0.03, dist), target };
+      }
+      if (state.mode === 'READONLY_SUMMARY') {
+        if (state.selectedPain) {
+          const target = new THREE.Vector3(0, 0.125 * modelScale, 0);
+          return { pos: new THREE.Vector3(0.18, target.y + 0.03, 1.02), target };
+        }
+        const target = new THREE.Vector3(0, 0.150 * modelScale, 0);
+        return { pos: new THREE.Vector3(0.22, target.y + 0.05, 1.38), target };
+      }
+      // TORSO_OVERVIEW: frames shoulders/chest down to upper pelvis cleanly
+      const target = new THREE.Vector3(0, 0.155 * modelScale, 0);
+      return { pos: new THREE.Vector3(0, target.y + 0.06, 1.46), target };
+    }
+
+    function focusOnActiveZone(immediate = false) {
+      const isDiffuse = (state.mode === 'ABDOMEN_MAP' || state.mode === 'READONLY_SUMMARY') && state.selectedPain === 'DIFFUSE';
+      if (isDiffuse) {
+        const target = new THREE.Vector3(0, 0.128 * modelScale, 0);
+        const pos = new THREE.Vector3(0.12, target.y + 0.04, state.compact ? 1.08 : 1.00);
+        if (immediate) {
+          camera.position.copy(pos);
+          controls.target.copy(target);
+          controls.update();
+        } else {
+          animateCameraTo(pos, target, 550);
+        }
+        return;
+      }
+
+      const activeRec = pinRecords.find((r) => isSpotActive(r.id));
+      if (activeRec) {
+        const lookAt = activeRec.worldPos.clone();
+        // Slight 3/4 lateral angle (~12 deg) so real 3D body contour reads strongly
+        const sideSign = activeRec.worldPos.x >= 0 ? 1 : -1;
+        const zoomDist = state.mode === 'ABDOMEN_MAP' ? 0.78 : (state.compact ? 0.96 : 0.92);
+        const targetPos = new THREE.Vector3(
+          lookAt.x + sideSign * zoomDist * 0.19,
+          lookAt.y + 0.04,
+          lookAt.z + zoomDist
+        );
+        if (immediate) {
+          camera.position.copy(targetPos);
+          controls.target.copy(lookAt);
+          controls.update();
+        } else {
+          animateCameraTo(targetPos, lookAt, 560);
+        }
+      } else {
+        const pose = getDefaultCameraPose();
+        if (immediate) {
+          camera.position.copy(pose.pos);
+          controls.target.copy(pose.target);
+          controls.update();
+        } else {
+          animateCameraTo(pose.pos, pose.target, 520);
+        }
+      }
+    }
+
+    function selectZone(id) {
+      if (state.mode === 'ABDOMEN_MAP') {
+        state.selectedPain = id;
+        refreshPinStates();
+        focusOnActiveZone(false);
+        if (window.Screna3DBridge && window.Screna3DBridge.onSelectPain) {
+          window.Screna3DBridge.onSelectPain(id);
+        }
+      } else if (state.mode === 'TORSO_OVERVIEW') {
+        state.selectedCategories = [id];
+        refreshPinStates();
+        focusOnActiveZone(false);
+        if (window.Screna3DBridge && window.Screna3DBridge.onSelectCategory) {
+          window.Screna3DBridge.onSelectCategory(id);
+        }
+      }
+    }
+
+    // Direct 3D skin tap detection (distinguish tap vs drag orbit)
+    let downX = 0;
+    let downY = 0;
+    let downTime = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+      downTime = performance.now();
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (state.mode === 'READONLY_SUMMARY' || !bodyMesh) return;
+      const dx = e.clientX - downX;
+      const dy = e.clientY - downY;
+      const dist = Math.hypot(dx, dy);
+      const dt = performance.now() - downTime;
+      if (dist > 10 || dt > 380) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(bodyMesh, true);
+      if (hits.length > 0) {
+        const hitPt = hits[0].point;
+        let nearest = null;
+        let minD = Infinity;
+        pinRecords.forEach((rec) => {
+          const d = rec.worldPos.distanceTo(hitPt);
+          if (d < minD) {
+            minD = d;
+            nearest = rec;
+          }
+        });
+        if (nearest && minD < 0.42) {
+          selectZone(nearest.id);
+        }
+      }
+    });
+
+    // Load offline GLB human body
+    const loader = new GLTFLoader();
+    loader.load(
+      './human_body.glb',
+      (gltf) => {
+        const root = gltf.scene;
+        const skinMaterial = new THREE.MeshPhysicalMaterial({
+          color: 0xE6B99C,
+          roughness: 0.56,
+          metalness: 0.0,
+          sheen: 0.45,
+          sheenRoughness: 0.72,
+          sheenColor: new THREE.Color(0xFFCCB2),
+          clearcoat: 0.04,
+          clearcoatRoughness: 0.65
+        });
+
+        root.traverse((child) => {
+          if (child.isMesh) {
+            child.material = skinMaterial;
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
+        });
+
+        // Orient anterior side to +Z (viewer camera)
+        const pivot = new THREE.Group();
+        root.rotation.y = -Math.PI / 2;
+        pivot.add(root);
+        pivot.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(pivot);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        modelScale = 2.0 / Math.max(size.y, 0.001);
+        pivot.scale.setScalar(modelScale);
+        pivot.position.set(-center.x * modelScale, -center.y * modelScale, -center.z * modelScale);
+
+        bodyGroup.add(pivot);
+        bodyGroup.updateMatrixWorld(true);
+        bodyMesh = pivot;
+
+        // Build conformal diffuse abdominal aura overlay sharing exact skin geometry & transform
+        const overlayPivot = pivot.clone(true);
+        overlayPivot.traverse((child) => {
+          if (child.isMesh) {
+            child.material = diffuseOverlayMat;
+            child.renderOrder = 2;
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
+        });
+        overlayPivot.visible = false;
+        bodyGroup.add(overlayPivot);
+        diffuseOverlayGroup = overlayPivot;
+
+        const centerSnapY = surfaceSnapPoint(0.0, 0.118).worldPos.y;
+        diffuseOverlayMat.uniforms.uCenterY.value = centerSnapY;
+        diffuseOverlayMat.uniforms.uRadiusX.value = 0.072 * modelScale;
+        diffuseOverlayMat.uniforms.uRadiusY.value = 0.092 * modelScale;
+
+        rebuildPins();
+        focusOnActiveZone(true);
+        state.isReady = true;
+
+        if (window.Screna3DBridge && window.Screna3DBridge.onReady) {
+          window.Screna3DBridge.onReady();
+        }
+      },
+      undefined,
+      (err) => {
+        console.error('Failed to load human_body.glb:', err);
+      }
+    );
+
+    // Public JS API called from Android Kotlin
+    window.screna3D = {
+      configure(configInput) {
+        const cfg = typeof configInput === 'string' ? JSON.parse(configInput) : configInput;
+        const prevMode = state.mode;
+        const prevCats = JSON.stringify(state.selectedCategories);
+        const prevPain = state.selectedPain;
+
+        if (cfg.mode) state.mode = cfg.mode;
+        if (Array.isArray(cfg.selectedCategories)) state.selectedCategories = cfg.selectedCategories;
+        if ('selectedPain' in cfg) state.selectedPain = cfg.selectedPain || null;
+        if (typeof cfg.isDark === 'boolean') state.isDark = cfg.isDark;
+        if (typeof cfg.onColoredCanvas === 'boolean') state.onColoredCanvas = cfg.onColoredCanvas;
+        if (typeof cfg.compact === 'boolean') state.compact = cfg.compact;
+
+        applyBackground();
+
+        const modeChanged = prevMode !== state.mode;
+        const selectionChanged = prevCats !== JSON.stringify(state.selectedCategories) || prevPain !== state.selectedPain;
+
+        if (state.isReady) {
+          if (modeChanged || pinRecords.length === 0) {
+            rebuildPins();
+          } else {
+            refreshPinStates();
+          }
+          if (!state.hasInitialConfigured || modeChanged) {
+            focusOnActiveZone(true);
+          } else if (selectionChanged) {
+            focusOnActiveZone(false);
+          }
+        }
+        state.hasInitialConfigured = true;
+      },
+      resetView() {
+        const pose = getDefaultCameraPose();
+        animateCameraTo(pose.pos, pose.target, 520);
+      }
+    };
+
+    applyBackground();
+
+    // Resize handling
+    function onResize() {
+      const w = Math.max(stage.clientWidth, 1);
+      const h = Math.max(stage.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    // Main render loop
+    const projVec = new THREE.Vector3();
+    const camToPin = new THREE.Vector3();
+    function render(now) {
+      requestAnimationFrame(render);
+
+      // Camera ease-out zoom animation
+      if (camAnim) {
+        const t = Math.min((now - camAnim.startTime) / camAnim.duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, eased);
+        controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, eased);
+        if (t >= 1) camAnim = null;
+      }
+
+      controls.update();
+
+      // Pulse subtle 3D skin highlight ring & diffuse glow
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.0042);
+      if (highlightRing.visible) {
+        const s = 0.92 + pulse * 0.28;
+        highlightRing.scale.set(s, s, 1);
+        ringMat.opacity = 0.85 - pulse * 0.35;
+        innerGlowMat.opacity = 0.18 + pulse * 0.14;
+      }
+      // Smoothly animate conformal diffuse abdominal aura shader
+      diffuseOverlayMat.uniforms.uTime.value = now * 0.001;
+      const curIntensity = diffuseOverlayMat.uniforms.uIntensity.value;
+      const nextIntensity = curIntensity + (diffuseTargetIntensity - curIntensity) * 0.12;
+      diffuseOverlayMat.uniforms.uIntensity.value = Math.abs(diffuseTargetIntensity - nextIntensity) < 0.002
+        ? diffuseTargetIntensity
+        : nextIntensity;
+      if (diffuseOverlayGroup) {
+        diffuseOverlayGroup.visible = diffuseOverlayMat.uniforms.uIntensity.value > 0.005;
+      }
+
+      renderer.render(scene, camera);
+
+      // Project 3D pins to screen coordinates & fade back-facing occluded pins
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      pinRecords.forEach((rec) => {
+        projVec.copy(rec.worldPos).project(camera);
+        const x = (projVec.x * 0.5 + 0.5) * w;
+        const y = (-projVec.y * 0.5 + 0.5) * h;
+
+        camToPin.copy(camera.position).sub(rec.worldPos).normalize();
+        const dot = camToPin.dot(rec.worldNormal);
+        const visibleInFront = projVec.z < 1 && projVec.z > -1;
+        const opacity = !visibleInFront ? 0 : (dot < -0.15 ? 0.18 : 1.0);
+
+        rec.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        rec.el.style.opacity = String(opacity);
+        rec.el.style.pointerEvents = (state.mode === 'READONLY_SUMMARY' || opacity < 0.5) ? 'none' : 'auto';
+      });
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

@@ -17,3 +17,8 @@
 -keep class * extends androidx.work.CoroutineWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Keep WebView JavaScript bridge methods for 3D human anatomy viewer
+-keepclassmembers class com.example.healio.ui.components.Body3DJsBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

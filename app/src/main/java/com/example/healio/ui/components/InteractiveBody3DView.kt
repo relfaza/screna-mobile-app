@@ -2,25 +2,20 @@ package com.example.healio.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,28 +23,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded._360
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,21 +62,21 @@ import kotlin.math.hypot
 
 /**
  * Mode tampilan terpusat untuk [InteractiveBody3DView] agar seluruh layar anatomi Screna
- * memiliki gaya 3D klinis, pencahayaan, dan interaksi sentuh yang 100% seragam.
+ * memakai model 3D tubuh manusia asli (Three.js WebGL2 + human_body.glb 100% offline).
  */
 enum class Body3DViewMode {
-    /** Langkah 1/4: Torso depan lengkap dengan 4 hotspot keluhan utama & label callout kanan. */
+    /** Langkah 1/4: Torso depan 3D penuh dengan 4 hotspot keluhan utama & zoom interaktif. */
     TORSO_OVERVIEW,
 
-    /** Langkah 3/4: Peta abdomen terfokus dengan 5 zona nyeri interaktif & kapsul Kanan/Kiri. */
+    /** Langkah 3/4: Peta abdomen 3D terfokus dengan 5 zona nyeri interaktif & kapsul Kanan/Kiri. */
     ABDOMEN_MAP,
 
-    /** Halaman Hasil (S5/S6), Detail Riwayat (S7), dan Detail Edukasi: ringkasan anatomi 3D non-interaktif. */
+    /** Halaman Hasil (S5/S6), Detail Riwayat (S7), dan Detail Edukasi: ringkasan anatomi 3D interaktif putar. */
     READONLY_SUMMARY,
 }
 
 /**
- * Spesifikasi hotspot torso 3D yang siap dihubungkan ke 3D viewer (.glb / Filament) di masa depan.
+ * Spesifikasi hotspot torso 3D (tetap dipertahankan untuk kompatibilitas unit test & label).
  */
 @Immutable
 data class Body3DTorsoHotspot(
@@ -284,9 +277,8 @@ fun resolveAnatomySummary(
 }
 
 /**
- * Komponen terpusat visualisasi anatomi 3D modern bergaya Apple (iOS Health / VisionOS).
- * Mendukung 3 mode seragam: [Body3DViewMode.TORSO_OVERVIEW], [Body3DViewMode.ABDOMEN_MAP],
- * dan [Body3DViewMode.READONLY_SUMMARY].
+ * Komponen terpusat visualisasi anatomi 3D tubuh manusia asli (kulit natural, putar 360 derajat,
+ * zoom otomatis ke area aktif) dengan gaya Apple Liquid Glass.
  */
 @Composable
 fun InteractiveBody3DView(
@@ -299,16 +291,19 @@ fun InteractiveBody3DView(
     summaryTitle: String? = null,
     summarySubtitle: String? = null,
     summaryBadge: String? = null,
+    onColoredCanvas: Boolean = false,
 ) {
     when (mode) {
         Body3DViewMode.TORSO_OVERVIEW -> TorsoOverview3DCard(
             selectedCategories = selectedCategories,
             onToggleCategory = onToggleCategory ?: {},
+            onColoredCanvas = onColoredCanvas,
             modifier = modifier,
         )
         Body3DViewMode.ABDOMEN_MAP -> AbdomenMap3DCard(
             selected = selectedPainLocation,
             onSelect = onSelectPainLocation ?: {},
+            onColoredCanvas = onColoredCanvas,
             modifier = modifier,
         )
         Body3DViewMode.READONLY_SUMMARY -> ReadonlyAnatomySummary3DCard(
@@ -322,88 +317,276 @@ fun InteractiveBody3DView(
     }
 }
 
-@Immutable
-private data class Body3DPalette(
-    val studioBgTop: Color,
-    val studioBgBottom: Color,
-    val gridColor: Color,
-    val shadowEdge: Color,
-    val baseFill: Color,
-    val specularHighlight: Color,
-    val midFill: Color,
-    val rimLight: Color,
-    val outlineColor: Color,
-    val landmarkLine: Color,
-    val landmarkHighlight: Color,
-    val floorShadow: Color,
-    val neutralPin: Color,
-    val activePinStart: Color,
-    val activePinEnd: Color,
-)
-
-private fun body3DPalette(isDark: Boolean): Body3DPalette = if (isDark) {
-    // Dark Mode: gradasi #334155 -> #1E293B, highlight #475569, outline #64748B
-    Body3DPalette(
-        studioBgTop = Color(0xFF1A2433),
-        studioBgBottom = Color(0xFF0F172A),
-        gridColor = Color(0xFF64748B).copy(alpha = 0.14f),
-        shadowEdge = Color(0xFF1E293B),
-        baseFill = Color(0xFF334155),
-        specularHighlight = Color(0xFF475569),
-        midFill = Color(0xFF283548),
-        rimLight = Color(0xFF64748B),
-        outlineColor = Color(0xFF64748B),
-        landmarkLine = Color(0xFF64748B).copy(alpha = 0.65f),
-        landmarkHighlight = Color(0xFF94A3B8).copy(alpha = 0.28f),
-        floorShadow = Color.Black.copy(alpha = 0.45f),
-        neutralPin = Color(0xFF0EA5E9),
-        activePinStart = Color(0xFFF97316),
-        activePinEnd = Color(0xFFEF4444),
-    )
-} else {
-    // Light Mode: gradasi biru-perak berdimensi #E2E8F0 -> #CBD5E1, specular #F8FAFC, outline presisi #94A3B8
-    Body3DPalette(
-        studioBgTop = Color(0xFFF8FAFC),
-        studioBgBottom = Color(0xFFEAF1F8),
-        gridColor = Color(0xFF94A3B8).copy(alpha = 0.14f),
-        shadowEdge = Color(0xFFCBD5E1),
-        baseFill = Color(0xFFE2E8F0),
-        specularHighlight = Color(0xFFF8FAFC),
-        midFill = Color(0xFFD7E1EC),
-        rimLight = Color(0xFFF1F5F9),
-        outlineColor = Color(0xFF94A3B8),
-        landmarkLine = Color(0xFF94A3B8).copy(alpha = 0.72f),
-        landmarkHighlight = Color(0xFFF8FAFC).copy(alpha = 0.85f),
-        floorShadow = Color(0xFF64748B).copy(alpha = 0.18f),
-        neutralPin = Color(0xFF0EA5E9),
-        activePinStart = Color(0xFFF97316),
-        activePinEnd = Color(0xFFEF4444),
-    )
-}
-
 @Composable
 private fun TorsoOverview3DCard(
     selectedCategories: Set<String>,
     onToggleCategory: (String) -> Unit,
+    onColoredCanvas: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isDark = ScrenaTheme.colors.isDark
-    val palette = body3DPalette(isDark)
-    val reducedMotion = rememberReducedMotion()
     val haptic = LocalHapticFeedback.current
-    val pulse = rememberAnatomy3DPulse(reducedMotion)
     val anatomyCd = stringResource(R.string.screening_anatomy_cd)
+    var resetSignal by remember { mutableIntStateOf(0) }
+    val activeHotspot = BODY_3D_TORSO_HOTSPOTS.firstOrNull { it.categoryCode in selectedCategories }
+    val activeLabel = activeHotspot?.let { stringResource(it.titleRes) }
 
-    val studioBg = Brush.radialGradient(colors = listOf(palette.studioBgTop, palette.studioBgBottom))
-    val activeScales = BODY_3D_TORSO_HOTSPOTS.associate { spot ->
-        val isActive = spot.categoryCode in selectedCategories
-        val scale by animateFloatAsState(
-            targetValue = if (isActive) 1.15f else 1.0f,
-            animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
-            label = "torso_pin_scale_${spot.categoryCode}",
-        )
-        spot.categoryCode to scale
+    val cardContent: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(330.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(
+                        width = 1.dp,
+                        color = if (onColoredCanvas) Color.White.copy(alpha = 0.24f) else ScrenaTheme.colors.hairline,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                    .semantics { contentDescription = anatomyCd },
+            ) {
+                Body3DWebViewCanvas(
+                    mode = Body3DViewMode.TORSO_OVERVIEW,
+                    selectedCategories = selectedCategories,
+                    selectedPain = null,
+                    isDark = isDark,
+                    onColoredCanvas = onColoredCanvas,
+                    compact = false,
+                    resetSignal = resetSignal,
+                    onSelectCategory = { code ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleCategory(code)
+                    },
+                    onSelectPain = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                // Overlay atas: hint putar 360 derajat & tombol Reset kamera
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LiquidGlassStagePill(
+                        text = "360° - Putar & Ketuk",
+                        icon = Icons.AutoMirrored.Rounded._360,
+                        darkGlass = onColoredCanvas || isDark,
+                    )
+                    LiquidGlassStagePill(
+                        text = "Reset",
+                        icon = Icons.Rounded.Refresh,
+                        darkGlass = onColoredCanvas || isDark,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            resetSignal++
+                        },
+                    )
+                }
+
+                // Overlay bawah: orientasi Kanan / area aktif / Kiri
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LiquidGlassOrientationPill(
+                        text = stringResource(R.string.screening_pain_side_right_short),
+                        isDark = onColoredCanvas || isDark,
+                    )
+                    if (!activeLabel.isNullOrBlank()) {
+                        LiquidGlassActiveSelectionPill(text = activeLabel)
+                    }
+                    LiquidGlassOrientationPill(
+                        text = stringResource(R.string.screening_pain_side_left_short),
+                        isDark = onColoredCanvas || isDark,
+                    )
+                }
+            }
+
+            // Grid 2x2 pill wilayah ringkas yang tersinkronisasi dua arah dengan zoom 3D
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BODY_3D_TORSO_HOTSPOTS.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        pair.forEach { spot ->
+                            val isSelected = spot.categoryCode in selectedCategories
+                            QuickRegionChip(
+                                title = stringResource(spot.titleRes),
+                                selected = isSelected,
+                                onColoredCanvas = onColoredCanvas,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleCategory(spot.categoryCode)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Seret tubuh untuk memutar 360 derajat, cubit untuk zoom, atau ketuk area keluhan pada kulit.",
+                style = ScrenaTheme.textScale.caption2.copy(lineHeight = 16.sp),
+                color = if (onColoredCanvas) Color.White.copy(alpha = 0.78f) else ScrenaTheme.colors.textTertiary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
+
+    if (onColoredCanvas) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        ) {
+            Box(modifier = Modifier.padding(14.dp)) { cardContent() }
+        }
+    } else {
+        ScrenaCard(
+            modifier = modifier,
+            contentPadding = ScrenaTheme.spacing.md,
+        ) { cardContent() }
+    }
+}
+
+@Composable
+private fun AbdomenMap3DCard(
+    selected: PainLocationOption?,
+    onSelect: (PainLocationOption) -> Unit,
+    onColoredCanvas: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = ScrenaTheme.colors.isDark
+    val haptic = LocalHapticFeedback.current
+    val diagramCd = stringResource(R.string.screening_pain_diagram_cd)
+    var resetSignal by remember { mutableIntStateOf(0) }
+
+    val innerContent: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(315.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .border(
+                    width = 1.dp,
+                    color = if (onColoredCanvas) Color.White.copy(alpha = 0.24f) else ScrenaTheme.colors.hairline,
+                    shape = RoundedCornerShape(20.dp),
+                )
+                .semantics { contentDescription = diagramCd },
+        ) {
+            Body3DWebViewCanvas(
+                mode = Body3DViewMode.ABDOMEN_MAP,
+                selectedCategories = emptySet(),
+                selectedPain = selected?.name,
+                isDark = isDark,
+                onColoredCanvas = onColoredCanvas,
+                compact = false,
+                resetSignal = resetSignal,
+                onSelectCategory = {},
+                onSelectPain = { painName ->
+                    PainLocationOption.entries.firstOrNull { it.name == painName }?.let { loc ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelect(loc)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            // Overlay atas: hint 360° & Reset kamera
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiquidGlassStagePill(
+                    text = "360° - Putar & Ketuk",
+                    icon = Icons.AutoMirrored.Rounded._360,
+                    darkGlass = onColoredCanvas || isDark,
+                )
+                LiquidGlassStagePill(
+                    text = "Reset",
+                    icon = Icons.Rounded.Refresh,
+                    darkGlass = onColoredCanvas || isDark,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        resetSignal++
+                    },
+                )
+            }
+
+            // Overlay bawah: Kanan, label nyeri terpilih, Kiri
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiquidGlassOrientationPill(
+                    text = stringResource(R.string.screening_pain_side_right_short),
+                    isDark = onColoredCanvas || isDark,
+                )
+                selected?.let { activeLoc ->
+                    LiquidGlassActiveSelectionPill(text = activeLoc.label)
+                }
+                LiquidGlassOrientationPill(
+                    text = stringResource(R.string.screening_pain_side_left_short),
+                    isDark = onColoredCanvas || isDark,
+                )
+            }
+        }
+    }
+
+    if (onColoredCanvas) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        ) {
+            Box(modifier = Modifier.padding(12.dp)) { innerContent() }
+        }
+    } else {
+        ScrenaCard(
+            modifier = modifier,
+            contentPadding = ScrenaTheme.spacing.sm,
+        ) { innerContent() }
+    }
+}
+
+@Composable
+private fun ReadonlyAnatomySummary3DCard(
+    selectedCategories: Set<String>,
+    selectedPainLocation: PainLocationOption?,
+    title: String?,
+    subtitle: String?,
+    badge: String?,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = ScrenaTheme.colors.isDark
+    val cardTitle = title ?: stringResource(R.string.anatomy_summary_default_title)
 
     ScrenaCard(
         modifier = modifier,
@@ -412,76 +595,31 @@ private fun TorsoOverview3DCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Viewport Torso 3D Matte/Translucent Klinis (kiri 54%)
             Box(
                 modifier = Modifier
-                    .weight(0.54f)
-                    .aspectRatio(0.82f)
-                    .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
-                    .background(studioBg)
+                    .size(width = 142.dp, height = 176.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .border(
                         width = 1.dp,
                         color = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE2E8F0),
-                        shape = RoundedCornerShape(ScrenaTheme.radius.sm),
-                    )
-                    .semantics { contentDescription = anatomyCd }
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val x = offset.x / size.width.coerceAtLeast(1)
-                            val y = offset.y / size.height.coerceAtLeast(1)
-                            val hit = findNearestBody3DTorsoHotspot(x, y)
-                            if (hit != null) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleCategory(hit)
-                            }
-                        }
-                    },
+                        shape = RoundedCornerShape(16.dp),
+                    ),
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawClinicalStudioGrid(palette)
-                    drawSculpted3DTorso(palette)
+                Body3DWebViewCanvas(
+                    mode = Body3DViewMode.READONLY_SUMMARY,
+                    selectedCategories = selectedCategories,
+                    selectedPain = selectedPainLocation?.name,
+                    isDark = isDark,
+                    onColoredCanvas = false,
+                    compact = true,
+                    resetSignal = 0,
+                    onSelectCategory = {},
+                    onSelectPain = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
 
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                    BODY_3D_TORSO_HOTSPOTS.forEach { spot ->
-                        val active = spot.categoryCode in selectedCategories
-                        val pinCenter = Offset(size.width * spot.xFrac, size.height * spot.yFrac)
-                        val calloutEnd = Offset(size.width * 0.97f, size.height * spot.calloutYFrac)
-                        val elbow = Offset(size.width * 0.80f, size.height * spot.calloutYFrac)
-
-                        val lineColor = if (active) {
-                            palette.activePinStart.copy(alpha = 0.90f)
-                        } else {
-                            palette.neutralPin.copy(alpha = if (isDark) 0.42f else 0.48f)
-                        }
-                        val leaderPath = Path().apply {
-                            moveTo(pinCenter.x, pinCenter.y)
-                            lineTo(elbow.x, elbow.y)
-                            lineTo(calloutEnd.x, calloutEnd.y)
-                        }
-                        drawPath(
-                            path = leaderPath,
-                            color = lineColor,
-                            style = Stroke(
-                                width = if (active) 1.6.dp.toPx() else 1.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
-                                pathEffect = if (active) null else dashEffect,
-                            ),
-                        )
-
-                        drawPulsing3DHotspot(
-                            center = pinCenter,
-                            active = active,
-                            pulse = pulse,
-                            scaleFactor = activeScales[spot.categoryCode] ?: 1f,
-                            palette = palette,
-                        )
-                    }
-                }
-
-                // Kapsul orientasi Kanan / Kiri gaya Apple Liquid Glass di pojok bawah viewport
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -502,377 +640,6 @@ private fun TorsoOverview3DCard(
                 }
             }
 
-            // Label callout kanan interaktif dengan lineHeight lega agar huruf i/y tidak terpotong
-            Column(
-                modifier = Modifier.weight(0.46f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BODY_3D_TORSO_HOTSPOTS.forEach { spot ->
-                    val isSelected = spot.categoryCode in selectedCategories
-                    val itemScale by animateFloatAsState(
-                        targetValue = if (isSelected && !reducedMotion) 1.015f else 1f,
-                        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
-                        label = "callout_scale_${spot.categoryCode}",
-                    )
-                    val bg by animateColorAsState(
-                        targetValue = when {
-                            isSelected && isDark -> Color(0xFF331B13)
-                            isSelected -> Color(0xFFFFF2EB)
-                            isDark -> Color(0xFF242426)
-                            else -> Color(0xFFF4F6F9)
-                        },
-                        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                        label = "callout_bg_${spot.categoryCode}",
-                    )
-                    val border by animateColorAsState(
-                        targetValue = if (isSelected) palette.activePinStart.copy(alpha = 0.78f) else Color.Transparent,
-                        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                        label = "callout_border_${spot.categoryCode}",
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(13.dp),
-                        color = bg,
-                        border = if (isSelected) BorderStroke(1.2.dp, border) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = itemScale
-                                scaleY = itemScale
-                            }
-                            .clip(RoundedCornerShape(13.dp))
-                            .semantics { selected = isSelected }
-                            .clickable(role = Role.Checkbox) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleCategory(spot.categoryCode)
-                            },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(spot.titleRes),
-                                style = ScrenaTheme.textScale.caption1.copy(
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = if (isSelected) {
-                                    if (isDark) Color(0xFFFB923C) else Color(0xFFC2410C)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(spot.descRes),
-                                style = ScrenaTheme.textScale.caption2.copy(
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    fontWeight = FontWeight.Normal,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.screening_anatomy_hint),
-            style = ScrenaTheme.textScale.caption2.copy(lineHeight = 16.sp),
-            color = ScrenaTheme.colors.textTertiary,
-        )
-    }
-}
-
-@Composable
-private fun AbdomenMap3DCard(
-    selected: PainLocationOption?,
-    onSelect: (PainLocationOption) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = ScrenaTheme.colors.isDark
-    val palette = body3DPalette(isDark)
-    val reducedMotion = rememberReducedMotion()
-    val haptic = LocalHapticFeedback.current
-    val pulse = rememberAnatomy3DPulse(reducedMotion)
-    val diagramCd = stringResource(R.string.screening_pain_diagram_cd)
-
-    val studioBg = Brush.radialGradient(colors = listOf(palette.studioBgTop, palette.studioBgBottom))
-    val zoneOptions = listOf(
-        PainLocationOption.EPIGASTRIC,
-        PainLocationOption.UMBILICAL,
-        PainLocationOption.RLQ,
-        PainLocationOption.LLQ,
-    )
-    val zoneScales = zoneOptions.associateWith { opt ->
-        val active = selected == opt || selected == PainLocationOption.DIFFUSE
-        val scale by animateFloatAsState(
-            targetValue = if (active) 1.18f else 1.0f,
-            animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
-            label = "abdomen_pin_scale_${opt.name}",
-        )
-        scale
-    }
-
-    ScrenaCard(
-        modifier = modifier,
-        contentPadding = ScrenaTheme.spacing.md,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.22f)
-                .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
-                .background(studioBg)
-                .border(
-                    width = 1.dp,
-                    color = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE2E8F0),
-                    shape = RoundedCornerShape(ScrenaTheme.radius.sm),
-                )
-                .semantics { contentDescription = diagramCd }
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val x = offset.x / size.width.coerceAtLeast(1)
-                        val y = offset.y / size.height.coerceAtLeast(1)
-                        val hit = when {
-                            y < 0.36f && x in 0.28f..0.72f -> PainLocationOption.EPIGASTRIC
-                            y in 0.36f..0.58f && x in 0.34f..0.66f -> PainLocationOption.UMBILICAL
-                            // Sisi kanan pasien = sisi kiri layar pada tampilan anatomi depan
-                            y >= 0.56f && x < 0.49f -> PainLocationOption.RLQ
-                            y >= 0.56f && x > 0.51f -> PainLocationOption.LLQ
-                            else -> PainLocationOption.DIFFUSE
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelect(hit)
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawClinicalStudioGrid(palette)
-                drawSculpted3DAbdomen(palette)
-
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-
-                // Aura menyebar halus untuk opsi "Menyebar / seluruh perut"
-                if (selected == PainLocationOption.DIFFUSE) {
-                    val glowRadius = w * (0.27f + 0.03f * pulse)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                palette.activePinStart.copy(alpha = 0.38f),
-                                palette.activePinEnd.copy(alpha = 0.16f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(cx, h * 0.52f),
-                            radius = glowRadius,
-                        ),
-                        radius = glowRadius,
-                        center = Offset(cx, h * 0.52f),
-                    )
-                }
-
-                val zones = listOf(
-                    PainLocationOption.EPIGASTRIC to Offset(cx, h * 0.26f),
-                    PainLocationOption.UMBILICAL to Offset(cx, h * 0.49f),
-                    PainLocationOption.RLQ to Offset(cx - w * 0.125f, h * 0.71f),
-                    PainLocationOption.LLQ to Offset(cx + w * 0.125f, h * 0.71f),
-                )
-
-                // Garis penunjuk callout halus menuju pill status saat satu titik spesifik dipilih
-                if (selected != null && selected != PainLocationOption.DIFFUSE) {
-                    val activePos = zones.firstOrNull { it.first == selected }?.second
-                    if (activePos != null) {
-                        val anchor = Offset(cx, h * 0.87f)
-                        drawLine(
-                            color = palette.activePinStart.copy(alpha = 0.65f),
-                            start = activePos,
-                            end = anchor,
-                            strokeWidth = 1.4.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f),
-                        )
-                    }
-                }
-
-                zones.forEach { (opt, pos) ->
-                    val active = selected == opt || selected == PainLocationOption.DIFFUSE
-                    drawPulsing3DHotspot(
-                        center = pos,
-                        active = active,
-                        pulse = pulse,
-                        scaleFactor = zoneScales[opt] ?: 1f,
-                        palette = palette,
-                    )
-                }
-            }
-
-            // Kapsul Apple Liquid Glass "Kanan" & "Kiri" + badge area terpilih
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LiquidGlassOrientationPill(
-                    text = stringResource(R.string.screening_pain_side_right_short),
-                    isDark = isDark,
-                )
-                selected?.let { activeLoc ->
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFF97316).copy(alpha = if (isDark) 0.28f else 0.16f),
-                        border = BorderStroke(1.dp, Color(0xFFF97316).copy(alpha = 0.55f)),
-                    ) {
-                        Text(
-                            text = activeLoc.label,
-                            style = ScrenaTheme.textScale.caption2.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                LiquidGlassOrientationPill(
-                    text = stringResource(R.string.screening_pain_side_left_short),
-                    isDark = isDark,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReadonlyAnatomySummary3DCard(
-    selectedCategories: Set<String>,
-    selectedPainLocation: PainLocationOption?,
-    title: String?,
-    subtitle: String?,
-    badge: String?,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = ScrenaTheme.colors.isDark
-    val palette = body3DPalette(isDark)
-    val reducedMotion = rememberReducedMotion()
-    val pulse = rememberAnatomy3DPulse(reducedMotion)
-    val studioBg = Brush.radialGradient(colors = listOf(palette.studioBgTop, palette.studioBgBottom))
-    val showFocusedAbdomen = selectedPainLocation != null
-    val cardTitle = title ?: stringResource(R.string.anatomy_summary_default_title)
-
-    ScrenaCard(
-        modifier = modifier,
-        contentPadding = ScrenaTheme.spacing.md,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Mini viewport 3D seragam (kiri)
-            Box(
-                modifier = Modifier
-                    .size(width = 122.dp, height = 140.dp)
-                    .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
-                    .background(studioBg)
-                    .border(
-                        width = 1.dp,
-                        color = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE2E8F0),
-                        shape = RoundedCornerShape(ScrenaTheme.radius.sm),
-                    ),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawClinicalStudioGrid(palette)
-                    if (showFocusedAbdomen) {
-                        drawSculpted3DAbdomen(palette)
-                        val w = size.width
-                        val h = size.height
-                        val cx = w / 2f
-                        if (selectedPainLocation == PainLocationOption.DIFFUSE) {
-                            val glowRadius = w * (0.28f + 0.03f * pulse)
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        palette.activePinStart.copy(alpha = 0.40f),
-                                        palette.activePinEnd.copy(alpha = 0.16f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(cx, h * 0.52f),
-                                    radius = glowRadius,
-                                ),
-                                radius = glowRadius,
-                                center = Offset(cx, h * 0.52f),
-                            )
-                        }
-                        val zones = listOf(
-                            PainLocationOption.EPIGASTRIC to Offset(cx, h * 0.26f),
-                            PainLocationOption.UMBILICAL to Offset(cx, h * 0.49f),
-                            PainLocationOption.RLQ to Offset(cx - w * 0.13f, h * 0.71f),
-                            PainLocationOption.LLQ to Offset(cx + w * 0.13f, h * 0.71f),
-                        )
-                        zones.forEach { (opt, pos) ->
-                            val active = selectedPainLocation == opt || selectedPainLocation == PainLocationOption.DIFFUSE
-                            drawPulsing3DHotspot(
-                                center = pos,
-                                active = active,
-                                pulse = pulse,
-                                scaleFactor = if (active) 1.05f else 0.72f,
-                                palette = palette,
-                            )
-                        }
-                    } else {
-                        drawSculpted3DTorso(palette)
-                        BODY_3D_TORSO_HOTSPOTS.forEach { spot ->
-                            val active = spot.categoryCode in selectedCategories
-                            val pinCenter = Offset(size.width * spot.xFrac, size.height * spot.yFrac)
-                            drawPulsing3DHotspot(
-                                center = pinCenter,
-                                active = active,
-                                pulse = pulse,
-                                scaleFactor = if (active) 1.05f else 0.68f,
-                                palette = palette,
-                            )
-                        }
-                    }
-                }
-
-                // Kapsul Kanan / Kiri ringkas
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 5.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    LiquidGlassOrientationPill(
-                        text = stringResource(R.string.screening_pain_side_right_short),
-                        isDark = isDark,
-                        compact = true,
-                    )
-                    LiquidGlassOrientationPill(
-                        text = stringResource(R.string.screening_pain_side_left_short),
-                        isDark = isDark,
-                        compact = true,
-                    )
-                }
-            }
-
-            // Ringkasan klinis area anatomi (kanan)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -881,43 +648,195 @@ private fun ReadonlyAnatomySummary3DCard(
                     text = cardTitle,
                     style = ScrenaTheme.textScale.headline.copy(
                         fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Bold,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (!badge.isNullOrBlank()) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFFF97316).copy(alpha = if (isDark) 0.24f else 0.14f),
-                        border = BorderStroke(1.dp, Color(0xFFF97316).copy(alpha = 0.45f)),
+                        color = Color(0xFFF97316).copy(alpha = if (isDark) 0.22f else 0.14f),
+                        border = BorderStroke(0.8.dp, Color(0xFFF97316).copy(alpha = 0.42f)),
                     ) {
                         Text(
                             text = badge,
                             style = ScrenaTheme.textScale.caption2.copy(
                                 fontSize = 11.sp,
-                                lineHeight = 16.sp,
+                                lineHeight = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         )
                     }
                 }
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = ScrenaTheme.textScale.footnote.copy(
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
+                        style = ScrenaTheme.textScale.caption1.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickRegionChip(
+    title: String,
+    selected: Boolean,
+    onColoredCanvas: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = rememberReducedMotion()
+    val isDark = ScrenaTheme.colors.isDark
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.96f else 1f,
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
+        label = "region_chip_scale",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected && onColoredCanvas -> Color.White
+            selected -> Color(0xFFFFF2EB)
+            onColoredCanvas -> Color.White.copy(alpha = 0.16f)
+            isDark -> Color(0xFF242B35)
+            else -> Color(0xFFF4F6F9)
+        },
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "region_chip_bg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = when {
+            selected && onColoredCanvas -> Color(0xFFC2410C)
+            selected -> if (isDark) Color(0xFFFB923C) else Color(0xFFC2410C)
+            onColoredCanvas -> Color.White
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "region_chip_fg",
+    )
+    val borderColor = when {
+        selected -> Color(0xFFF97316).copy(alpha = if (onColoredCanvas) 0.90f else 0.72f)
+        onColoredCanvas -> Color.White.copy(alpha = 0.30f)
+        else -> ScrenaTheme.colors.hairline
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .defaultMinSize(minHeight = 46.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .border(width = if (selected) 1.4.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
+            .semantics { this.selected = selected }
+            .clickable(
+                role = Role.RadioButton,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = title,
+            style = ScrenaTheme.textScale.caption1.copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = fgColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun LiquidGlassStagePill(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    darkGlass: Boolean,
+    onClick: (() -> Unit)? = null,
+) {
+    val bg = if (darkGlass) Color(0xFF0F172A).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.80f)
+    val border = if (darkGlass) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.92f)
+    val fg = if (darkGlass) Color.White else Color(0xFF0F172A)
+
+    val clickMod = if (onClick != null) {
+        Modifier.clickable(
+            role = Role.Button,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .border(0.8.dp, border, CircleShape)
+            .then(clickMod)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = text,
+            style = ScrenaTheme.textScale.caption2.copy(
+                fontSize = 10.5.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LiquidGlassActiveSelectionPill(text: String) {
+    Surface(
+        shape = CircleShape,
+        color = Color(0xFFEA580C).copy(alpha = 0.90f),
+        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.55f)),
+    ) {
+        Text(
+            text = text,
+            style = ScrenaTheme.textScale.caption2.copy(
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -929,363 +848,24 @@ private fun LiquidGlassOrientationPill(
 ) {
     Surface(
         shape = CircleShape,
-        color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.80f),
+        color = if (isDark) Color(0xFF0F172A).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.80f),
         border = BorderStroke(
-            width = 1.dp,
-            color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.75f),
+            width = 0.8.dp,
+            color = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.92f),
         ),
-        shadowElevation = if (isDark) 0.dp else 1.dp,
     ) {
         Text(
             text = text,
             style = ScrenaTheme.textScale.caption2.copy(
-                fontSize = if (compact) 9.5.sp else 11.sp,
-                lineHeight = if (compact) 13.sp else 15.sp,
+                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                lineHeight = if (compact) 13.sp else 14.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
-            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
+            color = if (isDark) Color.White else Color(0xFF334155),
             modifier = Modifier.padding(
-                horizontal = if (compact) 6.dp else 10.dp,
+                horizontal = if (compact) 7.dp else 10.dp,
                 vertical = if (compact) 2.dp else 4.dp,
             ),
         )
     }
-}
-
-@Composable
-private fun rememberAnatomy3DPulse(reducedMotion: Boolean): Float {
-    if (reducedMotion) return 0.5f
-    val transition = rememberInfiniteTransition(label = "interactive_body_3d_pulse")
-    val value by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "pulse_wave",
-    )
-    return value
-}
-
-/** Grid studio klinis halus untuk kedalaman perspektif 3D. */
-private fun DrawScope.drawClinicalStudioGrid(palette: Body3DPalette) {
-    val step = 22.dp.toPx()
-    var x = step
-    while (x < size.width) {
-        drawLine(palette.gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.75f)
-        x += step
-    }
-    var y = step
-    while (y < size.height) {
-        drawLine(palette.gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.75f)
-        y += step
-    }
-}
-
-/**
- * Menggambar anatomi torso 3D matte/translucent bervolume:
- * - Gradasi biru-perak berdimensi (#E2E8F0 -> #CBD5E1 Light / #334155 -> #1E293B Dark).
- * - Specular highlight 3D (#F8FAFC Light / #475569 Dark) dari arah studio kiri-atas.
- * - Garis tepi presisi (#94A3B8 Light / #64748B Dark) + landmark selangka, tulang dada, rusuk, pusar, dan pinggul.
- */
-private fun DrawScope.drawSculpted3DTorso(palette: Body3DPalette) {
-    val w = size.width
-    val h = size.height
-    val cx = w * 0.49f
-
-    val torsoPath = Path().apply {
-        moveTo(cx - w * 0.11f, h * 0.05f)
-        cubicTo(cx - w * 0.12f, h * 0.13f, cx - w * 0.25f, h * 0.15f, cx - w * 0.35f, h * 0.21f)
-        cubicTo(cx - w * 0.40f, h * 0.25f, cx - w * 0.41f, h * 0.36f, cx - w * 0.36f, h * 0.47f)
-        lineTo(cx - w * 0.27f, h * 0.46f)
-        cubicTo(cx - w * 0.25f, h * 0.56f, cx - w * 0.22f, h * 0.65f, cx - w * 0.26f, h * 0.78f)
-        cubicTo(cx - w * 0.28f, h * 0.86f, cx - w * 0.25f, h * 0.93f, cx - w * 0.16f, h * 0.95f)
-        lineTo(cx + w * 0.16f, h * 0.95f)
-        cubicTo(cx + w * 0.25f, h * 0.93f, cx + w * 0.28f, h * 0.86f, cx + w * 0.26f, h * 0.78f)
-        cubicTo(cx + w * 0.22f, h * 0.65f, cx + w * 0.25f, h * 0.56f, cx + w * 0.27f, h * 0.46f)
-        lineTo(cx + w * 0.36f, h * 0.47f)
-        cubicTo(cx + w * 0.41f, h * 0.36f, cx + w * 0.40f, h * 0.25f, cx + w * 0.35f, h * 0.21f)
-        cubicTo(cx + w * 0.25f, h * 0.15f, cx + w * 0.12f, h * 0.13f, cx + w * 0.11f, h * 0.05f)
-        close()
-    }
-
-    // 1. Bayangan dasar 3D di bawah torso
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(palette.floorShadow, Color.Transparent),
-            center = Offset(cx, h * 0.95f),
-            radius = w * 0.34f,
-        ),
-        topLeft = Offset(cx - w * 0.32f, h * 0.91f),
-        size = Size(w * 0.64f, h * 0.08f),
-    )
-
-    // 2. Pencahayaan silindris 3D utama
-    val bodyBrush = Brush.horizontalGradient(
-        colorStops = arrayOf(
-            0.0f to palette.shadowEdge,
-            0.28f to palette.specularHighlight,
-            0.54f to palette.baseFill,
-            0.84f to palette.shadowEdge,
-            1.0f to palette.rimLight,
-        ),
-        startX = cx - w * 0.39f,
-        endX = cx + w * 0.39f,
-    )
-    drawPath(torsoPath, brush = bodyBrush)
-
-    // 3. Volume specular 3D pada area dada & perut atas (lampu studio kiri-atas)
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(palette.specularHighlight.copy(alpha = 0.72f), Color.Transparent),
-            center = Offset(cx - w * 0.07f, h * 0.30f),
-            radius = w * 0.24f,
-        ),
-        topLeft = Offset(cx - w * 0.26f, h * 0.16f),
-        size = Size(w * 0.42f, h * 0.28f),
-    )
-
-    // 4. Kontur bayangan otot/rusuk bawah 3D (memberi dimensi cekung di bawah lengkung rusuk)
-    val ribShadowPath = Path().apply {
-        moveTo(cx - w * 0.22f, h * 0.44f)
-        quadraticTo(cx - w * 0.11f, h * 0.34f, cx, h * 0.36f)
-        quadraticTo(cx + w * 0.11f, h * 0.34f, cx + w * 0.22f, h * 0.44f)
-        quadraticTo(cx + w * 0.12f, h * 0.41f, cx, h * 0.42f)
-        quadraticTo(cx - w * 0.12f, h * 0.41f, cx - w * 0.22f, h * 0.44f)
-        close()
-    }
-    drawPath(ribShadowPath, color = palette.shadowEdge.copy(alpha = 0.55f))
-
-    // 5. Outline presisi 3D (#94A3B8 Light / #64748B Dark)
-    drawPath(
-        path = torsoPath,
-        color = palette.outlineColor,
-        style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
-
-    // 6. Landmark anatomis tegas (selangka, sternum, lengkung rusuk, linea alba, pusar, panggul)
-    val landmarkStroke = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round)
-    val highlightStroke = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
-
-    // Tulang selangka (clavicles) + cekung leher
-    val clavicles = Path().apply {
-        moveTo(cx - w * 0.04f, h * 0.18f)
-        quadraticTo(cx - w * 0.15f, h * 0.155f, cx - w * 0.26f, h * 0.205f)
-        moveTo(cx + w * 0.04f, h * 0.18f)
-        quadraticTo(cx + w * 0.15f, h * 0.155f, cx + w * 0.26f, h * 0.205f)
-    }
-    drawPath(clavicles, color = palette.landmarkLine, style = landmarkStroke)
-
-    // Garis dada (pectoralis / sternum)
-    val sternum = Path().apply {
-        moveTo(cx - w * 0.21f, h * 0.31f)
-        quadraticTo(cx - w * 0.10f, h * 0.35f, cx - w * 0.02f, h * 0.32f)
-        moveTo(cx + w * 0.21f, h * 0.31f)
-        quadraticTo(cx + w * 0.10f, h * 0.35f, cx + w * 0.02f, h * 0.32f)
-    }
-    drawPath(sternum, color = palette.landmarkLine.copy(alpha = 0.52f), style = highlightStroke)
-
-    // Lengkung tulang rusuk bawah (batas ulu hati)
-    val ribArch = Path().apply {
-        moveTo(cx - w * 0.22f, h * 0.45f)
-        quadraticTo(cx - w * 0.11f, h * 0.34f, cx, h * 0.36f)
-        quadraticTo(cx + w * 0.11f, h * 0.34f, cx + w * 0.22f, h * 0.45f)
-    }
-    drawPath(ribArch, color = palette.landmarkLine, style = landmarkStroke)
-
-    // Garis tengah halus (linea alba) + lekuk pusar 3D ber-bevel
-    drawLine(
-        color = palette.landmarkLine.copy(alpha = 0.48f),
-        start = Offset(cx, h * 0.37f),
-        end = Offset(cx, h * 0.70f),
-        strokeWidth = 1.dp.toPx(),
-    )
-    drawCircle(
-        color = palette.landmarkHighlight,
-        radius = 3.2.dp.toPx(),
-        center = Offset(cx + 0.6.dp.toPx(), h * 0.63f + 0.6.dp.toPx()),
-        style = Stroke(width = 1.dp.toPx()),
-    )
-    drawCircle(
-        color = palette.landmarkLine,
-        radius = 2.8.dp.toPx(),
-        center = Offset(cx, h * 0.63f),
-        style = Stroke(width = 1.15.dp.toPx()),
-    )
-
-    // Lengkung panggul (iliac crest)
-    val pelvisArch = Path().apply {
-        moveTo(cx - w * 0.23f, h * 0.78f)
-        quadraticTo(cx, h * 0.91f, cx + w * 0.23f, h * 0.78f)
-    }
-    drawPath(pelvisArch, color = palette.landmarkLine, style = landmarkStroke)
-}
-
-/**
- * Menggambar peta abdomen 3D terfokus (rusuk bawah, ulu hati, kuadran, pusar, dan pinggul)
- * dengan kontras tegas dan volume pencahayaan studio.
- */
-private fun DrawScope.drawSculpted3DAbdomen(palette: Body3DPalette) {
-    val w = size.width
-    val h = size.height
-    val cx = w / 2f
-
-    val abdomenPath = Path().apply {
-        moveTo(cx - w * 0.30f, h * 0.06f)
-        lineTo(cx + w * 0.30f, h * 0.06f)
-        cubicTo(cx + w * 0.29f, h * 0.27f, cx + w * 0.23f, h * 0.46f, cx + w * 0.27f, h * 0.68f)
-        cubicTo(cx + w * 0.29f, h * 0.80f, cx + w * 0.26f, h * 0.90f, cx + w * 0.19f, h * 0.94f)
-        lineTo(cx - w * 0.19f, h * 0.94f)
-        cubicTo(cx - w * 0.26f, h * 0.90f, cx - w * 0.29f, h * 0.80f, cx - w * 0.27f, h * 0.68f)
-        cubicTo(cx - w * 0.23f, h * 0.46f, cx - w * 0.29f, h * 0.27f, cx - w * 0.30f, h * 0.06f)
-        close()
-    }
-
-    // 1. Pencahayaan silindris 3D utama
-    val bodyBrush = Brush.horizontalGradient(
-        colorStops = arrayOf(
-            0.0f to palette.shadowEdge,
-            0.28f to palette.specularHighlight,
-            0.55f to palette.baseFill,
-            0.85f to palette.shadowEdge,
-            1.0f to palette.rimLight,
-        ),
-        startX = cx - w * 0.31f,
-        endX = cx + w * 0.31f,
-    )
-    drawPath(abdomenPath, brush = bodyBrush)
-
-    // 2. Specular highlight 3D di tengah-atas perut
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(palette.specularHighlight.copy(alpha = 0.68f), Color.Transparent),
-            center = Offset(cx - w * 0.06f, h * 0.36f),
-            radius = w * 0.22f,
-        ),
-        topLeft = Offset(cx - w * 0.22f, h * 0.20f),
-        size = Size(w * 0.36f, h * 0.34f),
-    )
-
-    // 3. Outline presisi 3D (#94A3B8 Light / #64748B Dark)
-    drawPath(
-        path = abdomenPath,
-        color = palette.outlineColor,
-        style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
-
-    // 4. Lengkung tulang rusuk bawah (epigastrium), garis kuadran, pusar 3D, & lengkung panggul
-    val ribStroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
-    val ribArch = Path().apply {
-        moveTo(cx - w * 0.25f, h * 0.29f)
-        quadraticTo(cx - w * 0.12f, h * 0.14f, cx, h * 0.165f)
-        quadraticTo(cx + w * 0.12f, h * 0.14f, cx + w * 0.25f, h * 0.29f)
-    }
-    drawPath(ribArch, color = palette.landmarkLine, style = ribStroke)
-
-    val ribArchUpper = Path().apply {
-        moveTo(cx - w * 0.26f, h * 0.20f)
-        quadraticTo(cx - w * 0.13f, h * 0.095f, cx, h * 0.11f)
-        quadraticTo(cx + w * 0.13f, h * 0.095f, cx + w * 0.26f, h * 0.20f)
-    }
-    drawPath(ribArchUpper, color = palette.landmarkLine.copy(alpha = 0.52f), style = Stroke(width = 1.05.dp.toPx()))
-
-    // Garis panduan kuadran (Kanan/Kiri & Atas/Bawah)
-    val quadDash = PathEffect.dashPathEffect(floatArrayOf(5f, 7f), 0f)
-    drawLine(
-        color = palette.landmarkLine.copy(alpha = 0.55f),
-        start = Offset(cx, h * 0.18f),
-        end = Offset(cx, h * 0.84f),
-        strokeWidth = 0.95.dp.toPx(),
-        pathEffect = quadDash,
-    )
-    drawLine(
-        color = palette.landmarkLine.copy(alpha = 0.55f),
-        start = Offset(cx - w * 0.23f, h * 0.49f),
-        end = Offset(cx + w * 0.23f, h * 0.49f),
-        strokeWidth = 0.95.dp.toPx(),
-        pathEffect = quadDash,
-    )
-
-    // Lekuk pusar 3D
-    drawCircle(
-        color = palette.landmarkHighlight,
-        radius = 4.2.dp.toPx(),
-        center = Offset(cx + 0.7.dp.toPx(), h * 0.49f + 0.7.dp.toPx()),
-        style = Stroke(width = 1.dp.toPx()),
-    )
-    drawCircle(
-        color = palette.landmarkLine,
-        radius = 3.8.dp.toPx(),
-        center = Offset(cx, h * 0.49f),
-        style = Stroke(width = 1.3.dp.toPx()),
-    )
-
-    // Lengkung panggul (iliac crest)
-    val pelvis = Path().apply {
-        moveTo(cx - w * 0.25f, h * 0.72f)
-        quadraticTo(cx, h * 0.91f, cx + w * 0.25f, h * 0.72f)
-    }
-    drawPath(pelvis, color = palette.landmarkLine, style = ribStroke)
-}
-
-/**
- * Pin hotspot 3D berlapis dengan pulsing ring biru langit (#0EA5E9) saat netral,
- * dan merah-oranye klinis (#F97316 -> #EF4444) dengan glow halus saat aktif / terpilih.
- */
-private fun DrawScope.drawPulsing3DHotspot(
-    center: Offset,
-    active: Boolean,
-    pulse: Float,
-    scaleFactor: Float,
-    palette: Body3DPalette,
-) {
-    val baseColor = if (active) palette.activePinStart else palette.neutralPin
-    val coreColor = if (active) palette.activePinEnd else palette.neutralPin
-
-    // 1. Cincin denyut mengembang halus (soft pulsing ring)
-    val maxRing = (if (active) 25.dp.toPx() else 16.dp.toPx()) * scaleFactor
-    val minRing = (if (active) 10.dp.toPx() else 7.dp.toPx()) * scaleFactor
-    val ringRadius = minRing + (maxRing - minRing) * pulse
-    val ringAlpha = (1f - pulse) * (if (active) 0.58f else 0.36f)
-    drawCircle(
-        color = baseColor.copy(alpha = ringAlpha),
-        radius = ringRadius,
-        center = center,
-    )
-
-    // 2. Pendaran cahaya radial (glow) di permukaan anatomi
-    val glowRadius = (if (active) 20.dp.toPx() else 12.dp.toPx()) * scaleFactor
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                baseColor.copy(alpha = if (active) 0.46f else 0.22f),
-                coreColor.copy(alpha = if (active) 0.16f else 0.05f),
-                Color.Transparent,
-            ),
-            center = center,
-            radius = glowRadius,
-        ),
-        radius = glowRadius,
-        center = center,
-    )
-
-    // 3. Cincin kaca putih (collar) + inti 3D dengan specular highlight
-    val collarR = (if (active) 8.4.dp.toPx() else 6.4.dp.toPx()) * scaleFactor
-    val coreR = (if (active) 5.4.dp.toPx() else 3.9.dp.toPx()) * scaleFactor
-    drawCircle(color = Color.White.copy(alpha = 0.96f), radius = collarR, center = center)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(baseColor, coreColor),
-            center = Offset(center.x - coreR * 0.25f, center.y - coreR * 0.25f),
-            radius = coreR * 1.3f,
-        ),
-        radius = coreR,
-        center = center,
-    )
-    drawCircle(
-        color = Color.White.copy(alpha = 0.72f),
-        radius = coreR * 0.34f,
-        center = Offset(center.x - coreR * 0.26f, center.y - coreR * 0.26f),
-    )
 }

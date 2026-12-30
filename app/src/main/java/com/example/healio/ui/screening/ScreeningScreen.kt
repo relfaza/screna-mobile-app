@@ -2,49 +2,70 @@ package com.example.healio.ui.screening
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,29 +74,50 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.R
+import com.example.healio.domain.COMPLAINT_CATEGORIES
 import com.example.healio.domain.complaintLabel
 import com.example.healio.domain.engine.AnswerOption
 import com.example.healio.domain.engine.AnswerType
 import com.example.healio.domain.engine.ScreeningPathwayCatalog
 import com.example.healio.domain.model.SymptomInfo
+import com.example.healio.ui.components.ScrenaAdaptiveGlassBackButton
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
@@ -84,14 +126,7 @@ import com.example.healio.ui.components.ScrenaCheckRow
 import com.example.healio.ui.components.ScrenaDestructiveButton
 import com.example.healio.ui.components.ScrenaDialog
 import com.example.healio.ui.components.ScrenaFilterChip
-import com.example.healio.ui.components.ScrenaGlassCircleButton
-import com.example.healio.ui.components.ScrenaIosSegmentedControl
 import com.example.healio.ui.components.ScrenaPillBadge
-import com.example.healio.ui.components.ScrenaPrimaryButton
-import com.example.healio.ui.components.ScrenaProgressBar
-import com.example.healio.ui.components.ScrenaSecondaryButton
-import com.example.healio.ui.components.ScrenaSegmentOption
-import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
 import com.example.healio.ui.result.EmergencyResultScreen
@@ -130,14 +165,20 @@ fun ScreeningScreen(
         vm.onEvent(ScreeningEvent.Back)
     }
 
+    val isDark = ScrenaTheme.colors.isDark
+    val canvasBg = screeningCanvasColor(isDark)
+
     if (state.kb == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier.fillMaxSize().background(canvasBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = Color.White)
         }
         return
     }
 
-    // Output Layer: S5 (T1 Darurat) atau S6 (T2/T3/R20 Hasil Triase)
+    // Output Layer: S5 (T1 Darurat) atau S6 (T2/T3/R20 Hasil Triase) tetap memakai tema hasilnya sendiri
     if (state.step == ScreeningStep.RESULT && state.result != null) {
         val result = state.result!!
         if (result.triageCode == "T1") {
@@ -168,106 +209,253 @@ fun ScreeningScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 180.dp)
-        Column(
+    ScreeningLightStatusBarIcons(enabled = true)
+
+    val onRequestCancel: () -> Unit = {
+        if (state.step == ScreeningStep.COMPLAINT && state.primaryCategory == null) onExit()
+        else vm.onEvent(ScreeningEvent.RequestCancel)
+    }
+
+    val density = LocalDensity.current
+    val screeningBackdropLayer = rememberGraphicsLayer()
+    var contentOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var headerPosInRoot by remember { mutableStateOf(Offset.Zero) }
+    val statusTopFallbackPx = with(density) {
+        (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp).roundToPx()
+    }
+    var headerHeightPx by remember { mutableIntStateOf(statusTopFallbackPx) }
+    val headerHeightDp = with(density) { headerHeightPx.toDp() }
+    val headerBlurAlpha by animateFloatAsState(
+        targetValue = if (scroll.value > 2) 1f else 0f,
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "screening_header_blur_alpha",
+    )
+    val supportsLiveBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
+        // Konten skrining yang digulir penuh di belakang Sticky Liquid Glass Header
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
-                .verticalScroll(scroll)
-                .padding(
-                    start = ScrenaTheme.spacing.screenHorizontal,
-                    end = ScrenaTheme.spacing.screenHorizontal,
-                    top = ScrenaTheme.spacing.md,
-                    bottom = 136.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        ) {
-        // Header ringkas ala iOS: tombol kembali bundar kaca di kiri, badge langkah di tengah, tutup di kanan
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ScrenaGlassCircleButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(
-                    if (state.step == ScreeningStep.COMPLAINT) R.string.screening_nav_home else R.string.screening_nav_back
-                ),
-                onClick = { vm.onEvent(ScreeningEvent.Back) },
-            )
-            val stageLabel = stringResource(
-                when (state.stageNumber) {
-                    1 -> R.string.screening_k13_stage_1
-                    2 -> R.string.screening_k13_stage_2
-                    3 -> R.string.screening_k13_stage_3
-                    else -> R.string.screening_k13_stage_4
-                }
-            )
-            ScrenaPillBadge(
-                text = stageLabel,
-                tone = if (state.step == ScreeningStep.RED_FLAG) ScrenaBadgeTone.DANGER else ScrenaBadgeTone.CYAN,
-            )
-            ScrenaGlassCircleButton(
-                icon = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.screening_cd_cancel),
-                onClick = {
-                    if (state.step == ScreeningStep.COMPLAINT && state.primaryCategory == null) onExit()
-                    else vm.onEvent(ScreeningEvent.RequestCancel)
-                },
-            )
-        }
-
-        ScrenaProgressBar(
-            progress = state.progress,
-            color = if (state.hasReportedRedFlag) ScrenaTheme.colors.dangerSolid else MaterialTheme.colorScheme.primary,
-        )
-
-        // K6: Banner merah darurat menetap di setiap layar setelah red flag pertama dilaporkan
-        if (state.hasReportedRedFlag) {
-            RedFlagPersistentBanner(
-                onSkipToResult = { vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag) },
-            )
-        }
-
-        AnimatedContent(
-            targetState = listOf(state.step, state.symptomIndex, state.inSecondaryPathway),
-            transitionSpec = {
-                if (reducedMotion) {
-                    fadeIn(motion.standardTween(true)) togetherWith fadeOut(motion.exitTween(true))
-                } else {
-                    (fadeIn(motion.standardTween(false)) +
-                        slideInHorizontally(motion.standardTween(false)) { it / 16 })
-                        .togetherWith(
-                            fadeOut(motion.fastTween(false)) +
-                                slideOutHorizontally(motion.fastTween(false)) { -it / 24 }
-                        )
-                }
-            },
-            label = "screening_step_transition",
-        ) { target ->
-            val step = target[0] as ScreeningStep
-            Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md)) {
-                when (step) {
-                    ScreeningStep.COMPLAINT -> ComplaintAndSubjectStep(state, vm)
-                    ScreeningStep.RED_FLAG -> RedFlagChecklistStep(state, vm)
-                    ScreeningStep.PATHWAY_OPENER -> PathwayOpenerStep(state, vm)
-                    ScreeningStep.SYMPTOMS -> state.currentSymptomStep?.let { symStep ->
-                        AdaptiveSymptomCard(
-                            index = state.symptomIndex + 1,
-                            total = state.activeSymptomSteps.size,
-                            question = symStep.symptom,
-                            displayQuestion = symStep.displayQuestion,
-                            answerType = state.currentAnswerType,
-                            onSelectOption = { vm.onEvent(ScreeningEvent.AnswerSymptom(it)) },
-                        )
+                .onGloballyPositioned { coords -> contentOriginInRoot = coords.positionInRoot() }
+                .drawWithContent {
+                    screeningBackdropLayer.record {
+                        this@drawWithContent.drawContent()
                     }
-                    ScreeningStep.CONTEXT -> FocusedContextStep(state, vm)
-                    ScreeningStep.ADDITIONAL_COMPLAINT -> AdditionalComplaintStep(state, vm)
-                    ScreeningStep.RESULT -> Unit
+                    drawLayer(screeningBackdropLayer)
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(scroll)
+                    .navigationBarsPadding()
+                    .padding(
+                        start = ScrenaTheme.spacing.screenHorizontal,
+                        end = ScrenaTheme.spacing.screenHorizontal,
+                        top = headerHeightDp + 18.dp,
+                        bottom = if (state.step == ScreeningStep.SYMPTOMS) 136.dp else 44.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // K6: Banner merah darurat menetap di setiap layar setelah red flag pertama dilaporkan
+                if (state.hasReportedRedFlag) {
+                    RedFlagPersistentBanner(
+                        onSkipToResult = { vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag) },
+                    )
+                }
+
+                AnimatedContent(
+                    targetState = listOf(state.step, state.symptomIndex, state.inSecondaryPathway),
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(motion.standardTween(true)) togetherWith fadeOut(motion.exitTween(true))
+                        } else {
+                            (fadeIn(motion.standardTween(false)) +
+                                slideInHorizontally(motion.standardTween(false)) { it / 16 })
+                                .togetherWith(
+                                    fadeOut(motion.fastTween(false)) +
+                                        slideOutHorizontally(motion.fastTween(false)) { -it / 24 }
+                                )
+                        }
+                    },
+                    label = "screening_step_transition",
+                ) { target ->
+                    val step = target[0] as ScreeningStep
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        when (step) {
+                            ScreeningStep.COMPLAINT -> ComplaintAndSubjectStep(state, vm, onRequestCancel)
+                            ScreeningStep.RED_FLAG -> RedFlagChecklistStep(state, vm, onRequestCancel)
+                            ScreeningStep.PATHWAY_OPENER -> {
+                                PathwayOpenerStep(state, vm)
+                                AestheticWhiteCircleCancelButton(
+                                    label = "Batal",
+                                    onClick = onRequestCancel,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                            ScreeningStep.SYMPTOMS -> state.currentSymptomStep?.let { symStep ->
+                                AdaptiveSymptomCard(
+                                    index = state.symptomIndex + 1,
+                                    total = state.activeSymptomSteps.size,
+                                    question = symStep.symptom,
+                                    displayQuestion = symStep.displayQuestion,
+                                    answerType = state.currentAnswerType,
+                                    onSelectOption = { vm.onEvent(ScreeningEvent.AnswerSymptom(it)) },
+                                )
+                            }
+                            ScreeningStep.CONTEXT -> FocusedContextStep(state, vm, onRequestCancel)
+                            ScreeningStep.ADDITIONAL_COMPLAINT -> {
+                                AdditionalComplaintStep(state, vm)
+                                AestheticWhiteCircleCancelButton(
+                                    label = "Batal",
+                                    onClick = onRequestCancel,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                            ScreeningStep.RESULT -> Unit
+                        }
+                    }
                 }
             }
         }
+
+        // Sticky Top Header dengan 4 segmen progres putih & tipis frosted blur saat digulir
+        val stageLabel = stringResource(
+            when (state.stageNumber) {
+                1 -> R.string.screening_k13_stage_1
+                2 -> R.string.screening_k13_stage_2
+                3 -> R.string.screening_k13_stage_3
+                else -> R.string.screening_k13_stage_4
+            }
+        ).replace('\u2014', '-').replace('\u2013', '-')
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .onGloballyPositioned { coords -> headerPosInRoot = coords.positionInRoot() }
+                .onSizeChanged { size -> headerHeightPx = size.height },
+        ) {
+            // Layer 1: Background Frosted Blur + warna kanvas solid (terpotong rapi di tepi bawah header)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clipToBounds(),
+            ) {
+                if (supportsLiveBlur && headerBlurAlpha > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                alpha = headerBlurAlpha
+                                renderEffect = BlurEffect(
+                                    radiusX = 48f,
+                                    radiusY = 48f,
+                                    edgeTreatment = TileMode.Clamp,
+                                )
+                            }
+                            .drawBehind {
+                                if (screeningBackdropLayer.size.width > 0 && screeningBackdropLayer.size.height > 0) {
+                                    translate(
+                                        left = contentOriginInRoot.x - headerPosInRoot.x,
+                                        top = contentOriginInRoot.y - headerPosInRoot.y,
+                                    ) {
+                                        drawLayer(screeningBackdropLayer)
+                                    }
+                                }
+                            },
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            canvasBg.copy(
+                                alpha = (if (supportsLiveBlur) 0.88f else 0.96f) * headerBlurAlpha,
+                            )
+                        ),
+                )
+            }
+
+            // Layer 2: Foreground Tajam & Simetris (tanpa BlendMode.DstIn)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 12.dp,
+                            bottom = 10.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AestheticSegmentedProgressBar(
+                        totalSteps = 4,
+                        activeStep = state.stageNumber,
+                        hasRedFlag = state.hasReportedRedFlag,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            ScrenaAdaptiveGlassBackButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(
+                                    if (state.step == ScreeningStep.COMPLAINT) R.string.screening_nav_home
+                                    else R.string.screening_nav_back
+                                ),
+                                tint = Color.White,
+                                containerColor = Color.White.copy(alpha = 0.16f),
+                                borderColor = Color.White.copy(alpha = 0.30f),
+                                onClick = { vm.onEvent(ScreeningEvent.Back) },
+                            )
+                        }
+                        Text(
+                            text = stageLabel,
+                            style = ScrenaTheme.textScale.caption1.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color.White.copy(alpha = 0.94f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        )
+                        Spacer(Modifier.size(40.dp))
+                    }
+                }
+                HorizontalDivider(
+                    thickness = 0.6.dp,
+                    color = Color.White.copy(alpha = 0.18f * headerBlurAlpha),
+                )
+            }
+        }
+
+        // Tombol lingkaran putih ikonik [ X / Batal ] melayang di bawah untuk layar pertanyaan cepat
+        if (state.step == ScreeningStep.SYMPTOMS) {
+            AestheticWhiteCircleCancelButton(
+                label = "Batal",
+                onClick = onRequestCancel,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 18.dp),
+            )
         }
     }
 
@@ -291,7 +479,9 @@ private fun RedFlagPersistentBanner(onSkipToResult: () -> Unit) {
     val context = LocalContext.current
     Surface(
         color = ScrenaTheme.colors.dangerSolid,
-        shape = RoundedCornerShape(ScrenaTheme.radius.card),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -314,35 +504,45 @@ private fun RedFlagPersistentBanner(onSkipToResult: () -> Unit) {
                     style = ScrenaTheme.textScale.subheadline,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
                 Button(
                     onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:119"))) }
                     },
-                    shape = RoundedCornerShape(ScrenaTheme.radius.sm),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp),
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = ScrenaTheme.colors.dangerSolid),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = ScrenaTheme.colors.dangerSolid,
+                    ),
                     modifier = Modifier.weight(1f).height(ScrenaTheme.spacing.compactButtonHeight),
                 ) {
                     Icon(Icons.Outlined.Call, contentDescription = null, modifier = Modifier.size(ScrenaTheme.iconSize.xs))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.action_call_119),
-                        style = ScrenaTheme.textScale.caption1,
+                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 OutlinedButton(
                     onClick = onSkipToResult,
-                    shape = RoundedCornerShape(ScrenaTheme.radius.sm),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.72f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     modifier = Modifier.weight(1f).height(ScrenaTheme.spacing.compactButtonHeight),
                 ) {
                     Text(
                         text = stringResource(R.string.screening_k6_skip_btn),
-                        style = ScrenaTheme.textScale.caption1,
+                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -353,11 +553,15 @@ private fun RedFlagPersistentBanner(onSkipToResult: () -> Unit) {
 }
 
 /**
- * Langkah 1/4 (K13): Subjek (toggle kompak Diri Sendiri default / Anggota Keluarga) + Pilih 1 Keluhan Utama.
- * Memangkas 1 layar ekstra untuk 90% pengguna yang menskrining dirinya sendiri tanpa menghilangkan fitur T09.
+ * Langkah 1/4 (K13): Layar aesthetic fokus memilih 1 keluhan utama dalam bentuk pill putih putus-putus,
+ * diikuti pemilih subjek kaca transparan dan peta tubuh 3D yang bisa dibuka kapan saja.
  */
 @Composable
-private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewModel) {
+private fun ComplaintAndSubjectStep(
+    state: ScreeningUiState,
+    vm: ScreeningViewModel,
+    onRequestCancel: () -> Unit,
+) {
     var familyMode by rememberSaveable(state.sessionUuid) { mutableStateOf(!state.subject.isSelf) }
     var ageInput by rememberSaveable(state.sessionUuid) {
         mutableStateOf(if (!state.subject.isSelf) state.subject.ageYears?.toString().orEmpty() else "")
@@ -365,70 +569,147 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
     var familyGender by rememberSaveable(state.sessionUuid) {
         mutableStateOf(if (!state.subject.isSelf) state.subject.gender else null)
     }
+    var showBodyMap by rememberSaveable(state.sessionUuid) { mutableStateOf(false) }
 
     val age = ageInput.toIntOrNull()
     val familyValid = age != null && age in 0..120 && familyGender != null
     val maleLabel = stringResource(R.string.screening_subject_gender_m)
     val femaleLabel = stringResource(R.string.screening_subject_gender_f)
-    val selfAge = state.selfProfileSubject.ageYears?.let { stringResource(R.string.screening_subject_age_suffix, it) }.orEmpty()
-    val selfGender = state.selfProfileSubject.gender?.let { " · " + if (it == "L") maleLabel else femaleLabel }.orEmpty()
+    val selfBase = stringResource(R.string.screening_subject_self_base).trim()
+    val selfAge = state.selfProfileSubject.ageYears?.let { ageVal ->
+        stringResource(R.string.screening_subject_age_suffix, ageVal)
+            .replace("·", "")
+            .trim()
+    }.orEmpty()
+    val selfGender = state.selfProfileSubject.gender?.let { g ->
+        if (g == "L") maleLabel else femaleLabel
+    }.orEmpty()
+    val selfSummaryLine = listOf(selfBase, selfAge, selfGender)
+        .filter { it.isNotBlank() }
+        .joinToString(" - ")
     val selectedPrimary = setOfNotNull(state.primaryCategory)
 
-    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
-        Text(
-            text = stringResource(R.string.screening_complaint_title),
-            style = ScrenaTheme.textScale.title1,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.screening_complaint_subtitle),
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Spacer(Modifier.height(6.dp))
 
-    // Pemilih subjek bergaya iOS Segmented Control (T09)
-    ScrenaCard(contentPadding = ScrenaTheme.spacing.sm) {
-        Text(
-            text = stringResource(R.string.screening_subject_compact_label),
-            style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ScrenaIosSegmentedControl(
-            options = listOf(
-                ScrenaSegmentOption(
-                    label = stringResource(R.string.screening_subject_self_title),
-                    icon = Icons.Outlined.Person,
-                ),
-                ScrenaSegmentOption(
-                    label = stringResource(R.string.screening_subject_family_short),
-                    icon = Icons.Outlined.FamilyRestroom,
-                ),
-            ),
-            selectedIndex = if (familyMode) 1 else 0,
-            onSelect = { idx ->
-                if (idx == 0) {
-                    familyMode = false
-                    vm.onEvent(ScreeningEvent.SelectSelfSubject)
-                } else {
-                    familyMode = true
-                }
-            },
-        )
-        if (!familyMode) {
-            Text(
-                text = stringResource(R.string.screening_subject_self_base) + selfAge + selfGender,
-                style = ScrenaTheme.textScale.caption1,
-                color = ScrenaTheme.colors.textTertiary,
+    AestheticStepHeading(
+        title = stringResource(R.string.screening_complaint_title),
+        subtitle = stringResource(R.string.screening_complaint_subtitle),
+    )
+
+    Spacer(Modifier.height(6.dp))
+
+    // 4 pill pilihan utama bertepi putih putus-putus langsung terlihat rapi di layar pertama
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        COMPLAINT_CATEGORIES.forEach { cat ->
+            val style = complaintVisualStyle(cat.code)
+            AestheticDashedPill(
+                title = cat.label,
+                subtitle = cat.hint,
+                leadingDrawableRes = style.organIconRes,
+                selected = cat.code == state.primaryCategory,
+                onClick = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(cat.code)) },
             )
         }
-        AnimatedVisibility(visible = familyMode) {
-            Column(
-                modifier = Modifier.padding(top = ScrenaTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+    }
+
+    // Pemilih subjek kompak kaca transparan (T09)
+    val isDark = ScrenaTheme.colors.isDark
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                ScrenaTextField(
+                val options = listOf(
+                    Triple(0, stringResource(R.string.screening_subject_self_title), Icons.Outlined.Person),
+                    Triple(1, stringResource(R.string.screening_subject_family_short), Icons.Outlined.FamilyRestroom),
+                )
+                options.forEach { (idx, label, icon) ->
+                    val isSelected = (if (familyMode) 1 else 0) == idx
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else Color.Transparent,
+                        animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+                        label = "subject_seg_bg_$idx",
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (isSelected) screeningWhiteButtonFg(isDark) else Color.White.copy(alpha = 0.90f),
+                        animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+                        label = "subject_seg_fg_$idx",
+                    )
+                    val tabInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(pillBg)
+                            .clickable(
+                                interactionSource = tabInteraction,
+                                indication = null,
+                                onClick = {
+                                    if (idx == 0) {
+                                        familyMode = false
+                                        vm.onEvent(ScreeningEvent.SelectSelfSubject)
+                                    } else {
+                                        familyMode = true
+                                    }
+                                },
+                            )
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSelected
+                            }
+                            .padding(vertical = 10.dp, horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(icon, contentDescription = null, tint = pillFg, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = label,
+                                style = ScrenaTheme.textScale.caption1.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = pillFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!familyMode) {
+            Text(
+                text = selfSummaryLine,
+                style = ScrenaTheme.textScale.caption1,
+                color = Color.White.copy(alpha = 0.80f),
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        AnimatedVisibility(visible = familyMode) {
+            AestheticGlassSectionCard(
+                title = "Data Keluarga / Anak",
+                subtitle = "Dipakai untuk menyesuaikan tanda bahaya dan kelompok usia rentan.",
+                icon = Icons.Outlined.FamilyRestroom,
+            ) {
+                AestheticGlassTextField(
                     value = ageInput,
                     onValueChange = { raw ->
                         val digits = raw.filter(Char::isDigit).take(3)
@@ -444,7 +725,7 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
-                    ScrenaFilterChip(
+                    AestheticGlassChip(
                         label = maleLabel,
                         selected = familyGender == "L",
                         onClick = {
@@ -454,7 +735,7 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
                             }
                         },
                     )
-                    ScrenaFilterChip(
+                    AestheticGlassChip(
                         label = femaleLabel,
                         selected = familyGender == "P",
                         onClick = {
@@ -469,20 +750,24 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
         }
     }
 
-    ComplaintAnatomyCard(
-        selectedCategories = selectedPrimary,
-        onToggleCategory = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(it)) },
+    // Peta tubuh 3D tetap tersedia 100% dan tersinkronisasi dua arah dengan pill pilihan di atas
+    AestheticTranslucentPillButton(
+        text = if (showBodyMap) "Sembunyikan peta tubuh 3D" else "Tunjuk pada peta tubuh 3D",
+        leadingIcon = if (showBodyMap) Icons.Rounded.KeyboardArrowUp else Icons.Outlined.AccessibilityNew,
+        onClick = { showBodyMap = !showBodyMap },
     )
 
-    ComplaintOptionGrid(
-        selectedCategories = selectedPrimary,
-        onToggleCategory = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(it)) },
-        singleSelect = true,
-    )
+    AnimatedVisibility(visible = showBodyMap) {
+        ComplaintAnatomyCard(
+            selectedCategories = selectedPrimary,
+            onToggleCategory = { vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(it)) },
+            onColoredCanvas = true,
+        )
+    }
 
-    Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+    Spacer(Modifier.height(4.dp))
 
-    ScrenaPrimaryButton(
+    AestheticWhitePillButton(
         text = stringResource(R.string.screening_complaint_next_btn),
         enabled = state.primaryCategory != null && (!familyMode || familyValid),
         onClick = {
@@ -494,95 +779,145 @@ private fun ComplaintAndSubjectStep(state: ScreeningUiState, vm: ScreeningViewMo
             vm.onEvent(ScreeningEvent.ConfirmComplaints)
         },
     )
+
+    AestheticWhiteCircleCancelButton(
+        label = "Batal",
+        onClick = onRequestCancel,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 /**
- * Langkah 2/4 (K13 + K6): 1 Layar Fokus Cek Tanda Bahaya Darurat (G17–G23, urut sesuai jalur keluhan).
- * Menggantikan 6–7 layar beruntun dengan 1 layar kontras tinggi + tombol konfirmasi penyangkalan eksplisit.
+ * Langkah 2/4 (K13 + K6): Cek tanda bahaya darurat pada kanvas biru tenang.
+ * Item yang dicentang berubah menjadi kartu putih tegas bertepi merah agar tetap menonjol secara klinis.
  */
 @Composable
-private fun RedFlagChecklistStep(state: ScreeningUiState, vm: ScreeningViewModel) {
+private fun RedFlagChecklistStep(
+    state: ScreeningUiState,
+    vm: ScreeningViewModel,
+    onRequestCancel: () -> Unit,
+) {
     var expandedCode by remember { mutableStateOf<String?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
-        Text(
-            text = stringResource(R.string.screening_rf_checklist_title),
-            style = ScrenaTheme.textScale.title1,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.screening_rf_checklist_subtitle),
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    AestheticStepHeading(
+        title = stringResource(R.string.screening_rf_checklist_title),
+        subtitle = stringResource(R.string.screening_rf_checklist_subtitle),
+    )
 
-    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         state.redFlags.forEach { rf ->
             val checked = rf.code in state.selectedRedFlags
             val isExpanded = expandedCode == rf.code
-            val borderColor = if (checked) ScrenaTheme.colors.dangerSolid else ScrenaTheme.colors.hairline
-            val bgColor = if (checked) ScrenaTheme.colors.dangerBg else MaterialTheme.colorScheme.surface
+            val borderColor by animateColorAsState(
+                targetValue = if (checked) Color(0xFFFECACA) else Color.White.copy(alpha = 0.34f),
+                animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+                label = "rf_border_${rf.code}",
+            )
+            val bgColor by animateColorAsState(
+                targetValue = if (checked) Color(0xFFB91C1C).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.13f),
+                animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+                label = "rf_bg_${rf.code}",
+            )
+            val rfInteraction = remember { MutableInteractionSource() }
 
-            Surface(
-                onClick = { vm.onEvent(ScreeningEvent.ToggleRedFlag(rf.code)) },
-                shape = RoundedCornerShape(ScrenaTheme.radius.card),
-                color = bgColor,
-                border = BorderStroke(if (checked) 1.5.dp else 1.dp, borderColor),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { selected = checked },
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(bgColor)
+                    .border(width = if (checked) 1.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(22.dp))
+                    .semantics { selected = checked }
+                    .clickable(
+                        role = Role.Checkbox,
+                        interactionSource = rfInteraction,
+                        indication = null,
+                        onClick = { vm.onEvent(ScreeningEvent.ToggleRedFlag(rf.code)) },
+                    ),
             ) {
                 Column(
-                    modifier = Modifier.padding(ScrenaTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleRedFlag(rf.code)) },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = ScrenaTheme.colors.dangerSolid,
-                                checkmarkColor = Color.White,
-                            ),
-                        )
-                        Column(
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(top = 6.dp),
+                                .padding(top = 2.dp)
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (checked) Color.White else Color.Transparent)
+                                .border(
+                                    width = 1.6.dp,
+                                    color = if (checked) Color.White else Color.White.copy(alpha = 0.80f),
+                                    shape = RoundedCornerShape(7.dp),
+                                ),
+                        ) {
+                            if (checked) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFFB91C1C),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = rf.label,
-                                style = ScrenaTheme.textScale.headline,
-                                color = if (checked) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurface,
+                                style = ScrenaTheme.textScale.headline.copy(fontSize = 15.5.sp),
+                                color = Color.White,
                             )
                             Text(
                                 text = rf.question,
-                                style = ScrenaTheme.textScale.footnote,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = ScrenaTheme.textScale.footnote.copy(lineHeight = 19.sp),
+                                color = Color.White.copy(alpha = if (checked) 0.94f else 0.84f),
                             )
                             if (!rf.explanation.isNullOrBlank()) {
-                                ScrenaTertiaryButton(
-                                    text = stringResource(
-                                        if (isExpanded) R.string.screening_explain_hide else R.string.screening_explain_show
-                                    ),
-                                    leadingIcon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                    contentColor = if (checked) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary,
-                                    onClick = { expandedCode = if (isExpanded) null else rf.code },
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            role = Role.Button,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { expandedCode = if (isExpanded) null else rf.code },
+                                        )
+                                        .padding(vertical = 2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.92f),
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (isExpanded) R.string.screening_explain_hide else R.string.screening_explain_show
+                                        ),
+                                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color.White,
+                                    )
+                                }
                             }
                         }
                     }
                     AnimatedVisibility(visible = isExpanded && !rf.explanation.isNullOrBlank()) {
-                        ScrenaBanner(
+                        AestheticGlassInfoBanner(
                             message = rf.explanation.orEmpty(),
-                            tone = ScrenaBannerTone.DANGER,
+                            isDanger = checked,
                         )
                     }
                 }
@@ -590,7 +925,7 @@ private fun RedFlagChecklistStep(state: ScreeningUiState, vm: ScreeningViewModel
         }
     }
 
-    Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+    Spacer(Modifier.height(4.dp))
 
     if (state.hasReportedRedFlag) {
         ScrenaDestructiveButton(
@@ -599,26 +934,35 @@ private fun RedFlagChecklistStep(state: ScreeningUiState, vm: ScreeningViewModel
             leadingIcon = Icons.Outlined.WarningAmber,
             onClick = { vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag) },
         )
-        ScrenaSecondaryButton(
+        AestheticTranslucentPillButton(
             text = stringResource(R.string.screening_rf_continue_for_er_notes),
             onClick = { vm.onEvent(ScreeningEvent.ConfirmRedFlags) },
         )
     } else {
-        ScrenaPrimaryButton(
+        AestheticWhitePillButton(
             text = stringResource(R.string.screening_rf_none_continue),
             leadingIcon = Icons.Outlined.CheckCircle,
             onClick = { vm.onEvent(ScreeningEvent.ConfirmRedFlags) },
+        )
+        AestheticWhiteCircleCancelButton(
+            label = "Batal",
+            onClick = onRequestCancel,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
 
 /**
- * Langkah 4/4 (K13): 1 Layar Dinamis Durasi (F01) & Faktor Risiko Penentu Triase (F02, F03, F04, E02/E05/E10/E11/E09).
- * Menggabungkan Context + Triggers dengan hanya 2–4 butir bernilai klinis tinggi per jalur.
+ * Langkah 4/4 (K13): Durasi & faktor risiko penentu triase dengan kartu putih kontras tinggi
+ * di atas kanvas biru agar input dan centang tetap bersih dan mudah dibaca.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) {
+private fun FocusedContextStep(
+    state: ScreeningUiState,
+    vm: ScreeningViewModel,
+    onRequestCancel: () -> Unit,
+) {
     val chips = state.durationChips
     val presetDays = remember(chips) { chips.map { it.value }.toSet() }
     var custom by rememberSaveable(state.sessionUuid) {
@@ -629,69 +973,57 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
     }
     val activeLabel = complaintLabel(state.primaryCategory)
 
-    Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
-        ScrenaPillBadge(
-            text = stringResource(R.string.screening_triggers_pathway_badge, activeLabel),
-            tone = ScrenaBadgeTone.CYAN,
-        )
-        Text(
-            text = stringResource(R.string.screening_k13_context_title),
-            style = ScrenaTheme.textScale.title1,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(R.string.screening_k13_context_subtitle),
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    AestheticStepHeading(
+        badge = stringResource(R.string.screening_triggers_pathway_badge, activeLabel),
+        title = stringResource(R.string.screening_k13_context_title),
+        subtitle = stringResource(R.string.screening_k13_context_subtitle),
+    )
 
-    // 1. Durasi keluhan (F01 — chip cepat sesuai ambang triase jalur)
-    ScrenaCard {
-        Text(
-            text = stringResource(R.string.screening_context_duration_title),
-            style = ScrenaTheme.textScale.headline,
-        )
+    // 1. Durasi keluhan (Apple Liquid Glass)
+    AestheticGlassSectionCard(
+        title = stringResource(R.string.screening_context_duration_title),
+        icon = Icons.Outlined.Schedule,
+    ) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             chips.forEach { chip ->
-                ScrenaFilterChip(
-                    label = chip.label,
+                AestheticGlassChip(
+                    label = chip.label.replace('\u2013', '-').replace('\u2014', '-'),
                     selected = custom.isEmpty() && state.durationDays == chip.value,
                     onClick = { custom = ""; vm.onEvent(ScreeningEvent.SetDuration(chip.value)) },
                 )
             }
         }
-        ScrenaTextField(
+        AestheticGlassTextField(
             value = custom,
             onValueChange = { v ->
                 val digits = v.filter(Char::isDigit).take(3)
                 custom = digits
                 vm.onEvent(ScreeningEvent.SetDuration(digits.toIntOrNull()))
             },
-            label = stringResource(R.string.screening_duration_custom_label),
+            label = stringResource(R.string.screening_duration_custom_label)
+                .replace('\u2013', '-')
+                .replace('\u2014', '-'),
             placeholder = stringResource(R.string.screening_duration_custom_placeholder),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
 
-    // 2. Kelompok rentan ringkas (F02 — usia <5 / >=60 otomatis)
-    ScrenaCard {
-        Text(
-            text = stringResource(R.string.screening_context_f02_title),
-            style = ScrenaTheme.textScale.headline,
-        )
+    // 2. Kelompok rentan ringkas (Apple Liquid Glass)
+    AestheticGlassSectionCard(
+        title = stringResource(R.string.screening_context_f02_title),
+        icon = Icons.Outlined.HealthAndSafety,
+    ) {
         if (state.subject.isVulnerableByAge) {
-            ScrenaBanner(
+            AestheticGlassInfoBanner(
                 message = stringResource(R.string.screening_context_f02_age_auto, state.subject.ageYears ?: 0),
-                tone = ScrenaBannerTone.INFO,
+                isDanger = false,
             )
         }
         if (state.isVulnerableManual && state.selectedVulnerableItems.isEmpty()) {
-            ScrenaCheckRow(
+            AestheticGlassCheckRow(
                 checked = true,
                 onCheckedChange = { vm.onEvent(ScreeningEvent.SetVulnerableManual(it)) },
                 title = stringResource(R.string.screening_context_f02_profile_title),
@@ -699,7 +1031,7 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
             )
         }
         visibleVulnerableOptions.forEach { opt ->
-            ScrenaCheckRow(
+            AestheticGlassCheckRow(
                 checked = opt.id in state.selectedVulnerableItems,
                 onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleVulnerableItem(opt.id)) },
                 title = opt.title,
@@ -708,19 +1040,14 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
         }
     }
 
-    // 3. Tanda Waspada & Risiko Spesifik Jalur (Hanya 2–4 item penentu triase!)
-    ScrenaCard {
-        Text(
-            text = stringResource(R.string.screening_k13_risks_title),
-            style = ScrenaTheme.textScale.headline,
-        )
-        Text(
-            text = stringResource(R.string.screening_k13_risks_subtitle),
-            style = ScrenaTheme.textScale.caption1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    // 3. Tanda Waspada & Risiko Spesifik Jalur (Apple Liquid Glass)
+    AestheticGlassSectionCard(
+        title = stringResource(R.string.screening_k13_risks_title),
+        subtitle = stringResource(R.string.screening_k13_risks_subtitle),
+        icon = Icons.Outlined.WarningAmber,
+    ) {
         state.activeRiskItems.forEach { item ->
-            ScrenaCheckRow(
+            AestheticGlassCheckRow(
                 checked = item.id in state.selectedRiskItemIds,
                 onCheckedChange = { vm.onEvent(ScreeningEvent.ToggleRiskItem(item)) },
                 title = item.title,
@@ -728,16 +1055,15 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
             )
         }
 
-        // E11: otomatis dari profil (T38) atau tampil kondisional saat E10 dicentang
         val hasProfileAllergy = !state.allergyNote.isNullOrBlank()
         val e10Checked = "E10" in state.selectedTriggers
         if (hasProfileAllergy) {
-            ScrenaBanner(
+            AestheticGlassInfoBanner(
                 message = stringResource(R.string.screening_k13_allergy_from_profile, state.allergyNote.orEmpty()),
-                tone = ScrenaBannerTone.INFO,
+                isDanger = false,
             )
         } else if (e10Checked) {
-            ScrenaCheckRow(
+            AestheticGlassCheckRow(
                 checked = state.hasAllergyHistory,
                 onCheckedChange = { vm.onEvent(ScreeningEvent.SetAllergyHistory(it)) },
                 title = stringResource(R.string.screening_context_e11_title),
@@ -746,36 +1072,19 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
         }
     }
 
-    // 4. E09: Jam terakhir makan/minum — HANYA muncul bila ada indikasi IGD/nyeri kanan bawah
+    // 4. Jam terakhir makan/minum bila ada indikasi IGD atau nyeri kanan bawah
     if (state.showLastMealInput) {
-        ScrenaCard {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Restaurant,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(ScrenaTheme.iconSize.sm),
-                )
-                Text(
-                    text = stringResource(R.string.screening_e09_title),
-                    style = ScrenaTheme.textScale.headline,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Text(
-                text = stringResource(R.string.screening_e09_desc),
-                style = ScrenaTheme.textScale.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        AestheticGlassSectionCard(
+            title = stringResource(R.string.screening_e09_title),
+            subtitle = stringResource(R.string.screening_e09_desc),
+            icon = Icons.Outlined.Restaurant,
+        ) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ScreeningPathwayCatalog.LAST_MEAL_QUICK_OPTIONS.forEach { option ->
-                    ScrenaFilterChip(
+                    AestheticGlassChip(
                         label = option,
                         selected = state.lastMealTime == option,
                         onClick = {
@@ -785,7 +1094,7 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
                     )
                 }
             }
-            ScrenaTextField(
+            AestheticGlassTextField(
                 value = state.lastMealTime,
                 onValueChange = { vm.onEvent(ScreeningEvent.SetLastMealTime(it)) },
                 label = stringResource(R.string.screening_e09_field_label),
@@ -794,26 +1103,33 @@ private fun FocusedContextStep(state: ScreeningUiState, vm: ScreeningViewModel) 
         }
     }
 
-    Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+    Spacer(Modifier.height(4.dp))
 
-    ScrenaPrimaryButton(
+    AestheticWhitePillButton(
         text = stringResource(R.string.screening_k13_submit_btn),
         enabled = state.durationDays != null,
         onClick = { vm.onEvent(ScreeningEvent.ConfirmContextAndEvaluate) },
     )
 
-    // Opsi keluhan tambahan opsional (tidak memaksa layar ekstra bagi pasien dengan 1 keluhan)
     if (state.secondaryCategory == null) {
-        ScrenaTertiaryButton(
+        AestheticTranslucentPillButton(
             text = stringResource(R.string.screening_k13_add_other_complaint),
             leadingIcon = Icons.Outlined.AddCircleOutline,
             onClick = { vm.onEvent(ScreeningEvent.OpenAdditionalComplaint) },
-            modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    AestheticWhiteCircleCancelButton(
+        label = "Batal",
+        onClick = onRequestCancel,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
-/** Tahap 3: Pertanyaan Gejala Adaptif sesuai K5 & K13 (Ya/Tidak, Frekuensi, Intensitas 3 tingkat, Suhu, Bristol 1–7). */
+/**
+ * Tahap 3: Pertanyaan Gejala Adaptif langsung di atas kanvas biru tenang
+ * dengan pilihan pill putih putus-putus persis mengikuti referensi aesthetic.
+ */
 @Composable
 private fun AdaptiveSymptomCard(
     index: Int,
@@ -823,59 +1139,86 @@ private fun AdaptiveSymptomCard(
     answerType: AnswerType,
     onSelectOption: (AnswerOption) -> Unit,
 ) {
+    val isDark = ScrenaTheme.colors.isDark
+    val bristolCardBg = if (isDark) Color(0xFF1A2F49) else Color.White
     var explain by remember(question.code) { mutableStateOf(false) }
 
-    ScrenaCard(contentPadding = ScrenaTheme.spacing.lg) {
-        ScrenaPillBadge(
-            text = stringResource(R.string.screening_symptom_badge_clean, index, total),
-            tone = ScrenaBadgeTone.CYAN,
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        AestheticStepHeading(
+            badge = stringResource(R.string.screening_symptom_badge_clean, index, total),
+            title = displayQuestion,
+            subtitle = (answerType as? AnswerType.Frequency)?.promptHint,
         )
-        Text(
-            text = displayQuestion,
-            style = ScrenaTheme.textScale.title2,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (answerType is AnswerType.Frequency) {
-            Text(
-                text = answerType.promptHint,
-                style = ScrenaTheme.textScale.footnote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+
         if (!question.explanation.isNullOrBlank()) {
-            ScrenaTertiaryButton(
-                text = stringResource(if (explain) R.string.screening_explain_hide else R.string.screening_explain_show),
-                leadingIcon = Icons.AutoMirrored.Outlined.HelpOutline,
+            Surface(
                 onClick = { explain = !explain },
-            )
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.14f),
+                border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.28f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (explain) R.string.screening_explain_hide else R.string.screening_explain_show
+                        ),
+                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                    )
+                }
+            }
             AnimatedVisibility(visible = explain) {
-                ScrenaBanner(
-                    message = question.explanation,
-                    tone = ScrenaBannerTone.INFO,
-                )
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.15f),
+                    border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = question.explanation,
+                        style = ScrenaTheme.textScale.footnote.copy(lineHeight = 20.sp),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(ScrenaTheme.spacing.xxs))
+        Spacer(Modifier.height(4.dp))
 
         when (answerType) {
-            is AnswerType.YesNo -> {
-                val yesOpt = answerType.options.first()
-                val noOpt = answerType.options.last()
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+            is AnswerType.YesNo,
+            is AnswerType.Frequency,
+            is AnswerType.Intensity3Level,
+            is AnswerType.Temperature,
+            -> {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ScrenaPrimaryButton(
-                        text = yesOpt.label,
-                        onClick = { onSelectOption(yesOpt) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ScrenaSecondaryButton(
-                        text = noOpt.label,
-                        onClick = { onSelectOption(noOpt) },
-                        modifier = Modifier.weight(1f),
-                    )
+                    answerType.options.forEach { opt ->
+                        AestheticDashedPill(
+                            title = opt.label,
+                            subtitle = opt.subtitle,
+                            selected = false,
+                            onClick = { onSelectOption(opt) },
+                        )
+                    }
                 }
             }
 
@@ -883,70 +1226,85 @@ private fun AdaptiveSymptomCard(
                 Text(
                     text = stringResource(R.string.screening_bristol_prompt),
                     style = ScrenaTheme.textScale.footnote,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.86f),
+                    textAlign = TextAlign.Center,
                 )
-                answerType.options.forEachIndexed { idx, opt ->
-                    val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
-                    val isHard = opt.cfUser >= 1.0
-                    ScrenaCard(
-                        onClick = { onSelectOption(opt) },
-                        containerColor = if (isHard) ScrenaTheme.colors.surfaceTinted else ScrenaTheme.colors.surfaceSubtle,
-                        shadowElevation = 0.dp,
-                        contentPadding = ScrenaTheme.spacing.sm,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    answerType.options.forEachIndexed { idx, opt ->
+                        val typeNum = opt.id.substringAfter("bristol_").toIntOrNull() ?: (idx + 1)
+                        val isHard = opt.cfUser >= 1.0
+                        val itemInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    if (isHard) Color.White.copy(alpha = 0.24f)
+                                    else Color.White.copy(alpha = 0.14f)
+                                )
+                                .border(
+                                    width = if (isHard) 1.5.dp else 1.dp,
+                                    color = if (isHard) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.28f),
+                                    shape = RoundedCornerShape(20.dp),
+                                )
+                                .clickable(
+                                    role = Role.Button,
+                                    interactionSource = itemInteraction,
+                                    indication = null,
+                                    onClick = { onSelectOption(opt) },
+                                ),
                         ) {
-                            BristolStoolIllustration(typeNumber = typeNum)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White.copy(alpha = 0.92f),
                                 ) {
+                                    Box(modifier = Modifier.padding(4.dp)) {
+                                        BristolStoolIllustration(typeNumber = typeNum)
+                                    }
+                                }
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = opt.label,
+                                            style = ScrenaTheme.textScale.subheadline.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isHard) Color.White else Color.White.copy(alpha = 0.18f),
+                                        ) {
+                                            Text(
+                                                text = bristolCategoryHint(typeNum),
+                                                style = ScrenaTheme.textScale.caption2.copy(
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                ),
+                                                color = if (isHard) screeningWhiteButtonFg(ScrenaTheme.colors.isDark) else Color.White,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = opt.label,
-                                        style = ScrenaTheme.textScale.subheadline,
-                                        color = if (isHard) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    ScrenaPillBadge(
-                                        text = bristolCategoryHint(typeNum),
-                                        tone = if (isHard) ScrenaBadgeTone.CYAN else ScrenaBadgeTone.NEUTRAL,
+                                        text = opt.subtitle.orEmpty(),
+                                        style = ScrenaTheme.textScale.caption1.copy(lineHeight = 16.sp),
+                                        color = Color.White.copy(alpha = 0.86f),
                                     )
                                 }
-                                Text(
-                                    text = opt.subtitle.orEmpty(),
-                                    style = ScrenaTheme.textScale.caption1,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
-                        }
-                    }
-                }
-            }
-
-            is AnswerType.Frequency,
-            is AnswerType.Intensity3Level,
-            is AnswerType.Temperature,
-            -> {
-                answerType.options.forEach { opt ->
-                    ScrenaCard(
-                        onClick = { onSelectOption(opt) },
-                        containerColor = ScrenaTheme.colors.surfaceSubtle,
-                        shadowElevation = 0.dp,
-                        contentPadding = ScrenaTheme.spacing.md,
-                    ) {
-                        Text(
-                            text = opt.label,
-                            style = ScrenaTheme.textScale.headline,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        opt.subtitle?.let {
-                            Text(
-                                text = it,
-                                style = ScrenaTheme.textScale.footnote,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }

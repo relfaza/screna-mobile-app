@@ -551,7 +551,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
             triageFacts.add("T2")
             recordTrace(
                 "R14", "TRIAGE", 4, "(P01 ∨ P02) ∧ (F01 ≥ 14 ∨ F02 ∨ F03 ∨ F04)", "T2", "Perlu Konsultasi Dokter",
-                "Keluhan asam lambung/maag disertai faktor risiko obat NSAID (F04) memerlukan evaluasi dokter.",
+                "Keluhan asam lambung/maag disertai faktor risiko obat pereda nyeri atau NSAID memerlukan evaluasi dokter.",
                 matchedP,
             )
         }
@@ -573,7 +573,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                     expression = "P03 ∧ (F01 ≥ 3 ∨ G11 ∨ F02 ∨ F03 ∨ E02 ∨ E05)",
                     conclusion = "T2",
                     conclusionLabel = "Perlu Konsultasi Dokter (Diare berisiko / pemicu)",
-                    explanation = "Diare yang dialami bersama orang lain yang makan makanan sama (E02) atau muncul setelah konsumsi antibiotik dalam 3 bulan terakhir (E05) perlu dievaluasi dokter.",
+                    explanation = "Diare yang dialami bersama orang lain yang makan makanan sama atau muncul setelah konsumsi antibiotik dalam 3 bulan terakhir perlu dievaluasi dokter.",
                     matchedFacts = matchedTriggers,
                 )
             }
@@ -589,7 +589,7 @@ class HybridScreeningEvaluator(private val kb: KnowledgeBase) {
                 expression = "E10 ∧ ¬E11",
                 conclusion = "T2",
                 conclusionLabel = "Perlu Konsultasi Dokter (Dugaan reaksi makanan baru)",
-                explanation = "Keluhan muncul setelah mengonsumsi makanan tertentu (E10) tanpa riwayat diagnosis alergi/intoleransi sebelumnya (¬E11), sehingga perlu dipastikan ke dokter.",
+                explanation = "Keluhan muncul setelah mengonsumsi makanan tertentu tanpa riwayat diagnosis alergi atau intoleransi sebelumnya, sehingga perlu dipastikan ke dokter.",
                 matchedFacts = listOf("E10", "¬E11"),
             )
         }

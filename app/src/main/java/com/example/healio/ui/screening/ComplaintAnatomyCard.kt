@@ -15,11 +15,13 @@ fun ComplaintAnatomyCard(
     selectedCategories: Set<String>,
     onToggleCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onColoredCanvas: Boolean = false,
 ) {
     InteractiveBody3DView(
         mode = Body3DViewMode.TORSO_OVERVIEW,
         selectedCategories = selectedCategories,
         onToggleCategory = onToggleCategory,
+        onColoredCanvas = onColoredCanvas,
         modifier = modifier,
     )
 }
