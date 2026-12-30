@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,6 +96,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -393,10 +395,34 @@ fun HomeScreen(
                                         color = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.semantics { heading() },
                                     )
-                                    ScrenaPillBadge(
-                                        text = stringResource(R.string.home_badge_offline_ready),
-                                        tone = ScrenaBadgeTone.CYAN,
-                                    )
+                                    Surface(
+                                        onClick = onOpenEducationTab,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
+                                        shadowElevation = 0.dp,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                                        ) {
+                                            Text(
+                                                text = "Lihat semua",
+                                                style = ScrenaTheme.textScale.caption2.copy(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Outlined.ChevronRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
                                 }
                                 if (state.showSkeleton && state.snapshot.educationItems.isEmpty()) {
                                     Box(Modifier.padding(horizontal = ScrenaTheme.spacing.screenHorizontal)) {
@@ -1068,6 +1094,7 @@ private fun QuickServiceAppleCard(
         border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
         shadowElevation = 0.dp,
         modifier = modifier
+            .defaultMinSize(minHeight = 130.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1136,70 +1163,169 @@ private fun QuickServiceAppleCard(
 
 @Composable
 private fun EducationCarousel(items: List<EducationItem>, onOpen: (String) -> Unit) {
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+    val cardHeight = (212f * fontScale).dp
+
     LazyRow(
         contentPadding = PaddingValues(horizontal = ScrenaTheme.spacing.screenHorizontal),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items, key = { it.diseaseCode }) { item ->
-            ScrenaCard(
+            HomeEducationCarouselCard(
+                item = item,
                 onClick = { onOpen(item.diseaseCode) },
-                contentPadding = 16.dp,
-                modifier = Modifier.width(250.dp),
-            ) {
-                val isEmergencyRange = triageRangeBadgeTone(item.triageRange) == ScrenaBadgeTone.DANGER
-                val rangeBg = if (isEmergencyRange) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.skyTint
-                val rangeFg = if (isEmergencyRange) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary
+                modifier = Modifier
+                    .width(256.dp)
+                    .height(cardHeight),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeEducationCarouselCard(
+    item: EducationItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = rememberReducedMotion()
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
+        label = "home_edu_card_scale",
+    )
+
+    val isEmergencyRange = triageRangeBadgeTone(item.triageRange) == ScrenaBadgeTone.DANGER
+    val rangeBg = if (isEmergencyRange) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.skyTint
+    val rangeFg = if (isEmergencyRange) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary
+    val organRes: Int? = when {
+        item.diseaseCode.equals("P01", ignoreCase = true) ||
+            item.diseaseCode.equals("P02", ignoreCase = true) -> R.drawable.ic_organ_esophagus_stomach
+        item.diseaseCode.equals("P03", ignoreCase = true) -> R.drawable.ic_organ_intestine_diarrhea
+        item.diseaseCode.equals("P04", ignoreCase = true) -> R.drawable.ic_organ_colon_constipation
+        item.diseaseCode.equals("P05", ignoreCase = true) -> R.drawable.ic_organ_appendix
+        else -> null
+    }
+    val shape = RoundedCornerShape(22.dp)
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(rangeBg),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                            contentDescription = null,
-                            tint = rangeFg,
-                            modifier = Modifier.size(15.dp),
-                        )
+                        if (organRes != null) {
+                            Icon(
+                                painter = painterResource(organRes),
+                                contentDescription = null,
+                                tint = rangeFg,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = rangeFg,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
-                    Text(
+                    ScrenaPillBadge(
                         text = triageRangeLabel(item.triageRange, fallback = item.diseaseCode),
-                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
-                        color = rangeFg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        containerColor = rangeBg,
+                        contentColor = rangeFg,
                     )
                 }
+
+                Spacer(Modifier.height(10.dp))
+
                 Text(
                     text = item.title,
-                    style = ScrenaTheme.textScale.headline.copy(fontSize = 15.5.sp),
+                    style = ScrenaTheme.textScale.headline.copy(
+                        fontSize = 15.5.sp,
+                        lineHeight = 20.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.25).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+
+                Spacer(Modifier.height(4.dp))
+
                 Text(
                     text = item.shortDescription,
-                    style = ScrenaTheme.textScale.footnote,
+                    style = ScrenaTheme.textScale.footnote.copy(
+                        lineHeight = 18.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 3,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_read_guide),
+                    style = ScrenaTheme.textScale.caption1.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(ScrenaTheme.colors.skyTint),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_read_guide),
-                        style = ScrenaTheme.textScale.caption1.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),

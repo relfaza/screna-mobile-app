@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Emergency
 import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.LocalDining
@@ -51,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.screna.R
 import com.example.screna.domain.education.EducationCategory
@@ -223,11 +226,17 @@ private fun EducationArticleListCard(
     val thumbBg = if (badgeTone == ScrenaBadgeTone.DANGER) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.skyTint
     val thumbFg = if (badgeTone == ScrenaBadgeTone.DANGER) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.primary
 
-    ScrenaCard(onClick = onClick, contentPadding = ScrenaTheme.spacing.md) {
+    ScrenaCard(
+        onClick = onClick,
+        radius = 22.dp,
+        contentPadding = ScrenaTheme.spacing.md,
+        shadowElevation = 0.dp,
+        modifier = Modifier.defaultMinSize(minHeight = 112.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
@@ -270,19 +279,26 @@ private fun EducationArticleListCard(
                 }
                 Text(
                     text = article.title,
-                    style = ScrenaTheme.textScale.headline,
+                    style = ScrenaTheme.textScale.headline.copy(lineHeight = 20.sp),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = article.shortDescription,
-                    style = ScrenaTheme.textScale.footnote,
+                    style = ScrenaTheme.textScale.footnote.copy(lineHeight = 18.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = ScrenaTheme.colors.textTertiary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
