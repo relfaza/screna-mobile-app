@@ -17,6 +17,18 @@ Perlu disalin ke laporan Word:
 
 ---
 
+## Versi dokumen: 2026-12-30.1
+Oleh: agen Antigravity atas permintaan Farrel
+Repo kode terkait: screna-mobile-app@main, screna-pwa@main
+Berubah:
+- `TUGAS.md`: perbarui status T18, T19, T21, T22, T23, T24, dan T38 menjadi Selesai setelah sinkronisasi API Android <-> server `screna-pwa`, penegakan K3 (pembuatan & reset akun Pakar khusus Admin, wajib ganti sandi saat login pertama), koneksi 100% data riil untuk Ringkasan Pasien (`berbagi_hasil`) & versi KB live (`versi_kb`), serta overhaul UI Apple HIG Sky Medical Blue (Light & Dark Mode) pada portal web Admin dan Ahli Pakar.
+- Sinkronisasi folder `docs/` agar `KEPUTUSAN.md`, `PRD_Screna.md`, `TUGAS.md`, dan `PERUBAHAN.md` identik di kedua repo (`screna-mobile-app` dan `screna-pwa`).
+Perlu disalin ke laporan Word:
+- [ ] PAIM: Bab 5 (tampilan portal web Admin & Ahli Pakar bertema Sky Medical Blue K15, alur K3 pembuatan akun Pakar oleh Admin).
+- [ ] PAB: Section Integrasi Backend (`GET /api/home`, `notifikasi`, idempotensi `client_uuid`, kode berbagi `SCR-`).
+
+---
+
 ## Versi dokumen: 2026-12-29.3
 Oleh: agen Antigravity atas permintaan Farrel
 Repo kode terkait: screna-mobile-app@fitur/T38-polish-android-k10 (menunggu sinkronisasi screna-pwa)

@@ -67,13 +67,13 @@ Status "Cek" di bawah berarti kode sudah memuat sebagian tugas, tetapi belum dib
 
 | ID | Tugas | PJ | Status | PR/commit |
 | --- | --- | --- | --- | --- |
-| T18 | K3: hapus halaman `/daftar` (`Register.svelte`) dan registrasi peran dokter di `POST /api/auth/register` | Farrel | Belum | |
-| T19 | Admin membuat akun dokter (`POST /api/admin/doctors`: nama, email, nomor STR, spesialisasi, instansi, sandi sementara) dan mereset sandi (`POST /api/admin/users/:id/reset-password`); wajib ganti sandi saat login pertama | Farrel | Belum | |
+| T18 | K3: hapus halaman `/daftar` (`Register.svelte`) dan registrasi peran dokter di `POST /api/auth/register` | Farrel | Selesai | `screna-pwa` (rute `/daftar` & `/pakar/daftar` dihapus, endpoint register -> 403) |
+| T19 | Admin membuat akun dokter (`POST /api/admin/staff`: nama, email, nomor STR, spesialisasi, instansi, sandi sementara) dan mereset sandi (`POST /api/admin/staff/:id/reset-password`); wajib ganti sandi saat login pertama | Farrel | Selesai | `screna-pwa` (`UserManagement`, `AdminLogin` force-password) |
 | T20 | Seeder admin pertama dari variabel lingkungan (tanpa sandi teks asli di repo); sandi akun demo hanya untuk lokal | Farrel | Cek | |
-| T21 | Login web: tolak akun pasien dengan pesan arahan ke aplikasi (sudah ada?), batas waktu sesi idle, logout | Farrel | Cek | |
-| T22 | Endpoint baru: `PATCH /api/users/me/password`, `DELETE /api/users/me`, `POST /api/shares/revoke-all`, `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `POST /api/devices` | Farrel | Belum | |
-| T23 | `GET /api/home` (profil, notifikasi, sesi terakhir, edukasi, versi_kb) dan idempotensi `POST /api/screenings` dengan `client_uuid` | Farrel | Belum | |
-| T24 | Catatan dokter memicu notifikasi ke pasien (tabel notifikasi + FCM) | Farrel | Belum | |
+| T21 | Login web: tolak akun pasien dengan pesan arahan ke aplikasi, logout audit, ganti sandi mandiri | Farrel | Selesai | `screna-pwa` (`adminAuth`, `auth.ts`, `ChangePasswordModal`) |
+| T22 | Endpoint baru: `PATCH /api/users/me/password`, `DELETE /api/users/me`, `POST /api/shares/revoke-all`, `GET /api/notifications`, `PATCH /api/notifications/:id/read` (`POST /api/devices` FCM ditunda pasca-expo) | Farrel | Selesai (non-FCM) | `screna-pwa` (`auth.ts`, `sharing.ts`, `home.ts`) |
+| T23 | `GET /api/home` (profil, notifikasi, sesi terakhir, edukasi, versi_kb) dan idempotensi `POST /api/screenings` dengan `client_uuid` | Farrel | Selesai | `screna-pwa` (`home.ts`, `screening.ts`, `schema.pg.sql`) |
+| T24 | Catatan dokter memicu notifikasi ke pasien (tabel `notifikasi` in-app; push FCM ditunda pasca-expo) | Farrel | Selesai (in-app) | `screna-pwa` (`notificationService.ts`, `sharing.ts`, `pakarSummaries.ts`) |
 
 ## D. Dokumen, diagram, dan pengujian
 
@@ -97,7 +97,7 @@ Status "Cek" di bawah berarti kode sudah memuat sebagian tugas, tetapi belum dib
 | T35 | Mesin Kotlin dan TS: fakta E01–E11, status "tidak ditanyakan" = CF 0, aturan baru T34; pemicu tidak pernah menurunkan triase; tes paritas | keduanya | Farel | Belum | |
 | T36 | Android: alur skrining efisien 4 tahap K13 (Subjek+Keluhan Utama 1 layar, 1 Layar Fokus Red Flag G17–G23, 12 gejala inti adaptif+gerbang+silang G16, 1 layar Durasi & Risiko terfokus per jalur, keluhan tambahan opsional, data-driven siap KB v2) | screna-mobile-app | Galuh, Farel | Review | branch `fitur/T38-polish-android-k10` |
 | T37 | S5: larangan makan/minum makanan yang dicurigai untuk G23; Ringkasan IGD & PDF (Cyan K12) memuat pemicu, catatan riwayat alergi profil, dan jam terakhir makan/minum. S6: edukasi sesuai pemicu di urutan atas | screna-mobile-app | Galuh | Review | `559142c`, `fitur/T38-polish-android-k10` |
-| T38 | Profil: kolom riwayat alergi makanan/obat (opsional) → otomatis mengisi E11; kolom server `users.riwayat_alergi` | keduanya | Galuh, Farrel | Dikerjakan (Android selesai, tunggu `screna-pwa`) | `fitur/T38-polish-android-k10` |
+| T38 | Profil: kolom riwayat alergi makanan/obat (opsional) -> otomatis mengisi E11; kolom server `users.riwayat_alergi` | keduanya | Galuh, Farrel | Selesai | Android + `screna-pwa` (`schema.pg.sql`, `auth.ts`) |
 | T39 | Kolom DB baru: `gejala.kategori`, `gejala.jalur`, `gejala.pertanyaan_per_jalur`, `gejala.gerbang`, `sesi_skrining.keluhan_utama`, `keluhan_tambahan`, `lokasi_nyeri`, `jam_makan_terakhir`, `jawaban_skrining.status` | screna-pwa | Farrel | Belum | |
 | T40 | Editor KB di dashboard ahli pakar: kelola jalur, gerbang, pemicu, dan G23 | screna-pwa | Farrel | Belum | |
 | T41 | Tambah TC25–TC30 ke `kb/regression_cases.json` dan uji Android/TS | keduanya | Rizky | Belum | |
