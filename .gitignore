@@ -21,3 +21,4 @@ output-metadata.json
 .idea/
 *.iml
 *.log
+.agents/

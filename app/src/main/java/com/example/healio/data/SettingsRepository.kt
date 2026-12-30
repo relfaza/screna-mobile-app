@@ -1,6 +1,7 @@
 package com.example.healio.data
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -40,6 +41,30 @@ data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
+/** Mendeteksi apakah aplikasi berjalan di emulator Android agar default server lokal tepat. */
+fun isAndroidEmulator(): Boolean {
+    val fingerprint = Build.FINGERPRINT ?: ""
+    val model = Build.MODEL ?: ""
+    val hardware = Build.HARDWARE ?: ""
+    val product = Build.PRODUCT ?: ""
+    val manufacturer = Build.MANUFACTURER ?: ""
+    return fingerprint.startsWith("generic", ignoreCase = true) ||
+        fingerprint.contains("vbox", ignoreCase = true) ||
+        fingerprint.contains("emulator", ignoreCase = true) ||
+        model.contains("Emulator", ignoreCase = true) ||
+        model.contains("Android SDK built for x86", ignoreCase = true) ||
+        manufacturer.contains("Genymotion", ignoreCase = true) ||
+        hardware.contains("goldfish", ignoreCase = true) ||
+        hardware.contains("ranchu", ignoreCase = true) ||
+        product.contains("sdk_gphone", ignoreCase = true) ||
+        product.contains("emulator", ignoreCase = true)
+}
+
+/** Alamat server bawaan cerdas: di build debug, HP fisik pakai 127.0.0.1:3000 (USB reverse) & emulator pakai 10.0.2.2:3000. */
+fun defaultDebugAwareServerUrl(): String =
+    if (BuildConfig.DEBUG && !isAndroidEmulator()) "http://127.0.0.1:3000/"
+    else BuildConfig.DEFAULT_SERVER_URL
+
 class SettingsRepository(private val context: Context) {
     private object Keys {
         val serverUrl = stringPreferencesKey("server_url")
@@ -58,7 +83,7 @@ class SettingsRepository(private val context: Context) {
             runCatching { ThemeMode.valueOf(raw) }.getOrNull()
         } ?: ThemeMode.SYSTEM
         Settings(
-            serverUrl = p[Keys.serverUrl] ?: BuildConfig.DEFAULT_SERVER_URL,
+            serverUrl = p[Keys.serverUrl] ?: defaultDebugAwareServerUrl(),
             lastSyncAt = p[Keys.lastSyncAt],
             lastSyncMessage = p[Keys.lastSyncMessage],
             onboardingDone = p[Keys.onboardingDone] ?: false,

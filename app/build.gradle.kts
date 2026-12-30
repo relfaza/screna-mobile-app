@@ -82,6 +82,61 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Otomatis aktifkan adb reverse tcp:3000 tcp:3000 setiap kali build/install debug dijalankan
+// agar HP fisik via kabel USB selalu tersambung ke server lokal tanpa perintah manual.
+tasks.register("syncDebugAdbReverse") {
+    group = "screna"
+    description = "Sets up adb reverse tcp:3000 tcp:3000 on connected USB devices for debug runs."
+    doLast {
+        try {
+            val isWindows = System.getProperty("os.name").lowercase().contains("win")
+            val adbExe = if (isWindows) "adb.exe" else "adb"
+            val candidates = buildList {
+                localProps.getProperty("sdk.dir")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    add(file("$it/platform-tools/$adbExe"))
+                }
+                System.getenv("ANDROID_HOME")?.takeIf { it.isNotBlank() }?.let {
+                    add(file("$it/platform-tools/$adbExe"))
+                }
+                System.getenv("ANDROID_SDK_ROOT")?.takeIf { it.isNotBlank() }?.let {
+                    add(file("$it/platform-tools/$adbExe"))
+                }
+                System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let {
+                    add(file("$it/Android/Sdk/platform-tools/$adbExe"))
+                }
+            }
+            val adbFile = candidates.firstOrNull { it.exists() } ?: return@doLast
+            val devProc = ProcessBuilder(adbFile.absolutePath, "devices")
+                .redirectErrorStream(true)
+                .start()
+            val devOut = devProc.inputStream.bufferedReader().readText()
+            devProc.waitFor()
+            val serials = devOut.lineSequence()
+                .map { it.trim() }
+                .filter { it.endsWith("\tdevice") || it.contains(Regex("\\s+device$")) }
+                .map { it.split(Regex("\\s+")).first() }
+                .filter { it.isNotBlank() && !it.startsWith("emulator-") }
+                .toList()
+            serials.forEach { serial ->
+                val proc = ProcessBuilder(adbFile.absolutePath, "-s", serial, "reverse", "tcp:3000", "tcp:3000")
+                    .redirectErrorStream(true)
+                    .start()
+                proc.inputStream.bufferedReader().readText()
+                val exit = proc.waitFor()
+                if (exit == 0) {
+                    logger.lifecycle("[Screna] adb reverse tcp:3000 tcp:3000 aktif di perangkat USB $serial")
+                }
+            }
+        } catch (_: Throwable) {
+            // Jangan pernah menggagalkan build bila tidak ada HP USB / lingkungan CI
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleDebug" || it.name == "installDebug" }.configureEach {
+    finalizedBy("syncDebugAdbReverse")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

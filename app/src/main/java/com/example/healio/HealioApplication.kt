@@ -124,13 +124,18 @@ class AppContainer(app: Application) {
         val kbVersion: Int? = null,
     )
 
-    /** Menguji koneksi server Screna melalui endpoint ringan GET /api/health. */
+    /** Menguji koneksi server Screna melalui endpoint ringan GET /api/health dengan timeout cepat 5 detik. */
     suspend fun testServerConnection(rawUrl: String): ServerHealthCheck = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val normalized = HealioApi.normalizeBaseUrl(rawUrl)
-            val api = HealioApi.create(normalized, gson)
+            val probeClient = HealioApi.sharedHttpClient.newBuilder()
+                .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                .callTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            val api = HealioApi.create(normalized, gson, probeClient)
             val health = api.health()
-            val vText = health.kbVersion?.let { " · Basis pengetahuan v$it" }.orEmpty()
+            val vText = health.kbVersion?.let { " - Basis pengetahuan v$it" }.orEmpty()
             ServerHealthCheck(
                 ok = true,
                 message = "Terhubung ke server Screna$vText.",
@@ -139,10 +144,57 @@ class AppContainer(app: Application) {
         } catch (e: IllegalArgumentException) {
             ServerHealthCheck(ok = false, message = e.message ?: "Alamat server tidak valid.")
         } catch (e: Exception) {
+            val hint = if (rawUrl.contains("10.0.2.2") && !com.example.healio.data.isAndroidEmulator()) {
+                " Kamu memakai HP fisik: pilih mode Kabel USB (http://127.0.0.1:3000/) bukan 10.0.2.2."
+            } else {
+                " Pastikan server menyala, adb reverse aktif (kabel USB), atau HP satu Wi-Fi dengan laptop."
+            }
             ServerHealthCheck(
                 ok = false,
-                message = "Gagal terhubung ke server. Pastikan server menyala, adb reverse aktif (kabel USB), atau HP satu Wi-Fi dengan laptop.",
+                message = "Gagal terhubung ke server.$hint",
             )
+        }
+    }
+
+    /**
+     * Khusus build debug: saat aplikasi dibuka, cek server lokal tersimpan. Jika memakai alamat
+     * dev lokal (10.0.2.2 / 127.0.0.1 / localhost) dan gagal, otomatis cari kandidat lokal lain
+     * yang hidup (mis. 127.0.0.1:3000 lewat USB adb reverse) lalu perbarui pengaturan.
+     */
+    suspend fun autoDiscoverLocalServerIfDebug() {
+        if (!BuildConfig.DEBUG) return
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val fastClient = HealioApi.sharedHttpClient.newBuilder()
+                    .connectTimeout(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .readTimeout(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .callTimeout(2000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .build()
+                suspend fun isReachable(url: String): Boolean = runCatching {
+                    val api = HealioApi.create(url, gson, fastClient)
+                    api.health().status.equals("ok", ignoreCase = true)
+                }.getOrDefault(false)
+
+                val current = settings.settings.first().serverUrl.trim()
+                if (isReachable(current)) return@withContext
+
+                val isLocalDevUrl = current.contains("10.0.2.2") ||
+                    current.contains("127.0.0.1") ||
+                    current.contains("localhost")
+                if (!isLocalDevUrl) return@withContext
+
+                val candidates = listOf(
+                    "http://127.0.0.1:3000/",
+                    "http://10.0.2.2:3000/",
+                ).filterNot { it.equals(current, ignoreCase = true) }
+
+                val found = candidates.firstOrNull { isReachable(it) }
+                if (found != null) {
+                    settings.setServerUrl(found)
+                }
+            } catch (_: Throwable) {
+                // Abaikan bila offline atau tidak ada server lokal
+            }
         }
     }
 
