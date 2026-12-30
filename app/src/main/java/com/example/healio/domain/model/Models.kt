@@ -45,8 +45,10 @@ data class EducationGuideDef(
 )
 
 data class PathwayGate(
-    val symptomCode: String,
+    val symptomCode: String? = null,
     val minCf: Double = 0.2,
+    val whenNegative: Boolean? = null,
+    val painLocations: List<String>? = null,
 )
 
 data class PathwayStepDefinition(

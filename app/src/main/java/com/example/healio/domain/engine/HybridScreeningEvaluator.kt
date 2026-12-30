@@ -167,8 +167,10 @@ object ClinicalSupplement {
     ): List<SymptomInfo> {
         val byCode = kb.symptoms.associateBy { it.code }
         val order = ScreeningPathwayCatalog.redFlagOrderFor(primaryCategory, kb)
-        val result = ArrayList<SymptomInfo>(order.size)
+        val seen = HashSet<String>(order.size + 4)
+        val result = ArrayList<SymptomInfo>(order.size + 4)
         for (code in order) {
+            seen.add(code)
             val kbSymptom = byCode[code]
             val femaleOnly = kbSymptom?.femaleReproductiveOnly ?: (code == "G22")
             if (femaleOnly && !subject.isReproductiveFemale) continue
@@ -179,6 +181,12 @@ object ClinicalSupplement {
                 else -> kbSymptom
             }
             if (symptom != null) result.add(symptom)
+        }
+        // Data-driven KB v2: tampilkan juga gejala tanda bahaya baru (mis. G24+) yang ditambahkan Ahli Pakar.
+        for (extra in kb.symptoms) {
+            if (!extra.isRedFlag || !seen.add(extra.code)) continue
+            if (extra.femaleReproductiveOnly == true && !subject.isReproductiveFemale) continue
+            result.add(extra)
         }
         return result
     }

@@ -143,12 +143,12 @@ data class ScreeningUiState(
     val durationChips: List<QuickChip>
         get() = ScreeningPathwayCatalog.durationChipsFor(kb, primaryCategory)
 
-    /** Daftar 2–4 risiko penentu triase terfokus untuk jalur aktif (gabungan primary + secondary bila ada). */
+    /** Daftar 2-4 risiko penentu triase terfokus untuk jalur aktif (gabungan primary + secondary bila ada; data-driven KB v2). */
     val activeRiskItems: List<PathwayRiskItem>
         get() {
-            val primary = ScreeningPathwayCatalog.riskItemsForCategory(primaryCategory)
+            val primary = ScreeningPathwayCatalog.riskItemsForCategory(primaryCategory, kb = kb)
             val secondary = secondaryCategory?.let { sec ->
-                ScreeningPathwayCatalog.riskItemsForCategory(sec, excludeIds = primary.map { it.id }.toSet())
+                ScreeningPathwayCatalog.riskItemsForCategory(sec, excludeIds = primary.map { it.id }.toSet(), kb = kb)
             }.orEmpty()
             return primary + secondary
         }
@@ -186,10 +186,11 @@ data class ScreeningUiState(
             else -> AnswerType.YesNo()
         }
 
-    /** K6: begitu minimal 1 red flag dicentang/dilaporkan, banner 119 & opsi ke IGD langsung aktif di setiap layar. */
+    /** K6: begitu minimal 1 red flag dicentang/dilaporkan (termasuk red flag baru KB v2), banner 119 langsung aktif. */
     val hasReportedRedFlag: Boolean
         get() = selectedRedFlags.isNotEmpty() ||
-            answers.any { (code, ans) -> code in RED_FLAG_CODES_ALL && ans.asBoolean }
+            answers.any { (code, ans) -> code in RED_FLAG_CODES_ALL && ans.asBoolean } ||
+            kb?.symptoms?.any { it.isRedFlag && answers[it.code]?.asBoolean == true } == true
 
     val effectiveVulnerable: Boolean get() = isVulnerableManual || subject.isVulnerableByAge
 

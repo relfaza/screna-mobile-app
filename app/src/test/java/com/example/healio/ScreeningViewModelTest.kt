@@ -469,4 +469,133 @@ class ScreeningViewModelTest {
         assertFalse("G16 tidak boleh diulang di jalur kedua", "G16" in secondaryCodes)
         assertEquals("G09", secondaryCodes.first())
     }
+
+    @Test
+    fun kbV2ServerQuestionsPathwaysGatesAndExtraRedFlagsWorkWithoutApkChange() = runTest(testDispatcher) {
+        val g24 = com.example.healio.domain.model.SymptomInfo(
+            code = "G24",
+            question = "Pertanyaan bawaan G24",
+            label = "Kambuh setelah kopi/lemak",
+            explanation = "Penjelasan G24",
+            isRedFlag = false,
+            painRegion = "epigastric",
+            complaintCategories = listOf("CHEST_EPIGASTRIC"),
+            answerType = "INTENSITY_3",
+            options = listOf(
+                com.example.healio.domain.model.SymptomOptionDef("g24_0", "Tidak", cfUser = 0.0),
+                com.example.healio.domain.model.SymptomOptionDef("g24_1", "Ringan", cfUser = 0.6),
+                com.example.healio.domain.model.SymptomOptionDef("g24_2", "Berat", cfUser = 1.0),
+            ),
+            questionsByPathway = mapOf("CHEST_EPIGASTRIC" to "Apakah ulu hati langsung perih setelah kopi?"),
+        )
+        val g25RedFlag = com.example.healio.domain.model.SymptomInfo(
+            code = "G25",
+            question = "Apakah muntah berwarna hijau pekat berulang?",
+            label = "Muntah hijau berulang",
+            explanation = "Tanda bahaya sumbatan usus.",
+            isRedFlag = true,
+            painRegion = null,
+            complaintCategories = listOf("RED_FLAG"),
+            answerType = "YES_NO",
+        )
+        val customPathway = com.example.healio.domain.model.PathwayDefinition(
+            code = "CHEST_EPIGASTRIC",
+            label = "Dada / Ulu Hati",
+            steps = listOf(
+                com.example.healio.domain.model.PathwayStepDefinition("G05", showIf = null),
+                com.example.healio.domain.model.PathwayStepDefinition(
+                    "G24",
+                    showIf = com.example.healio.domain.model.PathwayGate("G05", minCf = 0.2),
+                ),
+            ),
+        )
+        val kbV2 = kb.copy(
+            version = 2,
+            symptoms = kb.symptoms + g24 + g25RedFlag,
+            pathways = listOf(customPathway),
+        )
+        val vm = ScreeningViewModel(
+            loadKnowledgeBase = { kbV2 },
+            loadSelfProfile = { AppContainer.SelfProfileDefaults() },
+            sessionStore = FakeScreeningSessionStore(),
+        )
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
+        vm.onEvent(ScreeningEvent.ConfirmComplaints)
+
+        // Red Flag baru G25 dari server otomatis muncul di Langkah 2
+        assertTrue("G25 dari KB v2 wajib muncul di daftar Red Flag", vm.uiState.value.redFlags.any { it.code == "G25" })
+        vm.onEvent(ScreeningEvent.ConfirmRedFlags)
+
+        // Langkah 3: G05 dijawab aktif -> gerbang G24 terbuka dengan kalimat khusus jalur & opsi CF_user server
+        assertEquals("G05", vm.uiState.value.currentSymptom?.code)
+        vm.onEvent(ScreeningEvent.AnswerSymptom(AnswerOption("g05_2", "Mengganggu", cfUser = 1.0)))
+
+        assertEquals("G24", vm.uiState.value.currentSymptom?.code)
+        assertEquals(
+            "Apakah ulu hati langsung perih setelah kopi?",
+            vm.uiState.value.currentSymptomStep?.displayQuestion,
+        )
+        assertEquals(3, vm.uiState.value.currentAnswerType.options.size)
+        assertEquals(0.6, vm.uiState.value.currentAnswerType.options[1].cfUser, 0.001)
+    }
+
+    @Test
+    fun kbV2PainLocationGateAndRiskItemsFollowServerPathway() = runTest(testDispatcher) {
+        val abdominalPathway = com.example.healio.domain.model.PathwayDefinition(
+            code = ScreeningPathwayCatalog.CAT_ABDOMINAL,
+            label = "Nyeri Perut",
+            riskItemCodes = listOf("F03_ABDOMEN", "F04_NSAID"),
+            steps = listOf(
+                com.example.healio.domain.model.PathwayStepDefinition("G16", showIf = null),
+                com.example.healio.domain.model.PathwayStepDefinition(
+                    "G15",
+                    showIf = com.example.healio.domain.model.PathwayGate(
+                        symptomCode = "G16",
+                        minCf = 0.2,
+                        painLocations = listOf("RLQ", "UMBILICAL"),
+                    ),
+                ),
+                com.example.healio.domain.model.PathwayStepDefinition("G11", showIf = null),
+                com.example.healio.domain.model.PathwayStepDefinition(
+                    "G05",
+                    showIf = com.example.healio.domain.model.PathwayGate(
+                        symptomCode = "G16",
+                        minCf = 0.2,
+                        whenNegative = true,
+                        painLocations = listOf("EPIGASTRIC"),
+                    ),
+                ),
+            ),
+        )
+        val kbV2 = kb.copy(version = 2, pathways = listOf(abdominalPathway))
+
+        // Skenario 1: EPIGASTRIC & G16 negatif -> G05 tampil, G15 dilewati
+        val epiPlan = ScreeningPathwayCatalog.buildPathwayPlan(
+            kb = kbV2,
+            category = ScreeningPathwayCatalog.CAT_ABDOMINAL,
+            answers = mapOf("G16" to SymptomAnswer("no", "Tidak", 0.0)),
+            painLocation = PainLocationOption.EPIGASTRIC,
+        )
+        assertTrue("G05 wajib tampil pada EPIGASTRIC + G16 negatif", epiPlan.activeSteps.any { it.symptom.code == "G05" })
+        assertTrue("G15 wajib dilewati pada EPIGASTRIC + G16 negatif", "G15" in epiPlan.skippedCodes)
+
+        // Skenario 2: RLQ -> G15 tampil, G05 dilewati
+        val rlqPlan = ScreeningPathwayCatalog.buildPathwayPlan(
+            kb = kbV2,
+            category = ScreeningPathwayCatalog.CAT_ABDOMINAL,
+            answers = mapOf("G16" to SymptomAnswer("no", "Tidak", 0.0)),
+            painLocation = PainLocationOption.RLQ,
+        )
+        assertTrue("G15 wajib tampil pada lokasi RLQ", rlqPlan.activeSteps.any { it.symptom.code == "G15" })
+        assertTrue("G05 wajib dilewati pada lokasi RLQ", "G05" in rlqPlan.skippedCodes)
+
+        // Skenario 3: riskItemCodes dari KB server dihormati
+        val riskItems = ScreeningPathwayCatalog.riskItemsForCategory(
+            category = ScreeningPathwayCatalog.CAT_ABDOMINAL,
+            kb = kbV2,
+        )
+        assertEquals(listOf("F03_ABDOMEN", "F04_NSAID"), riskItems.map { it.id })
+    }
 }

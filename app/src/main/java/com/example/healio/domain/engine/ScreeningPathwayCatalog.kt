@@ -173,11 +173,29 @@ object ScreeningPathwayCatalog {
         }
     }
 
+    private val ALL_RISK_ITEMS_BY_ID: Map<String, PathwayRiskItem> by lazy {
+        listOf(
+            riskItemsForCategory(CAT_CHEST),
+            riskItemsForCategory(CAT_DIARRHEA),
+            riskItemsForCategory(CAT_CONSTIPATION),
+            riskItemsForCategory(CAT_ABDOMINAL),
+        ).flatten().associateBy { it.id }
+    }
+
     /**
      * Daftar ringkas faktor risiko penentu triase (F03, F04, E02, E05, E10) khusus jalur aktif (K13).
-     * Menggantikan 15 checkbox umum + 6 pemicu gaya hidup dengan hanya 2–4 butir bernilai klinis tinggi.
+     * Bila KB server menyediakan `riskItemCodes`, susun daftar mengikuti konfigurasi Pakar tersebut.
      */
-    fun riskItemsForCategory(category: String?, excludeIds: Set<String> = emptySet()): List<PathwayRiskItem> {
+    fun riskItemsForCategory(
+        category: String?,
+        excludeIds: Set<String> = emptySet(),
+        kb: KnowledgeBase? = null,
+    ): List<PathwayRiskItem> {
+        val kbRiskCodes = pathwayDef(kb, category)?.riskItemCodes?.takeIf { it.isNotEmpty() }
+        if (kbRiskCodes != null) {
+            val fromKb = kbRiskCodes.mapNotNull { ALL_RISK_ITEMS_BY_ID[it] }
+            if (fromKb.isNotEmpty()) return fromKb.filter { it.id !in excludeIds }
+        }
         val items = when (category) {
             CAT_CHEST -> listOf(
                 PathwayRiskItem(
@@ -341,7 +359,7 @@ object ScreeningPathwayCatalog {
         val byCode = kb.symptoms.associateBy { it.code }
         val kbPathway = pathwayDef(kb, category)
         if (kbPathway?.steps != null && kbPathway.steps.isNotEmpty()) {
-            return buildFromKbPathway(kbPathway, byCode, category, answers, excludeCodes)
+            return buildFromKbPathway(kbPathway, byCode, category, answers, painLocation, excludeCodes)
         }
 
         val activeCodes = LinkedHashSet<String>()
@@ -449,6 +467,7 @@ object ScreeningPathwayCatalog {
         byCode: Map<String, SymptomInfo>,
         category: String,
         answers: Map<String, SymptomAnswer>,
+        painLocation: PainLocationOption?,
         excludeCodes: Set<String>,
     ): PathwayPlan {
         val activeCodes = LinkedHashSet<String>()
@@ -460,16 +479,39 @@ object ScreeningPathwayCatalog {
             val gate = step.showIf
             if (gate == null) {
                 activeCodes.add(code)
-            } else {
-                val gateAnswer = answers[gate.symptomCode]
-                if (gateAnswer == null) {
-                    // Pertanyaan gerbang belum dijawab: masukkan dulu untuk estimasi, kecuali bila syarat positif eksplisit pada silang G16->G15
-                    if (gate.symptomCode != "G16") activeCodes.add(code)
-                } else if (gateAnswer.cfUser >= gate.minCf) {
-                    activeCodes.add(code)
-                } else if (code !in answers) {
-                    skipped.add(code)
+                continue
+            }
+
+            val reqLocations = gate.painLocations?.filter { it.isNotBlank() }?.map { it.uppercase() }?.toSet()
+            val locationMatches = reqLocations.isNullOrEmpty() || (painLocation != null && painLocation.code in reqLocations)
+            val gateSymCode = gate.symptomCode?.takeIf { it.isNotBlank() }
+            val whenNegative = gate.whenNegative == true
+
+            val shouldShow = when {
+                gateSymCode == null -> locationMatches
+                whenNegative -> {
+                    // Syarat negatif + lokasi nyeri (contoh: G05/G01 di Jalur Nyeri Perut hanya untuk Ulu Hati dan G16 negatif)
+                    val ans = answers[gateSymCode]
+                    val symNotPositive = ans == null || ans.cfUser < gate.minCf
+                    locationMatches && symNotPositive
                 }
+                else -> {
+                    val ans = answers[gateSymCode]
+                    if (!reqLocations.isNullOrEmpty() && locationMatches) {
+                        // Untuk G15 di Jalur Nyeri Perut: tampil bila lokasi RLQ/UMBILICAL atau gejala pemicu positif
+                        true
+                    } else if (ans == null) {
+                        gateSymCode != "G16" && reqLocations.isNullOrEmpty()
+                    } else {
+                        ans.cfUser >= gate.minCf
+                    }
+                }
+            }
+
+            if (shouldShow) {
+                activeCodes.add(code)
+            } else if (code !in answers) {
+                skipped.add(code)
             }
         }
 
