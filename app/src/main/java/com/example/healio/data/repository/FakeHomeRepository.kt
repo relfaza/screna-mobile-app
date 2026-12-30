@@ -47,6 +47,10 @@ class FakeHomeRepository(
 
     override suspend fun seedEducationIfEmpty() = Unit
 
+    override suspend fun refreshEducationFromKnowledgeBase() = Unit
+
+    override suspend fun refreshNotifications() = Unit
+
     override suspend fun syncAndRefresh(isOnline: Boolean): HomeSyncOutcome {
         syncCallCount++
         if (!isOnline) {

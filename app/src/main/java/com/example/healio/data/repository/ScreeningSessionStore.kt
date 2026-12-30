@@ -10,10 +10,13 @@ import com.example.healio.data.local.HealioDatabase
 import com.example.healio.data.local.PendingSyncEntity
 import com.example.healio.data.local.ScreeningSessionEntity
 import com.example.healio.data.remote.ApiException
+import com.example.healio.data.remote.RawAnswerMetaDto
 import com.example.healio.data.remote.SaveScreeningRequest
+import com.example.healio.data.remote.ScreeningClinicalMetadataDto
 import com.example.healio.data.remote.SessionAnswerDto
 import com.example.healio.data.remote.SessionDetailDto
 import com.example.healio.data.remote.SessionSummaryDto
+import com.example.healio.data.remote.SuspectedCfMetaDto
 import com.example.healio.domain.complaintLabel
 import com.example.healio.domain.engine.HybridScreeningResult
 import com.example.healio.domain.engine.ScreeningSubject
@@ -91,6 +94,7 @@ interface ScreeningSessionStore {
         hasAlarmSigns: Boolean,
         durationSeconds: Int,
         result: HybridScreeningResult,
+        skippedAfterRedFlag: Boolean = false,
     ): CommitOutcome
 }
 
@@ -152,18 +156,20 @@ class RoomScreeningSessionStore(
         hasAlarmSigns: Boolean,
         durationSeconds: Int,
         result: HybridScreeningResult,
+        skippedAfterRedFlag: Boolean,
     ): CommitOutcome = withContext(Dispatchers.IO) {
         val nowMs = System.currentTimeMillis()
         val nowIso = Instant.ofEpochMilli(nowMs).toString()
-        val request = SaveScreeningRequest(
-            complaintCategory = primaryCategory,
-            answers = answersBoolean,
+        val request = buildSaveScreeningRequest(
+            sessionUuid = sessionUuid,
+            primaryCategory = primaryCategory,
+            answersBoolean = answersBoolean,
             durationDays = durationDays,
             isVulnerable = isVulnerable,
             hasAlarmSigns = hasAlarmSigns,
             durationSeconds = durationSeconds,
-            consent = true,
-            clientUuid = sessionUuid,
+            result = result,
+            skippedAfterRedFlag = skippedAfterRedFlag,
         )
 
         // 1. Transaksi atomik Room (< 20 ms): hapus draf + simpan FINAL + snapshot detail offline terenkripsi + pending_sync.
@@ -339,6 +345,76 @@ class RoomScreeningSessionStore(
 
     companion object {
         private val RED_FLAG_SET = setOf("G17", "G18", "G19", "G20", "G21", "G22", "G23")
+
+        /**
+         * Membangun payload lengkap POST /api/screenings (O(A + D)) termasuk metadata klinis
+         * K4/K5/K6/K10/K13 yang aman terhadap skema validasi server (Elysia).
+         */
+        internal fun buildSaveScreeningRequest(
+            sessionUuid: String,
+            primaryCategory: String,
+            answersBoolean: Map<String, Boolean>,
+            durationDays: Int,
+            isVulnerable: Boolean,
+            hasAlarmSigns: Boolean,
+            durationSeconds: Int,
+            result: HybridScreeningResult,
+            skippedAfterRedFlag: Boolean,
+        ): SaveScreeningRequest {
+            val gender = result.subject.gender?.trim()?.uppercase()?.takeIf { it == "L" || it == "P" }
+            val subjectLabel = result.subject.label.trim().take(80).takeIf { it.isNotEmpty() }
+            val triggers = result.triggers
+                .asSequence()
+                .map { it.trim().take(60) }
+                .filter { it.isNotEmpty() }
+                .sorted()
+                .take(20)
+                .toList()
+                .takeIf { it.isNotEmpty() }
+            val rawAnswers = result.answerExplanations
+                .takeIf { it.isNotEmpty() }
+                ?.associate { item ->
+                    item.code to RawAnswerMetaDto(
+                        label = item.rawAnswer.trim().take(120).ifEmpty { if (item.cfUser > 0.0) "Ya" else "Tidak" },
+                        cfUser = item.cfUser.coerceIn(0.0, 1.0),
+                    )
+                }
+            val suspectedCf = result.suspectedWithCf
+                .take(10)
+                .map { m ->
+                    SuspectedCfMetaDto(
+                        code = m.code.take(20),
+                        name = m.name.take(120),
+                        cf = m.cfScore.coerceIn(0.0, 1.0),
+                    )
+                }
+                .takeIf { it.isNotEmpty() }
+            val clinicalMetadata = ScreeningClinicalMetadataDto(
+                subjectType = if (result.subject.isSelf) "SELF" else "FAMILY",
+                subjectLabel = subjectLabel,
+                subjectAge = result.subject.ageYears?.coerceIn(0, 120),
+                subjectGender = gender,
+                triggers = triggers,
+                rawAnswers = rawAnswers,
+                cfFinal = result.primarySuspected?.cfScore?.coerceIn(0.0, 1.0),
+                suspectedCf = suspectedCf,
+                skippedAfterRedFlag = skippedAfterRedFlag,
+            )
+            return SaveScreeningRequest(
+                complaintCategory = primaryCategory,
+                answers = answersBoolean,
+                durationDays = durationDays,
+                isVulnerable = isVulnerable,
+                hasAlarmSigns = hasAlarmSigns,
+                durationSeconds = durationSeconds,
+                consent = true,
+                clientUuid = sessionUuid,
+                painLocation = result.painLocation?.trim()?.take(80)?.takeIf { it.isNotEmpty() },
+                lastMealTime = result.lastMealTime?.trim()?.take(80)?.takeIf { it.isNotEmpty() },
+                secondaryComplaintCategory = result.secondaryCategory?.trim()?.takeIf { it.isNotEmpty() },
+                clinicalMetadata = clinicalMetadata,
+            )
+        }
     }
 }
 
@@ -353,6 +429,10 @@ class FakeScreeningSessionStore(
     var discardDraftCalls: Int = 0
         private set
     var commitCalls: Int = 0
+        private set
+    var lastCommittedSkippedAfterRedFlag: Boolean = false
+        private set
+    var lastCommittedRequest: SaveScreeningRequest? = null
         private set
     var nextCommitServerId: Long? = 100L
     var nextCommitOnline: Boolean = true
@@ -380,8 +460,21 @@ class FakeScreeningSessionStore(
         hasAlarmSigns: Boolean,
         durationSeconds: Int,
         result: HybridScreeningResult,
+        skippedAfterRedFlag: Boolean,
     ): CommitOutcome {
         commitCalls++
+        lastCommittedSkippedAfterRedFlag = skippedAfterRedFlag
+        lastCommittedRequest = RoomScreeningSessionStore.buildSaveScreeningRequest(
+            sessionUuid = sessionUuid,
+            primaryCategory = primaryCategory,
+            answersBoolean = answersBoolean,
+            durationDays = durationDays,
+            isVulnerable = isVulnerable,
+            hasAlarmSigns = hasAlarmSigns,
+            durationSeconds = durationSeconds,
+            result = result,
+            skippedAfterRedFlag = skippedAfterRedFlag,
+        )
         storedDraft = null
         return CommitOutcome(
             localId = sessionUuid,

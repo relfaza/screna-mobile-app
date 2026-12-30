@@ -16,6 +16,7 @@ import com.example.healio.data.remote.HomeEducationDto
 import com.example.healio.data.remote.NotificationDto
 import com.example.healio.data.remote.SaveScreeningRequest
 import com.example.healio.data.remote.SessionSummaryDto
+import com.example.healio.domain.complaintLabel
 import com.example.healio.domain.model.DiseaseInfo
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -40,6 +41,12 @@ interface HomeRepository {
 
     /** Pastikan cache edukasi terisi minimal dari KB bawaan agar langsung siap offline. */
     suspend fun seedEducationIfEmpty()
+
+    /** Segarkan cache edukasi penyakit di Room dari KB terbaru setelah sinkronisasi KB berhasil. */
+    suspend fun refreshEducationFromKnowledgeBase()
+
+    /** Segarkan seluruh daftar notifikasi pasien (catatan Pakar & pengingat) dari GET /api/notifications. */
+    suspend fun refreshNotifications()
 
     /**
      * Alur sinkronisasi Beranda sesuai diagram:
@@ -114,6 +121,19 @@ class OfflineFirstHomeRepository(
         val kb = runCatching { knowledgeBase.current() }.getOrNull() ?: return@withContext
         val entities = kb.diseases.map { it.toEducationEntity(kb.version) }
         if (entities.isNotEmpty()) educationDao.upsertAll(entities)
+    }
+
+    override suspend fun refreshEducationFromKnowledgeBase() = withContext(Dispatchers.IO) {
+        val kb = runCatching { knowledgeBase.current() }.getOrNull() ?: return@withContext
+        val entities = kb.diseases.map { it.toEducationEntity(kb.version) }
+        if (entities.isNotEmpty()) educationDao.upsertAll(entities)
+    }
+
+    override suspend fun refreshNotifications() = withContext(Dispatchers.IO) {
+        val remote = runCatching { auth.authed { notifications(it) } }.getOrNull() ?: return@withContext
+        if (remote.isNotEmpty()) {
+            notificationDao.upsertAll(remote.map { it.toNotificationEntity() })
+        }
     }
 
     override suspend fun syncAndRefresh(isOnline: Boolean): HomeSyncOutcome = withContext(Dispatchers.IO) {
@@ -225,7 +245,7 @@ class OfflineFirstHomeRepository(
                             serverId = saved.id,
                             status = ScreeningSessionEntity.STATUS_FINAL,
                             syncStatus = ScreeningSessionEntity.SYNC_SYNCED,
-                            complaintCategory = request.complaintCategory,
+                            complaintCategory = complaintLabel(request.complaintCategory),
                             triageCode = saved.result.triageCode,
                             triageName = saved.result.triage.name,
                             triageColor = saved.result.triage.colorHex,

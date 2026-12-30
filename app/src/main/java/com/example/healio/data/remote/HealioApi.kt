@@ -121,7 +121,42 @@ data class ChangePasswordRequest(
     val konfirmasiPassword: String,
 )
 
+/** Respons rotasi token saat ubah sandi (server mencabut sesi lama & menerbitkan token baru untuk perangkat ini). */
+data class ChangePasswordResponseDto(
+    val ok: Boolean,
+    val token: String? = null,
+    val refreshToken: String? = null,
+    val accessExpiresIn: Int? = null,
+    val user: UserProfileDto? = null,
+)
+
 data class DeleteAccountRequest(val password: String)
+
+data class RawAnswerMetaDto(
+    val label: String,
+    val cfUser: Double,
+)
+
+data class SuspectedCfMetaDto(
+    val code: String,
+    val name: String,
+    val cf: Double,
+)
+
+/** Metadata klinis lengkap K4/K5/K6/K10/K13 yang disinkronkan ke dasbor Pakar (cermin shared/api.ts). */
+data class ScreeningClinicalMetadataDto(
+    /** "SELF" | "FAMILY" */
+    val subjectType: String? = null,
+    val subjectLabel: String? = null,
+    val subjectAge: Int? = null,
+    /** "L" | "P" | null */
+    val subjectGender: String? = null,
+    val triggers: List<String>? = null,
+    val rawAnswers: Map<String, RawAnswerMetaDto>? = null,
+    val cfFinal: Double? = null,
+    val suspectedCf: List<SuspectedCfMetaDto>? = null,
+    val skippedAfterRedFlag: Boolean? = null,
+)
 
 data class SaveScreeningRequest(
     val complaintCategory: String,
@@ -133,6 +168,14 @@ data class SaveScreeningRequest(
     val consent: Boolean,
     /** UUID klien untuk idempotensi sinkronisasi offline (T23); null tidak dikirim Gson. */
     val clientUuid: String? = null,
+    /** Lokasi nyeri perut (Jalur D) untuk ringkasan IGD & Pakar. */
+    val painLocation: String? = null,
+    /** Jam makan/minum terakhir (E09, konteks IGD). */
+    val lastMealTime: String? = null,
+    /** Keluhan tambahan opsional (K13). */
+    val secondaryComplaintCategory: String? = null,
+    /** Metadata klinis K4/K5/K6/K10/K13 (subjek, pemicu, CF, jawaban mentah, status K6). */
+    val clinicalMetadata: ScreeningClinicalMetadataDto? = null,
 )
 
 data class SaveScreeningResponse(val id: Long, val result: ScreeningResult)
@@ -194,6 +237,11 @@ data class CreateShareRequest(
 )
 
 data class OkResponse(val ok: Boolean)
+
+data class RevokeAllSharesResponseDto(
+    val ok: Boolean,
+    val revokedCount: Int? = null,
+)
 
 /** Item notifikasi pasien (catatan ahli pakar atau pengingat kontrol). */
 data class NotificationDto(
@@ -285,7 +333,7 @@ interface HealioApi {
     suspend fun updateProfile(@Header("Authorization") auth: String, @Body body: ProfileUpdateRequest): UserProfileDto
 
     @PATCH("api/users/me/password")
-    suspend fun changePassword(@Header("Authorization") auth: String, @Body body: ChangePasswordRequest): OkResponse
+    suspend fun changePassword(@Header("Authorization") auth: String, @Body body: ChangePasswordRequest): ChangePasswordResponseDto
 
     @HTTP(method = "DELETE", path = "api/users/me", hasBody = true)
     suspend fun deleteAccount(@Header("Authorization") auth: String, @Body body: DeleteAccountRequest): OkResponse
@@ -315,7 +363,7 @@ interface HealioApi {
     suspend fun revokeShare(@Header("Authorization") auth: String, @Path("id") id: Long): ShareInfoDto
 
     @POST("api/shares/revoke-all")
-    suspend fun revokeAllShares(@Header("Authorization") auth: String): OkResponse
+    suspend fun revokeAllShares(@Header("Authorization") auth: String): RevokeAllSharesResponseDto
 
     companion object {
         /** Shared OkHttpClient singleton dengan timeout eksplisit (hemat thread & connection pool). */

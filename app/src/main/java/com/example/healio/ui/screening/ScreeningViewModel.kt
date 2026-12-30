@@ -281,6 +281,7 @@ class ScreeningViewModel(
         val hasAlarmSigns: Boolean,
         val durationSeconds: Int,
         val localResult: HybridScreeningResult,
+        val skippedAfterRedFlag: Boolean,
     )
 
     private val _uiState = MutableStateFlow(ScreeningUiState())
@@ -427,7 +428,7 @@ class ScreeningViewModel(
                 val s = _uiState.value
                 if (!s.hasReportedRedFlag) return
                 recordCurrentRedFlagAnswers()
-                evaluateAndCommit()
+                evaluateAndCommit(skippedAfterRedFlag = true)
             }
 
             is ScreeningEvent.SelectPainLocation ->
@@ -782,7 +783,7 @@ class ScreeningViewModel(
         }
     }
 
-    private fun evaluateAndCommit() {
+    private fun evaluateAndCommit(skippedAfterRedFlag: Boolean = false) {
         val s = _uiState.value
         val eval = evaluator ?: s.kb?.let(::HybridScreeningEvaluator) ?: return
         val durationSeconds = ((System.currentTimeMillis() - startedAtEpochMs) / 1000L).toInt().coerceAtLeast(1)
@@ -821,6 +822,7 @@ class ScreeningViewModel(
             hasAlarmSigns = s.hasAlarmSigns,
             durationSeconds = durationSeconds,
             localResult = result,
+            skippedAfterRedFlag = skippedAfterRedFlag,
         )
         lastCommitSnapshot = snapshot
         savedStateHandle?.remove<String>(KEY_ACTIVE_DRAFT_UUID)
@@ -852,6 +854,7 @@ class ScreeningViewModel(
                 hasAlarmSigns = snapshot.hasAlarmSigns,
                 durationSeconds = snapshot.durationSeconds,
                 result = snapshot.localResult,
+                skippedAfterRedFlag = snapshot.skippedAfterRedFlag,
             )
         }.getOrNull()
 
