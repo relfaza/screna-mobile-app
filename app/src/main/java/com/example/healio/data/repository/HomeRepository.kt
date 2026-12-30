@@ -288,7 +288,13 @@ class OfflineFirstHomeRepository(
             home.profil?.let { auth.updateCachedUser(it) }
 
             val localKb = knowledgeBase.current()
-            val kbUpdated = if (home.versiKb != null && home.versiKb > localKb.version) {
+            val kbNeedsSync = home.versiKb != null && (
+                home.versiKb > localKb.version ||
+                    (home.versiKb == localKb.version &&
+                        !home.versiKbUpdatedAt.isNullOrBlank() &&
+                        home.versiKbUpdatedAt != localKb.updatedAt)
+                )
+            val kbUpdated = if (kbNeedsSync) {
                 onSyncKnowledgeBase() is SyncResult.Updated
             } else {
                 false

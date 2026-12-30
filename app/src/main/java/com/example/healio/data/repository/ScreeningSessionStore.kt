@@ -394,6 +394,7 @@ class RoomScreeningSessionStore(
                 subjectLabel = subjectLabel,
                 subjectAge = result.subject.ageYears?.coerceIn(0, 120),
                 subjectGender = gender,
+                hasDrugRiskFactor = result.hasDrugRiskFactor,
                 triggers = triggers,
                 rawAnswers = rawAnswers,
                 cfFinal = result.primarySuspected?.cfScore?.coerceIn(0.0, 1.0),

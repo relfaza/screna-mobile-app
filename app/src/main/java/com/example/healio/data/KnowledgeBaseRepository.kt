@@ -57,7 +57,13 @@ class KnowledgeBaseRepository(
                 }
                 val synced = runCatching {
                     if (cacheFile.exists()) gson.fromJson(cacheFile.readText(), KnowledgeBase::class.java) else null
-                }.getOrNull()?.takeIf { it.version > bundled.version && isSafe(it) }
+                }.getOrNull()?.takeIf {
+                    (it.version > bundled.version ||
+                        (it.version == bundled.version &&
+                            !it.updatedAt.isNullOrBlank() &&
+                            it.updatedAt != bundled.updatedAt)) &&
+                        isSafe(it)
+                }
                 val kb = synced ?: bundled
                 _knowledgeBaseFlow.value = kb
                 (kb to ForwardChainingEngine(kb)).also { cached = it }

@@ -160,6 +160,7 @@ data class ScreeningClinicalMetadataDto(
     val subjectAge: Int? = null,
     /** "L" | "P" | null */
     val subjectGender: String? = null,
+    val hasDrugRiskFactor: Boolean? = null,
     val triggers: List<String>? = null,
     val rawAnswers: Map<String, RawAnswerMetaDto>? = null,
     val cfFinal: Double? = null,
@@ -286,6 +287,7 @@ data class HomeResponseDto(
     val sesiTerakhir: SessionSummaryDto?,
     val edukasi: List<HomeEducationDto>?,
     val versiKb: Int?,
+    val versiKbUpdatedAt: String? = null,
 )
 
 /** Server Healio (Elysia): basis pengetahuan publik + API pasien yang memerlukan token. */
