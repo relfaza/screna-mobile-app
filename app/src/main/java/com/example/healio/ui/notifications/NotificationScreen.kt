@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -30,6 +32,7 @@ import com.example.healio.R
 import com.example.healio.ui.components.ScrenaBadgeTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaEmptyState
+import com.example.healio.ui.components.ScrenaLiquidGlassPage
 import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTintedCard
@@ -56,20 +59,24 @@ fun NotificationScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 170.dp)
-        Column(Modifier.fillMaxSize()) {
-            ScrenaTopBar(title = stringResource(R.string.notif_title), onBack = onBack)
+    val listState = rememberLazyListState()
+    val isScrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4
 
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = ScrenaTheme.spacing.screenHorizontal,
-                    end = ScrenaTheme.spacing.screenHorizontal,
-                    top = ScrenaTheme.spacing.sm,
-                    bottom = ScrenaTheme.spacing.xl,
-                ),
+    ScrenaLiquidGlassPage(
+        title = stringResource(R.string.notif_title),
+        onBack = onBack,
+        isScrolled = isScrolled,
+    ) { topClearance ->
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(
+                start = ScrenaTheme.spacing.screenHorizontal,
+                end = ScrenaTheme.spacing.screenHorizontal,
+                top = topClearance + 14.dp,
+                bottom = 36.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         ) {
             if (state.items.isEmpty()) {
                 item(key = "empty") {
@@ -143,7 +150,6 @@ fun NotificationScreen(
                     }
                 }
             }
-        }
         }
     }
 }

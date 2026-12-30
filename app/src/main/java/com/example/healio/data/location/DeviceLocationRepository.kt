@@ -110,7 +110,20 @@ class AndroidLocationGateway(private val context: Context) : LocationGateway {
             )
         }
 
-        // 2) Fallback O(1)/O(N) katalog kota besar Indonesia (tetap jalan offline & di emulator tanpa Play Services).
+        // 2) Fallback katalog lengkap kota seluruh Indonesia (38 provinsi, 100% offline).
+        val catalogHit = IndonesiaCityCatalog.findByQuery(clean)
+        if (catalogHit != null) {
+            return@withContext Result.success(
+                ResolvedLocation(
+                    latitude = catalogHit.lat,
+                    longitude = catalogHit.lng,
+                    displayAddress = "${catalogHit.name}, ${catalogHit.province}",
+                    areaName = catalogHit.name,
+                    source = LocationSource.MANUAL,
+                )
+            )
+        }
+
         val key = clean.lowercase(localeId)
         val preset = INDONESIAN_CITY_PRESETS.entries.firstOrNull { (name, _) ->
             key == name || key.contains(name) || name.contains(key)

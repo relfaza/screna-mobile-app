@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -78,7 +78,10 @@ import com.example.healio.ui.components.ScrenaSkyBackdrop
 import com.example.healio.ui.components.ScrenaTintedCard
 import com.example.healio.ui.components.ScrenaTopBar
 import com.example.healio.ui.components.triageLabel
-import com.example.healio.ui.result.ResultContent
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.healio.ui.result.ResultHeroScaffold
 import com.example.healio.ui.result.ScreeningPdfExporter
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.triageSurfaceColors
@@ -100,7 +103,7 @@ fun formatIso(iso: String?): String = parseIso(iso)?.let { formatTime(it.toEpoch
 fun triageChipColors(code: String): Pair<Color, Color> = triageSurfaceColors(code)
 
 /**
- * S7 — Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings).
+ * S7 - Linimasa Riwayat Skrining (offline-first dari Room + sync GET /api/screenings).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,23 +116,21 @@ fun HistoryScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val now = remember { Instant.now() }
 
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dockClearance = LocalBottomDockClearance.current
 
     Box(modifier = Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 220.dp)
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = { vm.onEvent(HistoryListEvent.Refresh) },
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = ScrenaTheme.spacing.screenHorizontal,
                     end = ScrenaTheme.spacing.screenHorizontal,
-                    top = ScrenaTheme.spacing.lg,
+                    top = topInset + 22.dp,
                     bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
                 ),
                 verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
@@ -172,15 +173,21 @@ fun HistoryScreen(
             }
 
             item(key = "triage_filters") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
-                    items(TriageFilter.entries, key = { it.name }) { filter ->
-                        ScrenaFilterChip(
-                            label = filter.label,
-                            selected = state.triageFilter == filter,
-                            onClick = { vm.onEvent(HistoryListEvent.SelectTriage(filter)) },
-                        )
-                    }
-                }
+                val triageItems = TriageFilter.entries
+                val selectedIdx = triageItems.indexOf(state.triageFilter).coerceAtLeast(0)
+                ScrenaIosSegmentedControl(
+                    options = triageItems.map { filter ->
+                        val compact = when (filter) {
+                            TriageFilter.ALL -> "Semua"
+                            TriageFilter.T1 -> "IGD"
+                            TriageFilter.T2 -> "Dokter"
+                            TriageFilter.T3 -> "Mandiri"
+                        }
+                        ScrenaSegmentOption(label = compact)
+                    },
+                    selectedIndex = selectedIdx,
+                    onSelect = { idx -> vm.onEvent(HistoryListEvent.SelectTriage(triageItems[idx])) },
+                )
             }
 
             item(key = "period_filters") {
@@ -331,12 +338,6 @@ private fun HistoryItemCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (item.activeShares > 0) {
-                    ScrenaPillBadge(
-                        text = "${item.activeShares} berbagi",
-                        tone = ScrenaBadgeTone.CYAN,
-                    )
-                }
                 Icon(
                     imageVector = if (item.isPendingSync) Icons.Outlined.CloudUpload else Icons.Outlined.CloudDone,
                     contentDescription = stringResource(
@@ -351,16 +352,16 @@ private fun HistoryItemCard(
 }
 
 /**
- * S7 — Detail Sesi Riwayat:
- * Jawaban, Skor/Dugaan, Jejak Aturan, Catatan Dokter, Status Berbagi + Cabut Akses seketika,
- * Unduh PDF lokal (offline), Bagikan ke Dokter (S8 Wizard), dan Hapus Sesi.
+ * S7 - Detail Sesi Riwayat:
+ * Jawaban, dugaan kondisi, panduan perawatan, unduh laporan PDF resmi untuk ditunjukkan ke dokter,
+ * serta hapus sesi.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryDetailScreen(
     vm: HistoryDetailViewModel,
     onBack: () -> Unit,
-    onOpenShareWizard: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenShareWizard: () -> Unit,
     onDeleted: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -417,160 +418,125 @@ fun HistoryDetailScreen(
     val nextCheckSuffix = detail.summary.nextCheckAt?.let {
         stringResource(R.string.history_detail_meta_next, formatIso(it))
     }.orEmpty()
+    val metaLine = stringResource(
+        R.string.history_detail_meta,
+        formatIso(detail.summary.createdAt),
+        detail.durationSeconds,
+    ) + nextCheckSuffix
+    val badgeIcon = when (detail.result.triageCode.uppercase()) {
+        "T1" -> Icons.Rounded.WarningAmber
+        "T2" -> Icons.Rounded.LocalHospital
+        else -> Icons.Rounded.CheckCircle
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        ScrenaTopBar(title = detail.summary.keluhanUtama, onBack = onBack)
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = ScrenaTheme.spacing.screenHorizontal,
-                    end = ScrenaTheme.spacing.screenHorizontal,
-                    top = ScrenaTheme.spacing.sm,
-                    bottom = 115.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-        ) {
-            Text(
-                text = stringResource(
-                    R.string.history_detail_meta,
-                    formatIso(detail.summary.createdAt),
-                    detail.durationSeconds,
-                    detail.summary.kbVersion,
-                ) + nextCheckSuffix,
-                style = ScrenaTheme.textScale.caption1,
-                color = ScrenaTheme.colors.textTertiary,
+    ResultHeroScaffold(
+        triageCode = detail.result.triageCode,
+        badgeIcon = badgeIcon,
+        headline = detail.summary.keluhanUtama,
+        timeframe = detail.result.triage.timeframe,
+        recommendation = detail.result.triage.recommendation,
+        primaryCtaText = stringResource(if (exportingPdf) R.string.s6_pdf_making else R.string.action_download_pdf),
+        primaryCtaIcon = Icons.Outlined.PictureAsPdf,
+        primaryCtaLoading = exportingPdf,
+        onPrimaryCta = {
+            exportingPdf = true
+            scope.launch {
+                val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
+                vm.onEvent(HistoryDetailEvent.SetActionMessage(if (ok) pdfOkMsg else pdfFailMsg))
+                exportingPdf = false
+            }
+        },
+        topBarTitle = "Detail Riwayat",
+        metaCaption = metaLine,
+        onBack = onBack,
+        bottomPadding = 44.dp,
+    ) {
+        state.offlineBanner?.let { banner ->
+            ScrenaBanner(
+                message = banner,
+                tone = ScrenaBannerTone.WARNING,
+                icon = Icons.Outlined.CloudOff,
+                actionLabel = if (!state.isLocalPending) stringResource(R.string.action_retry) else null,
+                onAction = if (!state.isLocalPending) { { vm.onEvent(HistoryDetailEvent.Reload) } } else null,
             )
+        }
 
-            state.offlineBanner?.let { banner ->
-                ScrenaBanner(
-                    message = banner,
-                    tone = ScrenaBannerTone.WARNING,
-                    icon = Icons.Outlined.CloudOff,
-                    actionLabel = if (!state.isLocalPending) stringResource(R.string.action_retry) else null,
-                    onAction = if (!state.isLocalPending) { { vm.onEvent(HistoryDetailEvent.Reload) } } else null,
-                )
-            }
+        state.actionMessage?.let { msg ->
+            ScrenaBanner(message = msg, tone = ScrenaBannerTone.INFO)
+        }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ScrenaPrimaryButton(
-                    text = stringResource(R.string.history_detail_share_btn),
-                    leadingIcon = Icons.Outlined.Share,
-                    enabled = !state.isLocalPending,
-                    onClick = {
-                        if (state.isOfflineCache) {
-                            vm.onEvent(HistoryDetailEvent.SetActionMessage(shareOfflineMsg))
+        val doctorNotes = remember(detail.shares) {
+            detail.shares.filter { !it.doctorNote.isNullOrBlank() }
+        }
+        if (doctorNotes.isNotEmpty()) {
+            ScrenaTintedCard(contentPadding = ScrenaTheme.spacing.md) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_detail_doctor_note_title),
+                        style = ScrenaTheme.textScale.headline,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    ScrenaPillBadge(
+                        text = stringResource(R.string.history_detail_doctor_note_badge),
+                        tone = ScrenaBadgeTone.CYAN,
+                    )
+                }
+                doctorNotes.forEach { share ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val author = share.doctorName ?: stringResource(R.string.history_revoke_default_doctor)
+                        val meta = if (!share.doctorNoteAt.isNullOrBlank()) {
+                            "$author - ${formatIso(share.doctorNoteAt)}"
                         } else {
-                            onOpenShareWizard()
+                            author
                         }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                ScrenaSecondaryButton(
-                    text = stringResource(if (exportingPdf) R.string.s6_pdf_making else R.string.action_download_pdf),
-                    loading = exportingPdf,
-                    leadingIcon = Icons.Outlined.PictureAsPdf,
-                    onClick = {
-                        exportingPdf = true
-                        scope.launch {
-                            val ok = ScreeningPdfExporter.exportSessionDetail(context, detail, state.kb)
-                            vm.onEvent(HistoryDetailEvent.SetActionMessage(if (ok) pdfOkMsg else pdfFailMsg))
-                            exportingPdf = false
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            state.actionMessage?.let { msg ->
-                ScrenaBanner(message = msg, tone = ScrenaBannerTone.INFO)
-            }
-
-            val doctorNotes = remember(detail.shares) {
-                detail.shares.filter { !it.doctorNote.isNullOrBlank() }
-            }
-            if (doctorNotes.isNotEmpty()) {
-                ScrenaTintedCard(contentPadding = ScrenaTheme.spacing.md) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
                         Text(
-                            text = stringResource(R.string.history_detail_doctor_note_title),
-                            style = ScrenaTheme.textScale.headline,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.semantics { heading() },
+                            text = meta,
+                            style = ScrenaTheme.textScale.caption1,
+                            color = ScrenaTheme.colors.textTertiary,
                         )
-                        ScrenaPillBadge(
-                            text = stringResource(R.string.history_detail_doctor_note_badge),
-                            tone = ScrenaBadgeTone.CYAN,
+                        Text(
+                            text = share.doctorNote.orEmpty(),
+                            style = ScrenaTheme.textScale.callout,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                    }
-                    doctorNotes.forEach { share ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            val author = share.doctorName ?: stringResource(R.string.history_revoke_default_doctor)
-                            val meta = if (!share.doctorNoteAt.isNullOrBlank()) {
-                                "$author · ${formatIso(share.doctorNoteAt)}"
-                            } else {
-                                author
-                            }
-                            Text(
-                                text = meta,
-                                style = ScrenaTheme.textScale.caption1,
-                                color = ScrenaTheme.colors.textTertiary,
-                            )
-                            Text(
-                                text = share.doctorNote.orEmpty(),
-                                style = ScrenaTheme.textScale.callout,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
                     }
                 }
             }
+        }
 
-            val historyAnatomy = remember(detail, answers) {
-                resolveAnatomySummary(
-                    complaintLabel = detail.summary.keluhanUtama,
-                    diseaseCode = detail.summary.dugaanUtama,
-                    positiveAnswerCodes = answers.filterValues { it }.keys,
-                )
-            }
-            if (historyAnatomy != null) {
-                InteractiveBody3DView(
-                    mode = Body3DViewMode.READONLY_SUMMARY,
-                    selectedCategories = historyAnatomy.categories,
-                    selectedPainLocation = historyAnatomy.painLocation,
-                    summaryTitle = stringResource(R.string.anatomy_summary_history_title),
-                    summaryBadge = historyAnatomy.focusBadge,
-                    summarySubtitle = historyAnatomy.description,
-                )
-            }
+        val historyAnatomy = remember(detail, answers) {
+            resolveAnatomySummary(
+                complaintLabel = detail.summary.keluhanUtama,
+                diseaseCode = detail.summary.dugaanUtama,
+                positiveAnswerCodes = answers.filterValues { it }.keys,
+            )
+        }
+        if (historyAnatomy != null) {
+            InteractiveBody3DView(
+                mode = Body3DViewMode.READONLY_SUMMARY,
+                selectedCategories = historyAnatomy.categories,
+                selectedPainLocation = historyAnatomy.painLocation,
+                summaryTitle = stringResource(R.string.anatomy_summary_history_title),
+                summaryBadge = historyAnatomy.focusBadge,
+                summarySubtitle = historyAnatomy.description,
+            )
+        }
 
-            ResultContent(detail.result, state.kb, answers)
+        com.example.healio.ui.result.ResultContent(detail.result, state.kb, answers)
 
-            if (!state.isLocalPending) {
-                SharesManagementSection(
-                    shares = detail.shares,
-                    isBusy = state.isBusyAction || state.isOfflineCache,
-                    onOpenShareWizard = onOpenShareWizard,
-                    onRequestRevoke = { shareId -> vm.onEvent(HistoryDetailEvent.RequestRevoke(shareId)) },
-                )
-
-                ScrenaDestructiveButton(
-                    text = stringResource(if (state.isBusyAction) R.string.history_detail_processing else R.string.history_detail_delete_btn),
-                    solid = false,
-                    leadingIcon = Icons.Outlined.DeleteOutline,
-                    enabled = !state.isBusyAction && !state.isOfflineCache,
-                    onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
-                )
-            }
+        if (!state.isLocalPending) {
+            ScrenaDestructiveButton(
+                text = stringResource(if (state.isBusyAction) R.string.history_detail_processing else R.string.history_detail_delete_btn),
+                solid = false,
+                leadingIcon = Icons.Outlined.DeleteOutline,
+                enabled = !state.isBusyAction && !state.isOfflineCache,
+                onClick = { vm.onEvent(HistoryDetailEvent.RequestDelete) },
+            )
         }
     }
 

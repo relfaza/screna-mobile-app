@@ -8,10 +8,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +22,27 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.example.healio.data.location.IndonesiaCityCatalog
+import com.example.healio.data.location.IndonesianCity
+import com.example.healio.ui.components.ScrenaBottomSheet
+import com.example.healio.ui.components.ScrenaIosSegmentedControl
+import com.example.healio.ui.components.ScrenaSegmentOption
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -157,17 +172,16 @@ fun FacilityScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         ScrenaSkyBackdrop(height = 240.dp)
+        val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(
             contentPadding = PaddingValues(
                 start = ScrenaTheme.spacing.screenHorizontal,
                 end = ScrenaTheme.spacing.screenHorizontal,
-                top = ScrenaTheme.spacing.lg,
+                top = topInset + 22.dp,
                 bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
         ) {
         // Header + Jaminan privasi lokasi on-device (UU PDP)
         item(key = "header") {
@@ -322,7 +336,7 @@ fun FacilityScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun LocationSetupCard(
     manualQuery: String,
@@ -334,6 +348,7 @@ private fun LocationSetupCard(
     onSelectQuickCity: (String) -> Unit,
     onCancelChange: () -> Unit,
 ) {
+    var showAllCitiesSheet by rememberSaveable { mutableStateOf(false) }
     ScrenaCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -415,7 +430,7 @@ private fun LocationSetupCard(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
             Text(
                 text = stringResource(R.string.facilities_quick_cities_label),
                 style = ScrenaTheme.textScale.caption1,
@@ -431,6 +446,168 @@ private fun LocationSetupCard(
                         selected = manualQuery.equals(city, ignoreCase = true),
                         onClick = { onSelectQuickCity(city) },
                     )
+                }
+            }
+            ScrenaSecondaryButton(
+                text = "Pilih dari Semua Kota Indonesia",
+                pill = true,
+                leadingIcon = Icons.Outlined.Public,
+                onClick = { showAllCitiesSheet = true },
+            )
+        }
+    }
+
+    if (showAllCitiesSheet) {
+        IndonesiaCityPickerSheet(
+            selectedCityName = manualQuery,
+            onSelectCity = { city ->
+                showAllCitiesSheet = false
+                onSelectQuickCity(city.name)
+            },
+            onDismiss = { showAllCitiesSheet = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IndonesiaCityPickerSheet(
+    selectedCityName: String,
+    onSelectCity: (IndonesianCity) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortModeIdx by rememberSaveable { mutableStateOf(0) } // 0=A-Z, 1=Provinsi, 2=Pulau
+    var selectedRegion by rememberSaveable { mutableStateOf("Semua") }
+
+    val filteredCities = remember(searchQuery, sortModeIdx, selectedRegion) {
+        val q = searchQuery.trim().lowercase()
+        val base = IndonesiaCityCatalog.ALL_CITIES.filter { city ->
+            val matchRegion = selectedRegion == "Semua" || city.island == selectedRegion
+            val matchQuery = q.isEmpty() ||
+                city.name.lowercase().contains(q) ||
+                city.province.lowercase().contains(q) ||
+                city.island.lowercase().contains(q)
+            matchRegion && matchQuery
+        }
+        when (sortModeIdx) {
+            1 -> base.sortedWith(compareBy({ it.province }, { it.name }))
+            2 -> base.sortedWith(compareBy({ it.island }, { it.province }, { it.name }))
+            else -> base.sortedBy { it.name }
+        }
+    }
+
+    ScrenaBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Pilih Kota di Indonesia",
+                    style = ScrenaTheme.textScale.title3,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "${IndonesiaCityCatalog.ALL_CITIES.size} kota dari 38 provinsi tersedia offline",
+                    style = ScrenaTheme.textScale.caption1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ScrenaTertiaryButton(text = stringResource(R.string.cd_close), onClick = onDismiss)
+        }
+
+        ScrenaTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = "Cari kota atau provinsi",
+            placeholder = "Misal: Makassar, Bali, Medan...",
+            leadingIcon = Icons.Outlined.Search,
+        )
+
+        ScrenaIosSegmentedControl(
+            options = listOf(
+                ScrenaSegmentOption(label = "A - Z"),
+                ScrenaSegmentOption(label = "Provinsi"),
+                ScrenaSegmentOption(label = "Pulau"),
+            ),
+            selectedIndex = sortModeIdx,
+            onSelect = { sortModeIdx = it },
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(IndonesiaCityCatalog.REGIONS, key = { it }) { region ->
+                ScrenaFilterChip(
+                    label = region,
+                    selected = selectedRegion == region,
+                    onClick = { selectedRegion = region },
+                )
+            }
+        }
+
+        if (filteredCities.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Kota tidak ditemukan untuk \"$searchQuery\".",
+                    style = ScrenaTheme.textScale.footnote,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp),
+            ) {
+                itemsIndexed(filteredCities, key = { _, it -> "${it.name}-${it.province}" }) { idx, city ->
+                    val isSelected = selectedCityName.equals(city.name, ignoreCase = true)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { onSelectCity(city) }
+                                .padding(horizontal = 4.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = city.name,
+                                    style = ScrenaTheme.textScale.subheadline,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "${city.province} - ${city.island}",
+                                    style = ScrenaTheme.textScale.caption1,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (idx < filteredCities.lastIndex) {
+                            HorizontalDivider(thickness = 0.6.dp, color = ScrenaTheme.colors.hairline)
+                        }
+                    }
                 }
             }
         }
@@ -694,20 +871,22 @@ private fun ResolvedLocationDetailCard(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs),
         ) {
             ScrenaInfoSubTile(
                 icon = Icons.Outlined.LocationOn,
                 label = stringResource(R.string.facilities_subtile_area),
                 value = location.areaName,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ScrenaInfoSubTile(
                 icon = Icons.Outlined.Public,
                 label = stringResource(R.string.facilities_subtile_coords),
                 value = OsmTileMath.formatCoordinates(location.latitude, location.longitude),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }

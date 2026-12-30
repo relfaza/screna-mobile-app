@@ -1,6 +1,7 @@
 package com.example.healio.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -10,8 +11,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -100,7 +105,8 @@ fun ScrenaPillBadge(
 }
 
 /**
- * Chip filter pill minimalis (target sentuh 48dp secara visual tetap kompak 38dp).
+ * Chip filter pill minimalis tanpa kotak abu-abu ripple saat diklik,
+ * dengan spring press scale halus dan transisi warna lembut ala Apple.
  */
 @Composable
 fun ScrenaFilterChip(
@@ -110,20 +116,51 @@ fun ScrenaFilterChip(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.95f else 1f,
+        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
+        label = "chip_press_scale",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "chip_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "chip_fg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else ScrenaTheme.colors.hairline,
+        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+        label = "chip_border",
+    )
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = ScrenaTheme.spacing.minTouchTarget)
+            .defaultMinSize(minHeight = 44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .semantics { this.selected = selected }
-            .clickable(role = Role.Tab, onClick = onClick),
+            .clickable(
+                role = Role.Tab,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = RoundedCornerShape(ScrenaTheme.radius.pill),
             color = bg,
-            shadowElevation = if (!selected && !ScrenaTheme.colors.isDark) ScrenaTheme.elevation.subtle else 0.dp,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = if (!selected && !ScrenaTheme.colors.isDark) 0.5.dp else 0.dp,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +188,7 @@ fun ScrenaFilterChip(
 }
 
 /**
- * Baris toggle Switch bergaya iOS/Apple dengan warna aktif Cyan & target sentuh lega.
+ * Baris toggle Switch bergaya iOS/Apple dengan warna aktif biru langit & tanpa kotak abu ripple.
  */
 @Composable
 fun ScrenaSwitchRow(
@@ -162,11 +199,24 @@ fun ScrenaSwitchRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (pressed && enabled) ScrenaTheme.colors.surfaceSubTile else Color.Transparent,
+        animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+        label = "switch_row_bg",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(rowBg)
             .defaultMinSize(minHeight = 56.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+            ) { onCheckedChange(!checked) }
             .padding(horizontal = ScrenaTheme.spacing.md, vertical = ScrenaTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
@@ -212,14 +262,29 @@ fun ScrenaCheckRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    val bg = if (checked) ScrenaTheme.colors.surfaceTinted else Color.Transparent
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            checked -> ScrenaTheme.colors.surfaceTinted
+            pressed && enabled -> ScrenaTheme.colors.surfaceSubTile
+            else -> Color.Transparent
+        },
+        animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+        label = "check_row_bg",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(ScrenaTheme.radius.sm))
             .background(bg)
             .defaultMinSize(minHeight = ScrenaTheme.spacing.minTouchTarget)
-            .clickable(enabled = enabled, role = Role.Checkbox) { onCheckedChange(!checked) }
+            .clickable(
+                enabled = enabled,
+                role = Role.Checkbox,
+                interactionSource = interactionSource,
+                indication = null,
+            ) { onCheckedChange(!checked) }
             .padding(horizontal = ScrenaTheme.spacing.sm, vertical = ScrenaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
@@ -358,24 +423,19 @@ fun ScrenaShimmerBox(
     }
 
     val transition = rememberInfiniteTransition(label = "shimmer_transition")
-    val translate by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 900f,
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 0.48f,
+        targetValue = 0.92f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
         ),
-        label = "shimmer_x",
-    )
-    val brush = Brush.linearGradient(
-        colors = listOf(base, highlight, base),
-        start = Offset(translate - 300f, 0f),
-        end = Offset(translate, 240f),
+        label = "shimmer_pulse",
     )
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(radius))
-            .background(brush),
+            .background(base.copy(alpha = pulseAlpha)),
     )
 }
 

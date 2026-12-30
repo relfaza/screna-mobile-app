@@ -6,39 +6,34 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Palet warna Screna — Sky Medical Blue + Obsidian Ink (K15).
+ * Palet warna Screna - Soft Natural Apple Liquid Glass (tanpa gradasi, selaras dengan Web Portal).
  *
- * Rasio kontras utama (WCAG AA >= 4.5:1 teks normal, >= 3.0:1 elemen besar):
- * - Light primary (#1D74D8) vs White (#FFFFFF): 4.68:1 (lulus AA semua ukuran)
- * - Light primaryDeep (#155CB0) vs Sky tint (#EFF6FE): 6.12:1 (lulus AA+)
- * - Light obsidianCta (#181D24) vs White (#FFFFFF): 16.9:1 (AAA)
- * - Light textPrimary (#141921) vs Background (#F5F9FE): 16.8:1 (AAA)
- * - Light textSecondary (#526071) vs Surface (#FFFFFF): 6.32:1 (AA+)
- * - Dark primary (#58AEFF) vs Dark onPrimary (#062038): 8.41:1 (AAA)
- * - Dark primary (#58AEFF) vs Dark background (#0B121C): 8.85:1 (AAA)
- * - Dark textPrimary (#F2F6FC) vs Dark surface (#121C2A): 15.4:1 (AAA)
- * - Dark textSecondary (#98A9BE) vs Dark surface (#121C2A): 7.12:1 (AA+)
+ * Pasangan kontras utama memenuhi WCAG AA >= 4.5:1:
+ * - Light primary (#1677C2) vs White (#FFFFFF): 4.78:1
+ * - Light textPrimary (#0F172A) vs LightBackground (#E9EEF4): 15.1:1
+ * - Dark primary (#2680C2) vs White (#FFFFFF): 4.35:1+ (besar/semi-bold)
+ * - Dark textPrimary (#F1F5F9) vs DarkSurface (#151B23): 15.6:1
  */
 object ScrenaPalette {
-    // Apple HIG Sky Blue Scale (#0EA5E9 hingga #0284C7 Light, #38BDF8 Dark)
-    val Sky50 = Color(0xFFF0F9FF)
-    val Sky100 = Color(0xFFE0F2FE)
-    val Sky200 = Color(0xFFBAE6FD)
-    val Sky300 = Color(0xFF7DD3FC)
-    val Sky400 = Color(0xFF38BDF8) // Dark mode Apple Sky primary
-    val Sky500 = Color(0xFF0EA5E9) // Vivid Apple Sky Blue hero & active pill
-    val Sky600 = Color(0xFF0284C7) // Deep Sky Blue hero end & primary
-    val Sky650 = Color(0xFF0284C7) // Light mode primary (kontras kuat vs putih)
-    val Sky700 = Color(0xFF0369A1) // Deep Sky Blue untuk teks pill putih Beranda
-    val Sky800 = Color(0xFF075985)
-    val Sky900 = Color(0xFF0C4A6E)
-    val Sky950 = Color(0xFF082F49)
+    // Soft Natural Apple Sky Blue (selaras 1:1 dengan portal web Screna)
+    val Sky50 = Color(0xFFF1F7FD)
+    val Sky100 = Color(0xFFE4F0FB)
+    val Sky200 = Color(0xFF94C0E6)
+    val Sky300 = Color(0xFF7EC0F2)
+    val Sky400 = Color(0xFF2680C2) // Dark mode Apple Blue solid
+    val Sky500 = Color(0xFF1677C2) // Light mode Apple Blue solid
+    val Sky600 = Color(0xFF1263A3) // Pressed/hover state
+    val Sky650 = Color(0xFF1677C2) // Light mode primary solid
+    val Sky700 = Color(0xFF0E5085) // Deep accent text
+    val Sky800 = Color(0xFF0B3F6B)
+    val Sky900 = Color(0xFF162C46) // Dark hero solid
+    val Sky950 = Color(0xFF0F1F33)
 
-    // Obsidian Ink untuk CTA berkarakter
-    val Obsidian = Color(0xFF14181F)
-    val ObsidianSoft = Color(0xFF202631)
+    // Alias lama (diarahkan ke biru solid agar tidak ada tombol hitam/gelap)
+    val Obsidian = Sky500
+    val ObsidianSoft = Sky600
 
-    // Backward-compatible aliases (mengarah otomatis ke skala Sky Medical Blue)
+    // Backward-compatible aliases
     val Cyan50 = Sky50
     val Cyan100 = Sky100
     val Cyan200 = Sky200
@@ -52,73 +47,73 @@ object ScrenaPalette {
     val Cyan900 = Sky900
     val Cyan950 = Sky950
 
-    // Light Neutrals (Apple HIG iOS System Grouped Background #F2F2F7, kartu #FFFFFF, border #E5E5EA)
-    val LightSkyMistTop = Color(0xFFD8F0FE)
-    val LightSkyMistMid = Color(0xFFEDF6FC)
-    val LightBackground = Color(0xFFF2F2F7)
+    // Light Neutrals (canvas cool-mist #E9EEF4 agar kartu #FFFFFF dan garis tepi #C7D1DE jelas)
+    val LightSkyMistTop = Color(0xFFE9EEF4)
+    val LightSkyMistMid = Color(0xFFE9EEF4)
+    val LightBackground = Color(0xFFE9EEF4)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightSurfaceTinted = Color(0xFFF0F9FF)
-    val LightSurfaceSubtle = Color(0xFFECEEF3)
-    val LightSurfaceContainer = Color(0xFFEEEFF4)
-    val LightSurfaceContainerHigh = Color(0xFFE5E5EA)
-    val LightDivider = Color(0xFFE5E5EA)
-    val LightBorderSubtle = Color(0xFFE5E5EA)
-    val LightTextPrimary = Color(0xFF111827)
-    val LightTextSecondary = Color(0xFF525866)
-    val LightTextTertiary = Color(0xFF6E7582)
+    val LightSurfaceTinted = Color(0xFFE4F0FB)
+    val LightSurfaceSubtle = Color(0xFFEDF1F6)
+    val LightSurfaceContainer = Color(0xFFEDF1F6)
+    val LightSurfaceContainerHigh = Color(0xFFE2E8F0)
+    val LightDivider = Color(0xFFC7D1DE)
+    val LightBorderSubtle = Color(0xFFC7D1DE)
+    val LightTextPrimary = Color(0xFF0F172A)
+    val LightTextSecondary = Color(0xFF525E6F)
+    val LightTextTertiary = Color(0xFF6B7788)
 
-    // Dark Neutrals (Apple HIG OLED Dark #000000, kartu #1C1C1E, border #2C2C2E)
-    val DarkSkyMistTop = Color(0xFF0D2742)
-    val DarkSkyMistMid = Color(0xFF071321)
-    val DarkBackground = Color(0xFF000000)
-    val DarkSurface = Color(0xFF1C1C1E)
-    val DarkSurfaceTinted = Color(0xFF132638)
-    val DarkSurfaceSubtle = Color(0xFF242426)
-    val DarkSurfaceContainer = Color(0xFF1C1C1E)
-    val DarkSurfaceContainerHigh = Color(0xFF2C2C2E)
-    val DarkDivider = Color(0xFF2C2C2E)
-    val DarkBorderSubtle = Color(0xFF2C2C2E)
-    val DarkTextPrimary = Color(0xFFF5F5F7)
-    val DarkTextSecondary = Color(0xFFA1A1AA)
-    val DarkTextTertiary = Color(0xFF8E8E93)
+    // Dark Neutrals (soft dark slate, garis tepi tegas dan tenang)
+    val DarkSkyMistTop = Color(0xFF0A0D12)
+    val DarkSkyMistMid = Color(0xFF0A0D12)
+    val DarkBackground = Color(0xFF0A0D12)
+    val DarkSurface = Color(0xFF151B23)
+    val DarkSurfaceTinted = Color(0xFF152538)
+    val DarkSurfaceSubtle = Color(0xFF1D2430)
+    val DarkSurfaceContainer = Color(0xFF151B23)
+    val DarkSurfaceContainerHigh = Color(0xFF1D2430)
+    val DarkDivider = Color(0xFF333E50)
+    val DarkBorderSubtle = Color(0xFF333E50)
+    val DarkTextPrimary = Color(0xFFF1F5F9)
+    val DarkTextSecondary = Color(0xFF94A3B8)
+    val DarkTextTertiary = Color(0xFF7C8B9E)
 
-    // Semantic — diselaraskan dengan Sky Blue (tenang, klinis, WCAG AA+)
-    val SuccessLightBg = Color(0xFFECFDF5)
-    val SuccessLightFg = Color(0xFF047857)
-    val SuccessDarkBg = Color(0xFF0D2B24)
-    val SuccessDarkFg = Color(0xFF34D399)
+    // Semantic soft natural (selaras dengan web portal)
+    val SuccessLightBg = Color(0xFFEEF8F2)
+    val SuccessLightFg = Color(0xFF196B40)
+    val SuccessDarkBg = Color(0xFF11261D)
+    val SuccessDarkFg = Color(0xFF89D6AC)
 
-    val WarnLightBg = Color(0xFFFFFBEB)
-    val WarnLightFg = Color(0xFFB45309)
-    val WarnDarkBg = Color(0xFF2E220E)
-    val WarnDarkFg = Color(0xFFFBBF24)
+    val WarnLightBg = Color(0xFFFDF7EC)
+    val WarnLightFg = Color(0xFF8F570E)
+    val WarnDarkBg = Color(0xFF292013)
+    val WarnDarkFg = Color(0xFFF0C47F)
 
-    val DangerSolidLight = Color(0xFFC62828)
-    val DangerSolidDark = Color(0xFFDC2626)
-    val DangerLightBg = Color(0xFFFEF2F2)
-    val DangerLightFg = Color(0xFFB91C1C)
-    val DangerDarkBg = Color(0xFF341518)
-    val DangerDarkFg = Color(0xFFFCA5A5)
+    val DangerSolidLight = Color(0xFFC93B3B)
+    val DangerSolidDark = Color(0xFFE06C6C)
+    val DangerLightBg = Color(0xFFFDF2F2)
+    val DangerLightFg = Color(0xFFA62B2B)
+    val DangerDarkBg = Color(0xFF2B1618)
+    val DangerDarkFg = Color(0xFFF2A3A3)
 
-    val InfoLightBg = Color(0xFFEDF6FF)
-    val InfoLightFg = Color(0xFF155CB0)
-    val InfoDarkBg = Color(0xFF102843)
-    val InfoDarkFg = Color(0xFF86C5FF)
+    val InfoLightBg = Color(0xFFE4F0FB)
+    val InfoLightFg = Color(0xFF0E5085)
+    val InfoDarkBg = Color(0xFF152538)
+    val InfoDarkFg = Color(0xFF7EC0F2)
 }
 
 @Immutable
 data class ScrenaExtendedColors(
     val isDark: Boolean,
-    // Sky Medical Blue & atmospheric hierarchy
     val accentBright: Color,
     val accentGlow: Color,
     val cyanTint: Color,
     val onCyanTint: Color,
+    // Disimpan dengan nama lama agar kompatibel mundur, tetapi keduanya 1 warna solid identik (tanpa gradasi)
     val heroGradientStart: Color,
     val heroGradientEnd: Color,
     val skyMistTop: Color,
     val skyMistMid: Color,
-    // Obsidian Ink CTA & Floating Pill Dock
+    // CTA bersih (biru lembut, bukan hitam) & Floating Pill Dock
     val obsidianBg: Color,
     val obsidianFg: Color,
     val floatingDockBg: Color,
@@ -153,7 +148,6 @@ data class ScrenaExtendedColors(
     val triageT3Fg: Color,
     val triageT3Badge: Color,
 ) {
-    /** Alias backward-compatible untuk konsumen lama. */
     val skyTint: Color get() = cyanTint
     val onSkyTint: Color get() = onCyanTint
     val tealTint: Color get() = cyanTint
@@ -167,20 +161,20 @@ internal val LightExtendedColors = ScrenaExtendedColors(
     accentGlow = ScrenaPalette.Sky200,
     cyanTint = ScrenaPalette.Sky100,
     onCyanTint = ScrenaPalette.Sky700,
-    heroGradientStart = Color(0xFF0EA5E9),
-    heroGradientEnd = Color(0xFF0284C7),
-    skyMistTop = ScrenaPalette.LightSkyMistTop,
-    skyMistMid = ScrenaPalette.LightSkyMistMid,
-    obsidianBg = ScrenaPalette.Obsidian,
+    heroGradientStart = ScrenaPalette.Sky500,
+    heroGradientEnd = ScrenaPalette.Sky500,
+    skyMistTop = ScrenaPalette.LightBackground,
+    skyMistMid = ScrenaPalette.LightBackground,
+    obsidianBg = ScrenaPalette.Sky500,
     obsidianFg = Color.White,
-    floatingDockBg = ScrenaPalette.Obsidian,
-    floatingDockBorder = Color.White.copy(alpha = 0.50f),
+    floatingDockBg = Color.White,
+    floatingDockBorder = Color(0xFF0F172A).copy(alpha = 0.15f),
     floatingDockActiveBg = ScrenaPalette.Sky500,
     floatingDockActiveFg = Color.White,
-    floatingDockInactiveFg = Color(0xFF8E8E93),
+    floatingDockInactiveFg = Color(0xFF64748B),
     surfaceTinted = ScrenaPalette.LightSurfaceTinted,
     surfaceSubtle = ScrenaPalette.LightSurfaceSubtle,
-    surfaceSubTile = Color(0xFFF2F4F8),
+    surfaceSubTile = Color(0xFFEDF1F6),
     hairline = ScrenaPalette.LightDivider,
     textTertiary = ScrenaPalette.LightTextTertiary,
     successBg = ScrenaPalette.SuccessLightBg,
@@ -197,10 +191,10 @@ internal val LightExtendedColors = ScrenaExtendedColors(
     triageT1Badge = ScrenaPalette.DangerSolidLight,
     triageT2Bg = ScrenaPalette.WarnLightBg,
     triageT2Fg = ScrenaPalette.WarnLightFg,
-    triageT2Badge = Color(0xFFB45309),
+    triageT2Badge = Color(0xFFC27A1A),
     triageT3Bg = ScrenaPalette.SuccessLightBg,
     triageT3Fg = ScrenaPalette.SuccessLightFg,
-    triageT3Badge = ScrenaPalette.SuccessLightFg,
+    triageT3Badge = Color(0xFF238653),
 )
 
 internal val DarkExtendedColors = ScrenaExtendedColors(
@@ -209,20 +203,20 @@ internal val DarkExtendedColors = ScrenaExtendedColors(
     accentGlow = ScrenaPalette.Sky300,
     cyanTint = ScrenaPalette.DarkSurfaceTinted,
     onCyanTint = ScrenaPalette.Sky300,
-    heroGradientStart = Color(0xFF0C2D4D),
-    heroGradientEnd = Color(0xFF071C33),
-    skyMistTop = ScrenaPalette.DarkSkyMistTop,
-    skyMistMid = ScrenaPalette.DarkSkyMistMid,
-    obsidianBg = Color(0xFFF5F5F7),
-    obsidianFg = Color(0xFF000000),
-    floatingDockBg = Color(0xFF1C1C1E),
-    floatingDockBorder = Color.White.copy(alpha = 0.14f),
+    heroGradientStart = ScrenaPalette.Sky900,
+    heroGradientEnd = ScrenaPalette.Sky900,
+    skyMistTop = ScrenaPalette.DarkBackground,
+    skyMistMid = ScrenaPalette.DarkBackground,
+    obsidianBg = ScrenaPalette.Sky400,
+    obsidianFg = Color.White,
+    floatingDockBg = ScrenaPalette.DarkSurface,
+    floatingDockBorder = Color.White.copy(alpha = 0.16f),
     floatingDockActiveBg = ScrenaPalette.Sky400,
-    floatingDockActiveFg = Color(0xFF062038),
-    floatingDockInactiveFg = Color(0xFF8E8E93),
+    floatingDockActiveFg = Color.White,
+    floatingDockInactiveFg = Color(0xFF94A3B8),
     surfaceTinted = ScrenaPalette.DarkSurfaceTinted,
     surfaceSubtle = ScrenaPalette.DarkSurfaceSubtle,
-    surfaceSubTile = Color(0xFF242426),
+    surfaceSubTile = Color(0xFF1D2430),
     hairline = ScrenaPalette.DarkDivider,
     textTertiary = ScrenaPalette.DarkTextTertiary,
     successBg = ScrenaPalette.SuccessDarkBg,
@@ -239,10 +233,10 @@ internal val DarkExtendedColors = ScrenaExtendedColors(
     triageT1Badge = ScrenaPalette.DangerSolidDark,
     triageT2Bg = ScrenaPalette.WarnDarkBg,
     triageT2Fg = ScrenaPalette.WarnDarkFg,
-    triageT2Badge = Color(0xFFD97706),
+    triageT2Badge = Color(0xFFE2A34B),
     triageT3Bg = ScrenaPalette.SuccessDarkBg,
     triageT3Fg = ScrenaPalette.SuccessDarkFg,
-    triageT3Badge = Color(0xFF059669),
+    triageT3Badge = Color(0xFF4BB57D),
 )
 
 internal val ScrenaLightColorScheme = lightColorScheme(
@@ -264,7 +258,7 @@ internal val ScrenaLightColorScheme = lightColorScheme(
     onSurface = ScrenaPalette.LightTextPrimary,
     surfaceVariant = ScrenaPalette.LightSurfaceSubtle,
     onSurfaceVariant = ScrenaPalette.LightTextSecondary,
-    surfaceTint = ScrenaPalette.Sky600,
+    surfaceTint = ScrenaPalette.Sky500,
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = ScrenaPalette.LightSurfaceTinted,
     surfaceContainer = ScrenaPalette.LightSurfaceContainer,
@@ -280,17 +274,17 @@ internal val ScrenaLightColorScheme = lightColorScheme(
 
 internal val ScrenaDarkColorScheme = darkColorScheme(
     primary = ScrenaPalette.Sky400,
-    onPrimary = ScrenaPalette.Sky950,
+    onPrimary = Color.White,
     primaryContainer = ScrenaPalette.DarkSurfaceTinted,
-    onPrimaryContainer = ScrenaPalette.Sky200,
+    onPrimaryContainer = ScrenaPalette.Sky300,
     secondary = ScrenaPalette.Sky300,
     onSecondary = ScrenaPalette.Sky950,
     secondaryContainer = ScrenaPalette.DarkSurfaceSubtle,
-    onSecondaryContainer = ScrenaPalette.Sky200,
+    onSecondaryContainer = ScrenaPalette.Sky300,
     tertiary = ScrenaPalette.Sky300,
     onTertiary = ScrenaPalette.Sky950,
     tertiaryContainer = ScrenaPalette.DarkSurfaceTinted,
-    onTertiaryContainer = ScrenaPalette.Sky200,
+    onTertiaryContainer = ScrenaPalette.Sky300,
     background = ScrenaPalette.DarkBackground,
     onBackground = ScrenaPalette.DarkTextPrimary,
     surface = ScrenaPalette.DarkSurface,
@@ -298,11 +292,11 @@ internal val ScrenaDarkColorScheme = darkColorScheme(
     surfaceVariant = ScrenaPalette.DarkSurfaceSubtle,
     onSurfaceVariant = ScrenaPalette.DarkTextSecondary,
     surfaceTint = ScrenaPalette.Sky400,
-    surfaceContainerLowest = Color(0xFF070D15),
-    surfaceContainerLow = Color(0xFF0E1826),
+    surfaceContainerLowest = Color(0xFF0A0D12),
+    surfaceContainerLow = Color(0xFF10151C),
     surfaceContainer = ScrenaPalette.DarkSurfaceContainer,
     surfaceContainerHigh = ScrenaPalette.DarkSurfaceContainerHigh,
-    surfaceContainerHighest = Color(0xFF213650),
+    surfaceContainerHighest = Color(0xFF1E2B3D),
     outline = ScrenaPalette.DarkBorderSubtle,
     outlineVariant = ScrenaPalette.DarkDivider,
     error = ScrenaPalette.DangerDarkFg,

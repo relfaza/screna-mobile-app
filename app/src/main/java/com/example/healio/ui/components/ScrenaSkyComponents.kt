@@ -1,7 +1,10 @@
 package com.example.healio.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,30 +64,17 @@ import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.rememberReducedMotion
 
 /**
- * Sapuan latar langit lembut (*atmospheric sky mist*) di bagian atas layar tab (K15).
- * Ringan tanpa blur berat, menjaga kontras konten tetap tinggi di Light & Dark Mode.
+ * Dibiarkan tanpa gradasi sesuai standar flat Apple Liquid Glass Screna.
  */
 @Composable
 fun ScrenaSkyBackdrop(
     modifier: Modifier = Modifier,
-    height: Dp = 220.dp,
+    height: Dp = 0.dp,
 ) {
-    val ext = ScrenaTheme.colors
-    val bg = MaterialTheme.colorScheme.background
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to ext.skyMistTop,
-                        0.52f to ext.skyMistMid,
-                        1.0f to bg,
-                    )
-                )
-            )
-    )
+    // Sengaja kosong agar seluruh layar memakai 1 warna latar solid yang tenang tanpa gradasi.
+    if (false) {
+        Spacer(modifier = modifier.height(height))
+    }
 }
 
 /**
@@ -124,8 +116,9 @@ fun ScrenaAvatarBadge(
 }
 
 /**
- * Tombol aksi utama berkontras tinggi **Obsidian Ink** (#181D24 di Light / #F2F6FC di Dark) — K15.
- * Memberikan bobot editorial dan mencegah kesan "semua serba biru" pada layar hero & onboarding.
+ * Tombol aksi utama bersih & minimalis bergaya Apple:
+ * - Default: biru solid lembut (`#1677C2` Light / `#2680C2` Dark) dengan teks putih.
+ * - `liquidGlass = true`: pill putih bening/frosted untuk di atas header atau kanvas biru.
  */
 @Composable
 fun ScrenaObsidianButton(
@@ -139,6 +132,7 @@ fun ScrenaObsidianButton(
     height: Dp = ScrenaTheme.spacing.buttonHeight,
     pill: Boolean = true,
     fullWidth: Boolean = true,
+    liquidGlass: Boolean = false,
 ) {
     val reducedMotion = rememberReducedMotion()
     val haptic = LocalHapticFeedback.current
@@ -147,11 +141,12 @@ fun ScrenaObsidianButton(
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) ScrenaTheme.motion.pressScale else 1f,
         animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
-        label = "obsidian_btn_scale",
+        label = "primary_pill_btn_scale",
     )
     val shape = RoundedCornerShape(if (pill) ScrenaTheme.radius.pill else ScrenaTheme.radius.button)
-    val bg = ScrenaTheme.colors.obsidianBg
-    val fg = ScrenaTheme.colors.obsidianFg
+    val bg = if (liquidGlass) Color.White.copy(alpha = 0.94f) else ScrenaTheme.colors.obsidianBg
+    val fg = if (liquidGlass) Color(0xFF0E5085) else ScrenaTheme.colors.obsidianFg
+    val border = if (liquidGlass) BorderStroke(1.dp, Color.White) else null
 
     Button(
         onClick = {
@@ -161,12 +156,21 @@ fun ScrenaObsidianButton(
         enabled = enabled && !loading,
         interactionSource = interactionSource,
         shape = shape,
+        border = border,
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,
             contentColor = fg,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            disabledContainerColor = if (liquidGlass) {
+                Color.White.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            disabledContentColor = if (liquidGlass) {
+                Color(0xFF0E5085).copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            },
         ),
         contentPadding = PaddingValues(horizontal = ScrenaTheme.spacing.lg, vertical = ScrenaTheme.spacing.sm),
         modifier = modifier
@@ -235,7 +239,7 @@ fun ScrenaBentoGridCard(
         shape = RoundedCornerShape(ScrenaTheme.radius.card),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = if (ext.isDark) 0.dp else ScrenaTheme.elevation.subtle,
-        border = if (ext.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null,
+        border = BorderStroke(1.dp, ext.hairline),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -331,7 +335,7 @@ private fun BentoCell(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
+                indication = null,
                 onClick = item.onClick,
             )
             .defaultMinSize(minHeight = 128.dp)
@@ -512,8 +516,8 @@ data class ScrenaSegmentOption(
 )
 
 /**
- * Kontrol segmen bergaya iOS (Segmented Control):
- * track kapsul netral lembut dengan thumb aktif melayang rapi dan animasi halus.
+ * Kontrol segmen bergaya iOS (Segmented Control) dengan thumb melayang yang meluncur mulus (spring glide)
+ * dan tanpa kotak abu-abu ripple saat ditekan.
  */
 @Composable
 fun ScrenaIosSegmentedControl(
@@ -522,77 +526,122 @@ fun ScrenaIosSegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (options.isEmpty()) return
     val isDark = ScrenaTheme.colors.isDark
     val reducedMotion = rememberReducedMotion()
     val haptic = LocalHapticFeedback.current
-    val trackBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFE5E5EA).copy(alpha = 0.78f)
-    val thumbBg = if (isDark) Color(0xFF2C2C2E) else Color.White
+    val trackBg = if (isDark) Color(0xFF141C28) else Color(0xFFE3EAF2)
+    val thumbBg = if (isDark) Color(0xFF283446) else Color.White
+    val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
 
     Surface(
         shape = RoundedCornerShape(ScrenaTheme.radius.pill),
         color = trackBg,
-        border = if (isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null,
+        border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            options.forEachIndexed { index, opt ->
-                val active = index == selectedIndex
-                val pillBg by animateColorAsState(
-                    targetValue = if (active) thumbBg else Color.Transparent,
-                    animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                    label = "seg_bg_$index",
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
-                    label = "seg_fg_$index",
-                )
+            val segWidth = maxWidth / options.size
+            val thumbOffset by animateDpAsState(
+                targetValue = segWidth * safeIndex,
+                animationSpec = if (reducedMotion) {
+                    androidx.compose.animation.core.snap()
+                } else {
+                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                },
+                label = "ios_seg_thumb_offset",
+            )
 
-                Surface(
-                    shape = RoundedCornerShape(ScrenaTheme.radius.pill),
-                    color = pillBg,
-                    shadowElevation = if (active && !isDark) 2.dp else 0.dp,
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 40.dp)
-                        .clip(RoundedCornerShape(ScrenaTheme.radius.pill))
-                        .semantics { selected = active }
-                        .clickable(role = Role.Tab) {
-                            if (!active) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(index)
-                            }
+            // Thumb aktif tunggal yang meluncur mulus antar tab
+            Surface(
+                shape = RoundedCornerShape(ScrenaTheme.radius.pill),
+                color = thumbBg,
+                border = BorderStroke(
+                    width = 0.7.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White,
+                ),
+                shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .width(segWidth)
+                    .height(40.dp),
+            ) {}
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.forEachIndexed { index, opt ->
+                    val active = index == safeIndex
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed && !reducedMotion) 0.95f else 1f,
+                        animationSpec = ScrenaTheme.motion.pressSpring(reducedMotion),
+                        label = "seg_scale_$index",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue = if (active) {
+                            if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                        animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+                        label = "seg_fg_$index",
+                    )
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .clip(RoundedCornerShape(ScrenaTheme.radius.pill))
+                            .semantics { selected = active }
+                            .clickable(
+                                role = Role.Tab,
+                                interactionSource = interactionSource,
+                                indication = null,
+                            ) {
+                                if (!active) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(index)
+                                }
+                            }
+                            .padding(horizontal = 6.dp),
                     ) {
-                        if (opt.icon != null) {
-                            Icon(
-                                imageVector = opt.icon,
-                                contentDescription = null,
-                                tint = if (active) MaterialTheme.colorScheme.primary else fg,
-                                modifier = Modifier.size(16.dp),
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (opt.icon != null) {
+                                Icon(
+                                    imageVector = opt.icon,
+                                    contentDescription = null,
+                                    tint = if (active) MaterialTheme.colorScheme.primary else fg,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            Text(
+                                text = opt.label,
+                                style = ScrenaTheme.textScale.caption1.copy(
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.width(6.dp))
                         }
-                        Text(
-                            text = opt.label,
-                            style = ScrenaTheme.textScale.caption1.copy(
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
@@ -629,16 +678,19 @@ fun ScrenaGlassCircleButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.84f))
+            .background(
+                if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
+                else Color.White.copy(alpha = 0.90f)
+            )
             .border(
                 width = 1.dp,
-                color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f),
+                color = ScrenaTheme.colors.hairline,
                 shape = CircleShape,
             )
             .clickable(
                 role = Role.Button,
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(bounded = true),
+                indication = null,
                 onClick = onClick,
             ),
     ) {

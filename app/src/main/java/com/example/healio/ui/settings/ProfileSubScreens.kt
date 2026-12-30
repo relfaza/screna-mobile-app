@@ -2,8 +2,10 @@ package com.example.healio.ui.settings
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healio.AppContainer
 import com.example.healio.R
 import com.example.healio.data.AuthState
+import com.example.healio.data.ProfilePhotoStorage
 import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
@@ -61,6 +65,7 @@ import com.example.healio.ui.components.ScrenaDialog
 import com.example.healio.ui.components.ScrenaEmptyState
 import com.example.healio.ui.components.ScrenaFilterChip
 import com.example.healio.ui.components.ScrenaGroupedSection
+import com.example.healio.ui.components.ScrenaLiquidGlassPage
 import com.example.healio.ui.components.ScrenaPasswordField
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSkyBackdrop
@@ -81,30 +86,33 @@ import java.util.Locale
 
 private val EDIT_DATE_FMT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSubPage(
     title: String,
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 170.dp)
-        Column(Modifier.fillMaxSize()) {
-            ScrenaTopBar(title = title, onBack = onBack)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = ScrenaTheme.spacing.screenHorizontal,
-                        vertical = ScrenaTheme.spacing.sm,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-            ) {
-                content()
-            }
+    val scroll = rememberScrollState()
+    ScrenaLiquidGlassPage(
+        title = title,
+        onBack = onBack,
+        isScrolled = scroll.value > 2,
+    ) { topClearance ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scroll)
+                .navigationBarsPadding()
+                .padding(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = topClearance + 14.dp,
+                    bottom = 36.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            content()
         }
     }
 }
@@ -130,11 +138,65 @@ fun EditProfileScreen(
     var vulnerableManual by rememberSaveable(user.id) { mutableStateOf(user.kelompokRentanManual) }
     var riwayatAlergi by rememberSaveable(user.id) { mutableStateOf(user.riwayatAlergi.orEmpty()) }
     var openPicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var profileBitmap by remember(user.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(user.id) {
+        profileBitmap = ProfilePhotoStorage.loadBitmap(context, user.id)
+    }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = ProfilePhotoStorage.saveFromUri(context, user.id, uri)
+                if (saved != null) profileBitmap = saved
+            }
+        }
+    }
 
     val formattedDate = tanggalLahir?.let { runCatching { LocalDate.parse(it).format(EDIT_DATE_FMT) }.getOrNull() }.orEmpty()
     val pickLabel = stringResource(R.string.auth_birthdate_cd_pick)
 
     SettingsSubPage(title = stringResource(R.string.edit_profile_title), onBack = onBack) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ProfileLiquidGlassAvatar(
+                name = nama.ifBlank { user.nama },
+                bitmap = profileBitmap,
+                size = 82.dp,
+                onSkyHero = false,
+                showCameraBadge = true,
+                onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScrenaTertiaryButton(
+                    text = if (profileBitmap != null) "Ganti Foto" else "Tambah Foto Profil",
+                    onClick = {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                )
+                if (profileBitmap != null) {
+                    ScrenaTertiaryButton(
+                        text = "Hapus Foto",
+                        contentColor = ScrenaTheme.colors.dangerFg,
+                        onClick = {
+                            scope.launch {
+                                if (ProfilePhotoStorage.deletePhoto(context, user.id)) {
+                                    profileBitmap = null
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         ScrenaCard {
             ScrenaTextField(
                 value = nama,
@@ -314,22 +376,6 @@ fun NotificationSettingsScreen(
                         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                     vm.onEvent(ProfileEvent.ToggleFollowUpReminder(enabled))
-                },
-            )
-            HorizontalDivider(
-                thickness = 0.6.dp,
-                color = ScrenaTheme.colors.hairline,
-                modifier = Modifier.padding(horizontal = ScrenaTheme.spacing.md),
-            )
-            ScrenaSwitchRow(
-                title = stringResource(R.string.notif_settings_doctor_title),
-                subtitle = stringResource(R.string.notif_settings_doctor_desc),
-                checked = s.expertNoteNotifEnabled,
-                onCheckedChange = { enabled ->
-                    if (enabled && !osNotifGranted && Build.VERSION.SDK_INT >= 33) {
-                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    scope.launch { container.settings.setExpertNoteNotifEnabled(enabled) }
                 },
             )
         }
@@ -565,7 +611,7 @@ fun PolicyPrivacyScreen(
     }
 }
 
-/** Hapus Akun — Right to Erasure UU PDP (`privacy/delete_account`). */
+/** Hapus Akun Permanen UU PDP (`privacy/delete_account`). */
 @Composable
 fun DeleteAccountScreen(
     vm: ProfileViewModel,

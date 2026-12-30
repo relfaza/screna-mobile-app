@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +66,7 @@ import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaEmptyState
 import com.example.healio.ui.components.ScrenaFilterChip
+import com.example.healio.ui.components.ScrenaLiquidGlassPage
 import com.example.healio.ui.components.ScrenaPillBadge
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSearchBar
@@ -87,17 +90,16 @@ fun EducationListScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         ScrenaSkyBackdrop(height = 240.dp)
+        val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         LazyColumn(
             contentPadding = PaddingValues(
                 start = ScrenaTheme.spacing.screenHorizontal,
                 end = ScrenaTheme.spacing.screenHorizontal,
-                top = ScrenaTheme.spacing.lg,
+                top = topInset + 22.dp,
                 bottom = ScrenaTheme.spacing.lg + dockClearance + bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.sm),
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             item(key = "title") {
                 Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xxs)) {
@@ -203,6 +205,14 @@ private fun EducationArticleListCard(
         else -> ScrenaBadgeTone.CYAN
     }
 
+    val customOrganRes: Int? = when {
+        article.code.equals("P01", ignoreCase = true) || article.code.equals("P02", ignoreCase = true) -> R.drawable.ic_organ_esophagus_stomach
+        article.code.equals("P03", ignoreCase = true) -> R.drawable.ic_organ_intestine_diarrhea
+        article.code.equals("P04", ignoreCase = true) -> R.drawable.ic_organ_colon_constipation
+        article.code.equals("P05", ignoreCase = true) -> R.drawable.ic_organ_appendix
+        article.category == EducationCategory.NUTRITION -> R.drawable.ic_med_hydration
+        else -> null
+    }
     val thumbIcon = when {
         article.isDangerBadge -> Icons.Outlined.Emergency
         article.isDiseaseProfile -> Icons.Outlined.MedicalServices
@@ -226,12 +236,21 @@ private fun EducationArticleListCard(
                     .background(thumbBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = thumbIcon,
-                    contentDescription = null,
-                    tint = thumbFg,
-                    modifier = Modifier.size(24.dp),
-                )
+                if (customOrganRes != null) {
+                    Icon(
+                        painter = painterResource(customOrganRes),
+                        contentDescription = null,
+                        tint = thumbFg,
+                        modifier = Modifier.size(25.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = thumbIcon,
+                        contentDescription = null,
+                        tint = thumbFg,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),
@@ -287,20 +306,22 @@ fun EducationDetailScreen(
     }
     val data = article!!
 
-    Box(Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 170.dp)
-        Column(Modifier.fillMaxSize()) {
-            ScrenaTopBar(title = data.title, onBack = onBack)
-
+    val scroll = rememberScrollState()
+    ScrenaLiquidGlassPage(
+        title = data.title,
+        onBack = onBack,
+        isScrolled = scroll.value > 2,
+    ) { topClearance ->
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .navigationBarsPadding()
                 .padding(
                     start = ScrenaTheme.spacing.screenHorizontal,
                     end = ScrenaTheme.spacing.screenHorizontal,
-                    top = ScrenaTheme.spacing.sm,
-                    bottom = 115.dp,
+                    top = topClearance + 14.dp,
+                    bottom = 44.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
         ) {
@@ -308,7 +329,6 @@ fun EducationDetailScreen(
                 stringResource(
                     R.string.edu_detail_meta,
                     triageRangeLabel(data.badgeLabel, fallback = "-"),
-                    data.kbVersion,
                 )
             } else {
                 stringResource(R.string.edu_guide_meta, data.badgeLabel, data.readMinutes)
@@ -386,7 +406,6 @@ fun EducationDetailScreen(
                 text = stringResource(R.string.edu_detail_cta),
                 onClick = onStartScreening,
             )
-            }
         }
     }
 }

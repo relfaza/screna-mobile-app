@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Esophagus tube + J-shaped stomach outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M11.2,2.5V8.2C11.2,9.3 10.6,9.8 9.6,9.7C7.2,9.5 5.4,11.6 5.4,14.5C5.4,18.2 8.2,20.8 11.8,20.8C15.5,20.8 18.4,18.3 18.4,14.8C18.4,12.2 16.9,10.6 14.9,10.4C14.1,10.3 13.7,9.7 13.7,8.8V2.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <!-- Subtle inner stomach curve & reflux wave -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12.45,7.2V4.8M11.1,6.0L12.45,4.6L13.8,6.0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M8.6,15.2C9.5,16.8 11.3,17.5 13.1,17.0C14.3,16.7 15.1,15.8 15.4,14.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.5" />
+</vector>

@@ -139,7 +139,7 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         busy = false,
-                        message = "Profil berhasil diperbarui. Aturan kelompok rentan (F02), G22, dan riwayat alergi (E11) otomatis menyesuaikan.",
+                        message = "Profil berhasil diperbarui. Data kelompok rentan dan riwayat alergi akan otomatis disesuaikan saat skrining.",
                     )
                 }
             } catch (e: ApiException) {

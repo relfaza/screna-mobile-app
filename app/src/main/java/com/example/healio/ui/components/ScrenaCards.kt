@@ -1,5 +1,6 @@
 package com.example.healio.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -72,16 +73,15 @@ fun ScrenaCard(
         label = "card_scale",
     )
     val shape = RoundedCornerShape(radius)
-    val cardBorder = if (ScrenaTheme.colors.isDark) {
-        BorderStroke(1.dp, ScrenaTheme.colors.hairline)
-    } else {
-        BorderStroke(0.6.dp, ScrenaTheme.colors.hairline.copy(alpha = 0.7f))
-    }
+    val cardBorder = BorderStroke(1.dp, ScrenaTheme.colors.hairline)
 
     if (onClick != null) {
+        val pressAlpha by animateFloatAsState(
+            targetValue = if (pressed && !reducedMotion) 0.94f else 1f,
+            animationSpec = ScrenaTheme.motion.fastTween(reducedMotion),
+            label = "card_alpha",
+        )
         Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
             shape = shape,
             color = containerColor,
             border = cardBorder,
@@ -92,7 +92,14 @@ fun ScrenaCard(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                },
+                    alpha = pressAlpha
+                }
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ),
         ) {
             Column(
                 modifier = Modifier.padding(contentPadding),
@@ -139,7 +146,7 @@ fun ScrenaTintedCard(
 }
 
 /**
- * Kartu Hero dengan gradient Deep Medical Cyan sangat halus — dipakai hemat di 1–2 elemen hero saja.
+ * Kartu Hero dengan 1 warna biru solid lembut (tanpa gradasi).
  */
 @Composable
 fun ScrenaHeroCard(
@@ -148,18 +155,19 @@ fun ScrenaHeroCard(
     contentPadding: Dp = ScrenaTheme.spacing.lg,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val gradient = Brush.linearGradient(
-        colors = listOf(
-            ScrenaTheme.colors.heroGradientStart,
-            ScrenaTheme.colors.heroGradientEnd,
-        )
-    )
     val shape = RoundedCornerShape(ScrenaTheme.radius.heroCard)
     val baseMod = modifier
         .fillMaxWidth()
         .clip(shape)
-        .background(gradient)
-        .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+        .background(ScrenaTheme.colors.heroGradientStart)
+        .let {
+            if (onClick != null) {
+                val heroInteraction = remember { MutableInteractionSource() }
+                it.clickable(interactionSource = heroInteraction, indication = null, onClick = onClick)
+            } else {
+                it
+            }
+        }
 
     Column(
         modifier = baseMod.padding(contentPadding),
@@ -194,7 +202,7 @@ fun ScrenaGroupedSection(
         Surface(
             shape = RoundedCornerShape(ScrenaTheme.radius.card),
             color = MaterialTheme.colorScheme.surface,
-            border = if (ScrenaTheme.colors.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null,
+            border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
             shadowElevation = if (ScrenaTheme.colors.isDark) 0.dp else ScrenaTheme.elevation.subtle,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -221,11 +229,24 @@ fun ScrenaListRow(
     val iconBg = if (destructive) ScrenaTheme.colors.dangerBg else ScrenaTheme.colors.cyanTint
     val titleColor = if (destructive) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurface
 
+    val rowInteraction = remember { MutableInteractionSource() }
+    val rowPressed by rowInteraction.collectIsPressedAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (rowPressed) ScrenaTheme.colors.surfaceSubTile else Color.Transparent,
+        animationSpec = ScrenaTheme.motion.fastTween(rememberReducedMotion()),
+        label = "list_row_bg",
+    )
+
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .background(rowBg)
+                .clickable(
+                    interactionSource = rowInteraction,
+                    indication = null,
+                    onClick = onClick,
+                )
                 .defaultMinSize(minHeight = 56.dp)
                 .padding(horizontal = ScrenaTheme.spacing.md, vertical = ScrenaTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
