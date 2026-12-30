@@ -1,8 +1,8 @@
-# Healio Android (Kotlin + Jetpack Compose)
+# Screna Android (Kotlin + Jetpack Compose)
 
-Aplikasi **pasien** Healio: skrining awal gangguan pencernaan dengan mesin inferensi forward chaining yang
+Aplikasi **pasien** Screna: skrining awal gangguan pencernaan dengan mesin inferensi forward chaining yang
 identik dengan versi web (`shared/forwardChainingEngine.ts`). Skrining berjalan tanpa internet;
-riwayat dan berbagi hasil ke dokter tersimpan di akun pasien di server Healio. Web hanya untuk admin dan pakar.
+riwayat dan berbagi hasil ke dokter tersimpan di akun pasien di server Screna. Web hanya untuk admin dan pakar.
 
 ## Toolchain
 
@@ -19,7 +19,7 @@ riwayat dan berbagi hasil ke dokter tersimpan di akun pasien di server Healio. W
 ## Struktur
 
 ```
-app/src/main/java/com/example/healio/
+app/src/main/java/com/example/screna/
 ├─ domain/engine/ForwardChainingEngine.kt   # port mesin inferensi (CNF, prioritas, early-stop red flag)
 ├─ domain/model/Models.kt, domain/Complaints.kt
 ├─ data/KnowledgeBaseRepository.kt          # KB bawaan (assets) + sinkronisasi server + pemeriksaan keselamatan
@@ -27,7 +27,7 @@ app/src/main/java/com/example/healio/
 ├─ data/AuthRepository.kt (DataStore)       # sesi pasien: token akses + refresh berotasi, OTP, lupa sandi
 ├─ data/SecureCipher.kt (Android Keystore)  # enkripsi AES-GCM token & profil sebelum disimpan
 ├─ data/ScreeningRepository.kt              # riwayat, simpan, hapus, berbagi ke dokter (server)
-├─ data/remote/HealioApi.kt (Retrofit)      # DTO + HealioClient (pesan galat, galat per kolom, waktu tunggu)
+├─ data/remote/ScrenaApi.kt (Retrofit)      # DTO + ScrenaClient (pesan galat, galat per kolom, waktu tunggu)
 ├─ reminder/Reminders.kt (WorkManager)      # pengingat cek ulang T2 12 jam, T3 24 jam
 ├─ ui/start/StartScreens.kt                 # splash, onboarding 3 slide, disclaimer awal
 └─ ui/ (Compose)                            # masuk/daftar/OTP/lupa sandi, beranda, skrining, riwayat, berbagi, akun
@@ -51,7 +51,7 @@ jalankan `npm run export:cases` di proyek web.
 1. **Splash (±2 detik)**: cek koneksi dan baca token di Secure Storage (Keystore). Token akses masih berlaku
    atau refresh berhasil → Beranda. Refresh ditolak server → token lokal dihapus, wajib masuk ulang. Tanpa
    koneksi, sesi tersimpan tetap dipakai (skrining berjalan offline).
-2. **Pertama kali dibuka**: onboarding 3 slide (Lewati/Lanjut) → disclaimer awal (centang "Healio bukan
+2. **Pertama kali dibuka**: onboarding 3 slide (Lewati/Lanjut) → disclaimer awal (centang "Screna bukan
    pengganti dokter") → halaman Masuk/Daftar.
 3. **Masuk** dengan email *atau* nomor HP + kata sandi (`POST /api/auth/login`, `aplikasi: "android"`).
    5 kali gagal dalam 15 menit → terkunci 15 menit (hitung mundur di layar). Kredensial salah atau akun
@@ -67,7 +67,7 @@ jalankan `npm run export:cases` di proyek web.
 
 > Belum ada layanan email/SMS. Server mode pengembangan menyertakan kode OTP di respons (`kodeUji`, tampil
 > di aplikasi sebagai "Mode pengembangan") dan mencatatnya di log server. Matikan dengan `NODE_ENV=production`
-> atau `HEALIO_OTP_DEV=0` setelah layanan pengiriman tersedia.
+> atau `SCRENA_OTP_DEV=0` setelah layanan pengiriman tersedia.
 
 ## Alur pasien setelah masuk
 
@@ -77,11 +77,11 @@ jalankan `npm run export:cases` di proyek web.
 3. Skrining: tanda bahaya → konteks → gejala → triase T1/T2/T3 + edukasi (offline).
 4. **Simpan ke riwayat** dengan persetujuan per hasil. Server menilai ulang dengan KB terbit; bila hasil
    berbeda (KB perangkat tertinggal), hasil server yang ditampilkan dan KB disinkronkan.
-5. **Berbagi ke dokter** dari detail riwayat: pilih dokter terverifikasi atau bagikan kode `HLO-…`,
+5. **Berbagi ke dokter** dari detail riwayat: pilih dokter terverifikasi atau bagikan kode `SCR-…`,
    pilih data (jawaban, jejak penalaran, konteks), lama akses 1/3/7 hari, persetujuan eksplisit. Pasien
    melihat berapa kali dibuka, catatan dokter, dan dapat mencabut akses.
 
-Akun demo: `dina@healio.id` (HP `0813000004`) / `budi@healio.id` (HP `0813000005`), kata sandi `Healio123!`.
+Akun demo: `dina@screna.id` (HP `0813000004`) / `budi@screna.id` (HP `0813000005`), kata sandi `Screna123!`.
 
 ## Sinkronisasi basis pengetahuan
 

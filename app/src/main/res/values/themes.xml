@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Healio" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Screna" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F2F2F7</item>
     </style>
 
-    <style name="Theme.Healio.Splash" parent="Theme.SplashScreen">
+    <style name="Theme.Screna.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#FFFFFF</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.Healio</item>
+        <item name="postSplashScreenTheme">@style/Theme.Screna</item>
     </style>
 </resources>

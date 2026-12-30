@@ -21,12 +21,12 @@ val releaseServerUrl = propOrDefault("RELEASE_SERVER_URL", "https://CHANGE-ME.ex
 val enableReleaseScreenProtection = propOrDefault("ENABLE_RELEASE_SCREEN_PROTECTION", "true").toBooleanStrictOrNull() ?: true
 
 android {
-    namespace = "com.example.healio"
+    namespace = "com.example.screna"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.example.healio"
+        applicationId = "com.example.screna"
         minSdk = 26
         targetSdk = 36
         versionCode = 3

@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Healio"
+rootProject.name = "Screna"
 include(":app")
