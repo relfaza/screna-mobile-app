@@ -7,27 +7,43 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DeveloperMode
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -35,6 +51,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -49,17 +66,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -72,15 +93,16 @@ import com.example.healio.ui.components.ScrenaBanner
 import com.example.healio.ui.components.ScrenaBannerTone
 import com.example.healio.ui.components.ScrenaCard
 import com.example.healio.ui.components.ScrenaCheckRow
-import com.example.healio.ui.components.ScrenaFilterChip
-import com.example.healio.ui.components.ScrenaObsidianButton
+import com.example.healio.ui.components.ScrenaIosSegmentedControl
+import com.example.healio.ui.components.ScrenaLiquidGlassPage
 import com.example.healio.ui.components.ScrenaPasswordField
 import com.example.healio.ui.components.ScrenaPrimaryButton
 import com.example.healio.ui.components.ScrenaSecondaryButton
-import com.example.healio.ui.components.ScrenaSkyBackdrop
+import com.example.healio.ui.components.ScrenaSegmentOption
+import com.example.healio.ui.components.ScrenaStatusBarIcons
 import com.example.healio.ui.components.ScrenaTertiaryButton
 import com.example.healio.ui.components.ScrenaTextField
-import com.example.healio.ui.components.ScrenaTopBar
+import com.example.healio.ui.screening.screeningCanvasColor
 import com.example.healio.ui.start.FALLBACK_DISCLAIMER
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.rememberReducedMotion
@@ -155,6 +177,7 @@ fun AuthFlow(container: AppContainer, signedOutMessage: String?, offline: Boolea
 
 // -------------------------------------------------------------------- S2 Landing
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LandingScreen(
     container: AppContainer,
@@ -163,65 +186,210 @@ private fun LandingScreen(
     onLogin: () -> Unit,
     onRegister: () -> Unit,
 ) {
-    val heroBrush = Brush.linearGradient(
-        colors = listOf(ScrenaTheme.colors.heroGradientStart, ScrenaTheme.colors.heroGradientEnd)
-    )
+    val isDark = ScrenaTheme.colors.isDark
+    val heroBg = screeningCanvasColor(isDark)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 280.dp)
+    ScrenaStatusBarIcons(lightIcons = true)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(heroBg),
+    ) {
+        val minViewportHeight = maxHeight
+        // Backing bawah sewarna sheet agar overscroll bawah tetap mulus tanpa celah hitam
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(minViewportHeight * 0.45f)
+                .background(MaterialTheme.colorScheme.background),
+        )
+
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = ScrenaTheme.spacing.xl, vertical = ScrenaTheme.spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+                .fillMaxWidth()
+                .heightIn(min = minViewportHeight)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Top,
         ) {
-            Spacer(Modifier.height(ScrenaTheme.spacing.xxl))
+            // Hero Biru Langit Solid + Logo Lambung Screna konsentris Circle-in-Circle
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(heroBrush),
+                    .fillMaxWidth()
+                    .background(heroBg)
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 48.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.MedicalServices,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(ScrenaTheme.iconSize.xl),
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(114.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 5.dp,
+                            modifier = Modifier.size(90.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(R.drawable.screna_brand_logo),
+                                    contentDescription = stringResource(R.string.app_name),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(56.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.auth_landing_title)
+                                .replace('\u2014', '-')
+                                .replace('\u2013', '-'),
+                            style = ScrenaTheme.textScale.largeTitle.copy(
+                                fontSize = 29.sp,
+                                lineHeight = 35.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.7).sp,
+                            ),
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            text = stringResource(R.string.auth_landing_subtitle)
+                                .replace('\u2014', '-')
+                                .replace('\u2013', '-'),
+                            style = ScrenaTheme.textScale.callout.copy(lineHeight = 22.sp),
+                            color = Color.White.copy(alpha = 0.86f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    // 3 Pill Sorotan Apple Liquid Glass
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    ) {
+                        LandingHighlightPill(Icons.Outlined.Timer, "Skrining 1 Menit")
+                        LandingHighlightPill(Icons.Outlined.AccessibilityNew, "Peta Tubuh 3D")
+                        LandingHighlightPill(Icons.Outlined.Description, "Laporan PDF")
+                    }
+                }
             }
-            Text(
-                text = stringResource(R.string.auth_landing_title),
-                style = ScrenaTheme.textScale.largeTitle,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.auth_landing_subtitle),
-                style = ScrenaTheme.textScale.callout,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            signedOutMessage?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
-            if (offline) {
-                ScrenaBanner(
-                    message = stringResource(R.string.auth_landing_offline),
-                    tone = ScrenaBannerTone.WARNING,
+
+            // Seamless Curved 32dp Content Sheet (menempel rapat 0px ke hero, tanpa celah hitam & tanpa pesan dokter/admin)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .background(heroBg),
                 )
-            }
-            Spacer(Modifier.height(ScrenaTheme.spacing.sm))
-            ScrenaObsidianButton(text = stringResource(R.string.auth_landing_login), onClick = onLogin)
-            ScrenaSecondaryButton(text = stringResource(R.string.auth_landing_register), pill = true, onClick = onRegister)
-            Text(
-                text = stringResource(R.string.auth_landing_staff_note),
-                style = ScrenaTheme.textScale.caption1,
-                color = ScrenaTheme.colors.textTertiary,
-            )
-            if (BuildConfig.DEBUG) {
-                Spacer(Modifier.height(ScrenaTheme.spacing.lg))
-                ServerAddress(container)
+                Surface(
+                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = minViewportHeight * 0.45f),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 14.dp)
+                            .padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(ScrenaTheme.colors.hairline),
+                        )
+                        Spacer(Modifier.height(8.dp))
+
+                        signedOutMessage?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
+                        if (offline) {
+                            ScrenaBanner(
+                                message = stringResource(R.string.auth_landing_offline),
+                                tone = ScrenaBannerTone.WARNING,
+                            )
+                        }
+
+                        ScrenaPrimaryButton(
+                            text = stringResource(R.string.auth_landing_login),
+                            pill = true,
+                            onClick = onLogin,
+                        )
+                        ScrenaSecondaryButton(
+                            text = stringResource(R.string.auth_landing_register),
+                            pill = true,
+                            onClick = onRegister,
+                        )
+                        Text(
+                            text = "Alat bantu skrining awal & edukasi, bukan diagnosis medis.",
+                            style = ScrenaTheme.textScale.caption2.copy(lineHeight = 16.sp),
+                            color = ScrenaTheme.colors.textTertiary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        if (BuildConfig.DEBUG) {
+                            Spacer(Modifier.height(4.dp))
+                            ServerAddress(container)
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun LandingHighlightPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(0.9.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = label,
+            style = ScrenaTheme.textScale.caption2.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = Color.White,
+            maxLines = 1,
+        )
     }
 }
 
@@ -237,7 +405,12 @@ private fun LoginScreen(
     val canSubmit = !state.busy && lockLeft == 0 && state.loginIdentitas.isNotBlank() && state.loginPassword.isNotEmpty()
     val notice = state.loginNotice ?: signedOutMessage
 
-    AuthColumn(title = stringResource(R.string.auth_login_title), onBack = { onEvent(AuthEvent.Back) }) {
+    AuthColumn(
+        title = stringResource(R.string.auth_login_title),
+        subtitle = "Masuk untuk melanjutkan riwayat skrining Anda.",
+        showBrandEmblem = true,
+        onBack = { onEvent(AuthEvent.Back) },
+    ) {
         notice?.let { ScrenaBanner(message = it, tone = ScrenaBannerTone.WARNING) }
 
         ScrenaCard {
@@ -284,6 +457,7 @@ private fun LoginScreen(
                 lockLeft > 0 -> stringResource(R.string.auth_lockout_btn, formatClock(lockLeft))
                 else -> stringResource(R.string.auth_landing_login)
             },
+            pill = true,
             loading = state.busy,
             enabled = canSubmit,
             onClick = { onEvent(AuthEvent.SubmitLogin) },
@@ -309,12 +483,12 @@ private fun RegisterScreen(
     val fieldErrors = state.fieldErrors
     var showPolicy by remember { mutableStateOf(false) }
 
-    AuthColumn(title = stringResource(R.string.auth_register_title), onBack = { onEvent(AuthEvent.Back) }) {
-        Text(
-            text = stringResource(R.string.auth_register_subtitle),
-            style = ScrenaTheme.textScale.footnote,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    AuthColumn(
+        title = stringResource(R.string.auth_register_title),
+        subtitle = stringResource(R.string.auth_register_subtitle),
+        showBrandEmblem = true,
+        onBack = { onEvent(AuthEvent.Back) },
+    ) {
 
         ScrenaCard {
             ScrenaTextField(
@@ -385,6 +559,7 @@ private fun RegisterScreen(
 
         ScrenaPrimaryButton(
             text = stringResource(if (state.busy) R.string.auth_sending_code else R.string.auth_register_submit),
+            pill = true,
             loading = state.busy,
             onClick = { onEvent(AuthEvent.SubmitRegisterStart) },
         )
@@ -424,7 +599,12 @@ private fun BirthDateField(value: String?, error: String?, onPick: (String) -> U
             },
         )
         Box(
-            Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = pickLabel) { open = true }
+            Modifier.matchParentSize().clickable(
+                role = Role.Button,
+                onClickLabel = pickLabel,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { open = true }
         )
     }
     if (open) {
@@ -467,24 +647,27 @@ private fun BirthDateField(value: String?, error: String?, onPick: (String) -> U
 
 @Composable
 private fun GenderField(value: String?, error: String?, onPick: (String) -> Unit) {
+    val maleLabel = stringResource(R.string.screening_subject_gender_m)
+    val femaleLabel = stringResource(R.string.screening_subject_gender_f)
+    val selectedIdx = when (value) {
+        "L" -> 0
+        "P" -> 1
+        else -> -1
+    }
     Column(verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
         Text(
             text = stringResource(R.string.auth_gender_label),
             style = ScrenaTheme.textScale.subheadline,
             color = if (error != null) ScrenaTheme.colors.dangerFg else MaterialTheme.colorScheme.onSurface,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.xs)) {
-            ScrenaFilterChip(
-                label = stringResource(R.string.screening_subject_gender_m),
-                selected = value == "L",
-                onClick = { onPick("L") },
-            )
-            ScrenaFilterChip(
-                label = stringResource(R.string.screening_subject_gender_f),
-                selected = value == "P",
-                onClick = { onPick("P") },
-            )
-        }
+        ScrenaIosSegmentedControl(
+            options = listOf(
+                ScrenaSegmentOption(label = maleLabel),
+                ScrenaSegmentOption(label = femaleLabel),
+            ),
+            selectedIndex = selectedIdx.coerceAtLeast(0),
+            onSelect = { idx -> onPick(if (idx == 0) "L" else "P") },
+        )
         error?.let { ErrorText(it) }
     }
 }
@@ -546,6 +729,7 @@ private fun RegisterOtpScreen(state: AuthUiState, onEvent: (AuthEvent) -> Unit) 
         state.error?.let { ErrorText(it) }
         ScrenaPrimaryButton(
             text = stringResource(if (state.busy) R.string.auth_otp_verifying else R.string.auth_otp_verify_btn),
+            pill = true,
             loading = state.busy,
             enabled = state.registerOtpCode.length == 6,
             onClick = { onEvent(AuthEvent.SubmitRegisterVerify) },
@@ -595,6 +779,7 @@ private fun ForgotPasswordScreen(state: AuthUiState, onEvent: (AuthEvent) -> Uni
             state.error?.let { ErrorText(it) }
             ScrenaPrimaryButton(
                 text = stringResource(if (state.busy) R.string.auth_forgot_sending else R.string.auth_forgot_send_btn),
+                pill = true,
                 loading = state.busy,
                 enabled = state.forgotIdentitas.isNotBlank(),
                 onClick = { onEvent(AuthEvent.SubmitForgotSend) },
@@ -629,6 +814,7 @@ private fun ForgotPasswordScreen(state: AuthUiState, onEvent: (AuthEvent) -> Uni
             state.error?.let { ErrorText(it) }
             ScrenaPrimaryButton(
                 text = stringResource(if (state.busy) R.string.auth_saving else R.string.auth_forgot_save_btn),
+                pill = true,
                 loading = state.busy,
                 enabled = state.forgotOtpCode.length == 6 && state.forgotNewPassword.isNotEmpty() && state.forgotConfirmPassword.isNotEmpty(),
                 onClick = { onEvent(AuthEvent.SubmitForgotReset) },
@@ -686,6 +872,7 @@ fun ConsentScreen(container: AppContainer, userName: String) {
         error?.let { ErrorText(it) }
         ScrenaPrimaryButton(
             text = stringResource(if (busy) R.string.auth_saving else R.string.screening_consent_agree),
+            pill = true,
             loading = busy,
             enabled = agreed,
             onClick = {
@@ -713,34 +900,68 @@ fun ConsentScreen(container: AppContainer, userName: String) {
 
 // -------------------------------------------------------------------- komponen lokal
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AuthColumn(title: String, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        ScrenaSkyBackdrop(height = 200.dp)
-        Column(Modifier.fillMaxSize()) {
-            if (onBack != null) {
-                ScrenaTopBar(title = "", onBack = onBack)
+private fun AuthColumn(
+    title: String,
+    subtitle: String? = null,
+    showBrandEmblem: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    ScrenaLiquidGlassPage(
+        title = title,
+        onBack = onBack,
+        isScrolled = scroll.value > 2,
+    ) { topClearance ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(scroll)
+                .padding(
+                    start = ScrenaTheme.spacing.screenHorizontal,
+                    end = ScrenaTheme.spacing.screenHorizontal,
+                    top = topClearance + 14.dp,
+                    bottom = 36.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
+        ) {
+            if (showBrandEmblem || !subtitle.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (showBrandEmblem) {
+                        Surface(
+                            shape = RoundedCornerShape(15.dp),
+                            color = if (ScrenaTheme.colors.isDark) Color(0xFF1E293B) else Color.White,
+                            border = BorderStroke(1.dp, ScrenaTheme.colors.hairline),
+                            modifier = Modifier.size(46.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(R.drawable.screna_brand_logo),
+                                    contentDescription = stringResource(R.string.app_name),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = ScrenaTheme.textScale.footnote.copy(lineHeight = 19.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = ScrenaTheme.spacing.xl,
-                        vertical = ScrenaTheme.spacing.md,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(ScrenaTheme.spacing.md),
-            ) {
-                Text(
-                    text = title,
-                    style = ScrenaTheme.textScale.largeTitle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { heading() },
-                )
-                content()
-            }
+            content()
         }
     }
 }
@@ -795,14 +1016,35 @@ private fun ErrorText(message: String) {
 private fun ServerAddress(container: AppContainer) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     var open by rememberSaveable { mutableStateOf(false) }
-    val current = settings?.serverUrl ?: return
+    if (settings == null) return
 
-    ScrenaTertiaryButton(
-        text = if (open) stringResource(R.string.auth_server_close) else stringResource(R.string.auth_server_current, current),
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        onClick = { open = !open },
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(ScrenaTheme.colors.surfaceSubtle)
+            .border(0.9.dp, ScrenaTheme.colors.hairline, CircleShape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { open = !open },
+            )
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.DeveloperMode,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = if (open) stringResource(R.string.auth_server_close) else "Pengaturan Server",
+            style = ScrenaTheme.textScale.caption2.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (open) {
         ScrenaCard {
             com.example.healio.ui.settings.ServerConnectionPanel(container = container)

@@ -68,6 +68,8 @@ import com.example.healio.ui.auth.ConsentScreen
 import com.example.healio.ui.components.LocalBottomDockClearance
 import com.example.healio.ui.components.ScrenaBottomBar
 import com.example.healio.ui.components.ScrenaNavTab
+import com.example.healio.ui.components.ScrenaStatusBarIcons
+import com.example.healio.ui.components.ScrenaTopStatusBlurOverlay
 import com.example.healio.ui.theme.ScrenaTheme
 import com.example.healio.ui.theme.rememberReducedMotion
 import com.example.healio.ui.theme.responsiveContentWidth
@@ -137,10 +139,9 @@ fun HealioApp(container: AppContainer, openSessionId: Long?) {
     val scope = rememberCoroutineScope()
     val state = auth
     val ready = booted && state is AuthState.SignedIn && state.session.user.disclaimerDisetujui
-    val insets = if (ready) Modifier else Modifier.safeDrawingPadding()
 
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(insets),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
         val prefs = settings
@@ -240,9 +241,8 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
     var hostOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     val bottomDockClearance = if (showBottomBar) 115.dp else 0.dp
 
-    // Konten tetap mengalir full-bleed di belakang kapsul Liquid Glass (GPU GraphicsLayer blur),
-    // namun berhenti bersih di atas Android system navigation bar (navigationBarsPadding) agar
-    // tidak pernah menembus ke bawah menu bar atau menabrak tombol sistem (< o []).
+    // Konten mengalir full-bleed di belakang kapsul Liquid Glass bawah dan top status bar blur
+    // agar tidak pernah terpotong kasar saat di-scroll.
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -252,20 +252,13 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .let { mod ->
-                        if (showBottomBar) mod.navigationBarsPadding()
-                        else mod.statusBarsPadding().navigationBarsPadding()
-                    }
+                    .navigationBarsPadding()
                     .onGloballyPositioned { coords -> hostOriginInRoot = coords.positionInRoot() }
                     .drawWithContent {
-                        if (showBottomBar) {
-                            backdropLayer.record {
-                                this@drawWithContent.drawContent()
-                            }
-                            drawLayer(backdropLayer)
-                        } else {
-                            drawContent()
+                        backdropLayer.record {
+                            this@drawWithContent.drawContent()
                         }
+                        drawLayer(backdropLayer)
                     },
                 contentAlignment = Alignment.TopCenter,
             ) {
@@ -596,6 +589,16 @@ private fun MainScaffold(container: AppContainer, userName: String, openSessionI
             }
                 }
             }
+        }
+
+        val lightSurfaceRoots = setOf("history", "facilities", "education")
+        if (route in lightSurfaceRoots) {
+            ScrenaStatusBarIcons(lightIcons = ScrenaTheme.colors.isDark)
+            ScrenaTopStatusBlurOverlay(
+                backdropLayer = backdropLayer,
+                backdropOriginInRoot = hostOriginInRoot,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         if (showBottomBar) {

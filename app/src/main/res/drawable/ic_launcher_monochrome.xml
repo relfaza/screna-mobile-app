@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome stomach + ring silhouette strictly within 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48.5,31.5V41.5C48.5,44.0 46.8,45.5 44.2,45.5C37.5,45.5 32.5,51.2 32.5,58.8C32.5,67.5 39.2,74.2 48.0,74.2C58.2,74.2 66.5,67.0 66.5,57.5C66.5,50.5 62.0,45.8 56.2,45.2C53.6,45.0 52.0,43.2 52.0,40.4V31.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.2" />
+    <!-- Lower duodenum curve -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41.5,73.2C36.8,74.2 33.8,77.2 33.8,81.0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.6" />
+    <!-- Accent screening focus ring matching the custom stomach logo -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56.8,56.5m-6.6,0a6.6,6.6 0,1 1,13.2 0a6.6,6.6 0,1 1,-13.2 0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.8" />
+</vector>
