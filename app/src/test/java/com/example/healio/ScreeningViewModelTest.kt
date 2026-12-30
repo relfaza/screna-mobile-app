@@ -413,6 +413,39 @@ class ScreeningViewModelTest {
         assertEquals("P05", vm.uiState.value.result?.primarySuspected?.code)
         assertEquals("T1", vm.uiState.value.result?.triageCode)
         assertEquals("2-6 jam yang lalu", vm.uiState.value.result?.lastMealTime)
+
+        // Verifikasi payload sinkronisasi Wave 2 ke screna-pwa (painLocation, lastMealTime, clinicalMetadata)
+        val req = store.lastCommittedRequest
+        assertNotNull(req)
+        assertEquals(PainLocationOption.RLQ.label, req?.painLocation)
+        assertEquals("2-6 jam yang lalu", req?.lastMealTime)
+        assertEquals("SELF", req?.clinicalMetadata?.subjectType)
+        assertEquals(false, req?.clinicalMetadata?.skippedAfterRedFlag)
+        assertTrue((req?.clinicalMetadata?.cfFinal ?: 0.0) > 0.0)
+        assertTrue(req?.clinicalMetadata?.suspectedCf?.any { it.code == "P05" } == true)
+        assertTrue(req?.clinicalMetadata?.rawAnswers?.containsKey("G16") == true)
+    }
+
+    @Test
+    fun syncPayloadCapturesFamilySubjectAndK6SkippedAfterRedFlag() = runTest(testDispatcher) {
+        val store = FakeScreeningSessionStore()
+        val vm = createVm(store)
+        advanceUntilIdle()
+
+        vm.onEvent(ScreeningEvent.SelectFamilySubject(ageYears = 8, gender = "L"))
+        vm.onEvent(ScreeningEvent.SelectPrimaryComplaint(ScreeningPathwayCatalog.CAT_CHEST))
+        vm.onEvent(ScreeningEvent.ConfirmComplaints)
+        vm.onEvent(ScreeningEvent.ToggleRedFlag("G17"))
+        vm.onEvent(ScreeningEvent.SkipRemainingAfterRedFlag)
+        advanceUntilIdle()
+
+        val req = store.lastCommittedRequest
+        assertNotNull(req)
+        assertTrue(store.lastCommittedSkippedAfterRedFlag)
+        assertEquals("FAMILY", req?.clinicalMetadata?.subjectType)
+        assertEquals(8, req?.clinicalMetadata?.subjectAge)
+        assertEquals("L", req?.clinicalMetadata?.subjectGender)
+        assertEquals(true, req?.clinicalMetadata?.skippedAfterRedFlag)
     }
 
     @Test

@@ -106,8 +106,8 @@ class DigestiveEducationCatalogTest {
     @Test
     fun kbV2CustomGuidesOverrideAndExtendDefaults() {
         val customGuide = EducationGuideDef(
-            code = "GUIDE_CUSTOM_PAKAR",
-            category = "PRACTICAL",
+            code = "EDU01",
+            category = "DISEASE",
             badgeLabel = "Baru dari Pakar",
             title = "Panduan Khusus Puasa untuk Penderita GERD",
             shortDescription = "Tips aman berpuasa dari Ahli Pakar.",
@@ -117,7 +117,8 @@ class DigestiveEducationCatalogTest {
         val kbV2 = kb.copy(version = 2, educationGuides = listOf(customGuide))
         val guides = DigestiveEducationCatalog.guidesFor(kbV2)
         assertEquals(16, guides.size)
-        assertEquals("GUIDE_CUSTOM_PAKAR", guides.first().code)
+        assertEquals("EDU01", guides.first().code)
+        assertEquals(com.example.healio.domain.education.EducationCategory.DISEASE, guides.first().category)
         assertEquals(2, guides.first().kbVersion)
     }
 

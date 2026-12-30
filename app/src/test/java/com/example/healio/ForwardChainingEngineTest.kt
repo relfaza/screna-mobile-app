@@ -111,4 +111,15 @@ class ForwardChainingEngineTest {
         assertTrue(isVulnerableByAge(1964, 2026))
         assertFalse(isVulnerableByAge(2006, 2026))
     }
+
+    @Test
+    fun supplementalRedFlagsG21G22G23ProduceT1() {
+        for ((code, expectedRule) in listOf("G21" to "R02b", "G22" to "R02c", "G23" to "R02d")) {
+            val r = engine.infer(ScreeningInput(mapOf(code to true), 1, false, false))
+            assertEquals("$code harus T1", "T1", r.triageCode)
+            assertTrue("$code harus hasRedFlag", r.hasRedFlag)
+            assertEquals("$code harus memicu $expectedRule", listOf(expectedRule), r.firedRules.map { it.code })
+            assertTrue("$code harus ada di triggeredRedFlagSymptoms", r.triggeredRedFlagSymptoms.any { it.code == code })
+        }
+    }
 }
